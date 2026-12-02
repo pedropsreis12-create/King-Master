@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261202-fila-v1';
+const CACHE_VERSION = 'king-master-20261202-plano-v1';
 const APP_SHELL = [
     './',
     './index.html',
@@ -25,6 +25,17 @@ const APP_SHELL = [
     './review-queue-core.js',
     './review-queue.js',
     './review-queue.css',
+    './exam-import.js',
+    './trainer.js',
+    './trainer-core.js',
+    './study-timer.js',
+    './checklist.js',
+    './checklist-data.js',
+    './checklist-core.js',
+    './error-quick.js',
+    './error-quick-core.js',
+    './king-ui.js',
+    './king-plan.css',
     './study-totals-core.js',
     './notebook-core.js',
     './notebook.js',
@@ -94,6 +105,17 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
     const request = event.request;
+    // Menu Compartilhar do tablet: guarda a imagem e abre o registro rápido do erro.
+    if (request.method === 'POST' && new URL(request.url).searchParams.has('compartilhar-erro')) {
+        event.respondWith((async () => {
+            try {
+                const file = (await request.formData()).get('imagem');
+                if (file?.type?.startsWith('image/')) await (await caches.open('king-erros-imagens')).put('./__erro-compartilhado', new Response(file, { headers: { 'Content-Type': file.type } }));
+            } catch { /* o app abre e oferece o envio manual */ }
+            return Response.redirect(new URL('./?erro-compartilhado=1', APP_URL).href, 303);
+        })());
+        return;
+    }
     if (request.method !== 'GET') return;
     const url = new URL(request.url);
     if (url.origin !== self.location.origin) return;

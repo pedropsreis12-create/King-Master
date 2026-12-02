@@ -21,7 +21,7 @@ function setup() {
         document: { getElementById: get, querySelectorAll: () => [], querySelector: () => get('trigger'), addEventListener: (name, cb) => events[name] = cb, hidden: false },
         localStorage: { setItem: (key, value) => storage.set(key, value), getItem: key => storage.get(key) || null },
         setInterval: () => 1, clearInterval() {}, showToast() {}, fecharModal() {}, renderizarCiclo() {}, renderizarHistorico() {}, mostrarFraseMotivacional() {}, atualizarSeletorDeMaterias() {},
-        formatHistoryTime: value => String(value), dataLocalISO: () => '2026-09-07',
+        formatHistoryTime: value => String(value), dataLocalISO: () => '2026-09-07', dataISOParaLocal: () => null,
         timerPersistenceReady: true,
         appData: { lastModifiedAt: 10, lastWeekStart: 'Mon Sep 07 2026', totalStudySeconds: 100, weeklyChart: [100,0,0,0,0,0,0], cycleItems: [], historyItems: [] }
     });

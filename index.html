@@ -11,7 +11,7 @@
     <link rel="icon" href="assets/favicon.svg?v=20261126-logo-v1" type="image/svg+xml">
     <link rel="icon" href="assets/app-icon-192.png?v=20261126-logo-v1" type="image/png" sizes="192x192">
     <link rel="apple-touch-icon" href="assets/app-icon-192.png?v=20261126-logo-v1">
-    <link rel="manifest" href="manifest.webmanifest?v=20260907-account-6">
+    <link rel="manifest" href="manifest.webmanifest?v=20261202-plano-v1">
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <script src="firebase-config.js?v=20260831-firebase"></script>
     <script src="auth-warmup.js?v=20261013-fast-login-v1"></script>
@@ -49,6 +49,7 @@
     <link rel="stylesheet" href="effects-performance.css?v=20261008-v2">
     <link rel="stylesheet" href="enem-theme.css?v=20261126-historico-v1">
     <link rel="stylesheet" href="review-queue.css?v=20261202-fila-v1">
+    <link rel="stylesheet" href="king-plan.css?v=20261202-plano-v1">
     <style>
         .disciplinas-grid { align-items: start !important; }
 
@@ -342,6 +343,7 @@
                             </div>
                             <input type="hidden" id="activeSubjectSelect" value="">
                         </div>
+                        <div id="studySegment"></div>
                         <button type="button" class="quick-review-trigger" onclick="abrirModalRevisao()"><span aria-hidden="true">＋</span><span><strong>Revisar depois</strong><small>Registre sem interromper o foco</small></span><kbd>Alt R</kbd></button>
                         <label id="labelConfig" class="config-label" style="margin-top: 10px;">Tocar alarme após</label>
                         <div class="time-input-group" id="manualTimeGroup">
@@ -532,10 +534,16 @@
             <div class="enem-area-chips" id="enemAreaChips" role="group" aria-label="Filtrar por área do ENEM"><button type="button" data-enem-area-chip="" aria-pressed="true" onclick="KingEnemAreas.set('')">Todas</button><button type="button" data-enem-area-chip="linguagens" aria-pressed="false" onclick="KingEnemAreas.set('linguagens')">Linguagens</button><button type="button" data-enem-area-chip="humanas" aria-pressed="false" onclick="KingEnemAreas.set('humanas')">Humanas</button><button type="button" data-enem-area-chip="natureza" aria-pressed="false" onclick="KingEnemAreas.set('natureza')">Natureza</button><button type="button" data-enem-area-chip="matematica" aria-pressed="false" onclick="KingEnemAreas.set('matematica')">Matemática</button></div>
             <section class="enem-area-banner widget" id="enemAreaBanner" aria-live="polite" hidden></section>
 <div class="workspace-tabs" role="tablist" aria-label="Visualização das matérias" onkeydown="navegarAbasHub(event)">
-                <button type="button" id="tab-ciclo" role="tab" aria-selected="true" aria-controls="aba-ciclo-content" tabindex="0" onclick="alternarAbasHub('ciclo')"><span aria-hidden="true">▦</span> Minhas matérias</button>
+                <button type="button" id="tab-checklist" role="tab" aria-selected="true" aria-controls="aba-checklist-content" tabindex="0" onclick="alternarAbasHub('checklist')"><span aria-hidden="true">✓</span> Checklist</button>
+                <button type="button" id="tab-ciclo" role="tab" aria-selected="false" aria-controls="aba-ciclo-content" tabindex="-1" onclick="alternarAbasHub('ciclo')"><span aria-hidden="true">▦</span> Editar matérias</button>
                 <button type="button" id="tab-dominio" role="tab" aria-selected="false" aria-controls="aba-dominio-content" tabindex="-1" onclick="alternarAbasHub('dominio')"><span aria-hidden="true">◎</span> Central de domínio</button>
             </div>
-            <div id="aba-ciclo-content" class="workspace-tab-panel" role="tabpanel" aria-labelledby="tab-ciclo" tabindex="0">
+            <div id="aba-checklist-content" class="workspace-tab-panel" role="tabpanel" aria-labelledby="tab-checklist" tabindex="0">
+                <div id="checklistSummary" aria-live="polite"></div>
+                <div class="ck-tools"><label class="workspace-search"><span aria-hidden="true">⌕</span><input type="search" id="checklistSearch" placeholder="Buscar conteúdo ou tópico" aria-label="Buscar conteúdo ou tópico"></label><button type="button" class="cycle-btn" id="checklistManual">Estudei sem cronômetro</button><button type="button" class="cycle-btn" id="checklistLoad">Carregar checklist</button></div>
+                <div id="checklistPanel"></div>
+            </div>
+            <div id="aba-ciclo-content" class="workspace-tab-panel" role="tabpanel" aria-labelledby="tab-ciclo" tabindex="0" hidden>
                 <div class="workspace-metric-strip" aria-label="Resumo das matérias">
                     <article><small>Matérias</small><strong id="materiasTotal">0</strong><span>cadastradas</span></article>
                     <article><small>Tópicos</small><strong id="materiasTopicos">0</strong><span>no seu plano</span></article>
@@ -677,23 +685,17 @@
                 <div>
                     <span class="error-notebook-kicker">APRENDER COM O QUE QUASE TE PEGOU</span>
                     <h1>Caderno de Erros</h1>
-                    <p>Registre o padrão, crie sua regra anti-erro e volte no momento certo.</p>
+                    <p>Registre em 10 segundos agora; detalhe depois.</p>
                 </div>
                 <div class="cycle-btn-group">
                     <button class="cycle-btn error-review-button" type="button" onclick="iniciarRevisaoCadernoErros()"><span aria-hidden="true">↻</span> Revisar agora <b id="errorReviewCountBadge">0</b></button>
-                    <button class="cycle-btn primary" type="button" onclick="abrirModalCadernoErro()">+ Registrar erro</button>
+                    <button class="cycle-btn primary" type="button" onclick="abrirModalCadernoErro()">+ Registro detalhado</button>
                 </div>
             </div>
 
-            <div class="error-method-strip" aria-label="Método de revisão do caderno de erros">
-                <span><b>1</b><strong>Registre</strong><small>o que aconteceu</small></span>
-                <i aria-hidden="true">›</i>
-                <span><b>2</b><strong>Diagnostique</strong><small>a causa real</small></span>
-                <i aria-hidden="true">›</i>
-                <span><b>3</b><strong>Recupere</strong><small>sem ver a resposta</small></span>
-                <i aria-hidden="true">›</i>
-                <span><b>4</b><strong>Espaçe</strong><small>até dominar</small></span>
-            </div>
+            <section class="eq-panel" id="errorQuick" aria-label="Registro rápido de erro"></section>
+            <div id="errorCompleteBox"></div>
+            <div id="errorTriggerBank"></div>
 
             <div class="error-notebook-stats" aria-label="Resumo do caderno de erros">
                 <article><span class="error-stat-icon due" aria-hidden="true">↻</span><div><small>PARA REVISAR</small><strong id="errorStatDue">0</strong><em>hoje ou atrasados</em></div></article>
@@ -719,6 +721,7 @@
 
         <section id="question-timer" class="content-section question-pace-section" aria-hidden="true">
             <div class="workspace-heading question-pace-heading"><div><span class="workspace-kicker">PRÁTICA SEM PRESSA CEGA</span><h1>Tempo por questão</h1><p>Resolva questões onde preferir. Um toque registra o resultado e inicia a próxima; as pausas não entram na conta.</p></div><span class="question-pace-free">Sem IA · sem custo</span></div>
+            <div id="trainerHome"></div>
             <div class="question-pace-layout">
                 <section class="widget question-pace-main" aria-labelledby="questionPacePanelTitle">
                     <form id="questionPaceSetup" class="question-pace-setup">
@@ -826,6 +829,7 @@
                 </div>
             </div>
             <section id="enemPerformance" class="widget enem-performance" aria-live="polite"></section>
+            <section id="questoesDesempenho" class="questoes-desempenho"></section>
             <section id="studyHeatmapHistory" class="widget evolution-heatmap" aria-label="Mapa de calor das últimas 26 semanas"></section>
             <section id="studyAnnualHistory" class="widget evolution-annual" aria-label="Histórico anual"></section>
             <div class="widget lifetime-panel">
@@ -1221,8 +1225,8 @@
                     <fieldset class="error-form-step">
                         <legend><b>1</b><span><strong>Onde aconteceu?</strong><small>Localize o padrão sem burocracia.</small></span></legend>
                         <div class="form-grid two">
-                            <div class="cycle-form-group"><label class="cycle-label" for="errorSubjectInput">Matéria</label><select class="cycle-input" id="errorSubjectInput" required><option value="">Selecione uma matéria cadastrada</option></select></div>
-                            <div class="cycle-form-group"><label class="cycle-label" for="errorTopicInput">Assunto</label><input class="cycle-input" id="errorTopicInput" maxlength="80" placeholder="Ex.: Função do 2º grau" autocomplete="off" required></div>
+                            <div class="cycle-form-group"><label class="cycle-label" for="errorSubjectInput">Matéria</label><select class="cycle-input" id="errorSubjectInput"><option value="">Selecione uma matéria cadastrada</option></select></div>
+                            <div class="cycle-form-group"><label class="cycle-label" for="errorTopicInput">Assunto</label><input class="cycle-input" id="errorTopicInput" maxlength="80" placeholder="Ex.: Função do 2º grau" autocomplete="off"></div>
                         </div>
                         <div class="form-grid two">
                             <div class="cycle-form-group"><label class="cycle-label" for="errorSourceInput">Origem <span>(opcional)</span></label><input class="cycle-input" id="errorSourceInput" maxlength="80" placeholder="Ex.: ENEM 2022, questão 137" autocomplete="off"></div>
@@ -1231,7 +1235,7 @@
                     </fieldset>
                     <fieldset class="error-form-step">
                         <legend><b>2</b><span><strong>O que deu errado?</strong><small>Compare sua tentativa com a resposta certa.</small></span></legend>
-                        <div class="cycle-form-group"><label class="cycle-label" for="errorQuestionInput">Questão ou ponto que te pegou</label><textarea class="cycle-input" id="errorQuestionInput" rows="3" maxlength="1200" placeholder="Cole o enunciado ou escreva a ideia central da questão." onpaste="colarImagensCadernoErro(event)" required></textarea></div>
+                        <div class="cycle-form-group"><label class="cycle-label" for="errorQuestionInput">Questão ou ponto que te pegou</label><textarea class="cycle-input" id="errorQuestionInput" rows="3" maxlength="1200" placeholder="Cole o enunciado ou escreva a ideia central da questão." onpaste="colarImagensCadernoErro(event)"></textarea></div>
                         <div class="error-image-attach" id="errorImageDropzone" ondragover="prepararDropImagensCadernoErro(event)" ondragleave="encerrarDropImagensCadernoErro(event)" ondrop="receberDropImagensCadernoErro(event)">
                             <input type="file" id="errorImageInput" accept="image/png,image/jpeg,image/webp" multiple hidden onchange="selecionarImagensCadernoErro(event)">
                             <label for="errorImageInput" class="error-image-picker"><span aria-hidden="true">▧</span><strong>Anexar imagens da questão</strong><small>Escolha, cole ou arraste até 4 imagens • PNG, JPG ou WebP</small></label>
@@ -1249,7 +1253,7 @@
                     </fieldset>
                     <fieldset class="error-form-step">
                         <legend><b>3</b><span><strong>Como evitar a repetição?</strong><small>Transforme o erro em uma ação concreta.</small></span></legend>
-                        <div class="cycle-form-group"><label class="cycle-label" for="errorRuleInput">Regra anti-erro</label><input class="cycle-input" id="errorRuleInput" maxlength="240" placeholder="Ex.: antes da conta, verificar o que aumenta e o que diminui." required></div>
+                        <div class="cycle-form-group"><label class="cycle-label" for="errorRuleInput">Regra anti-erro</label><input class="cycle-input" id="errorRuleInput" maxlength="240" placeholder="Ex.: antes da conta, verificar o que aumenta e o que diminui."></div>
                         <div class="error-image-attach" id="errorRuleImageDropzone" ondragover="prepararDropImagensCadernoErro(event)" ondragleave="encerrarDropImagensCadernoErro(event)" ondrop="receberDropImagensCadernoErro(event, 'rule')">
                             <input type="file" id="errorRuleImageInput" accept="image/png,image/jpeg,image/webp" multiple hidden onchange="selecionarImagensCadernoErro(event, 'rule')">
                             <label for="errorRuleImageInput" class="error-image-picker"><span aria-hidden="true">▧</span><strong>Anexar imagens da regra anti-erro</strong><small>Fórmula, mapa mental, resolução ou lembrete visual • até 4 imagens</small></label>
@@ -1356,6 +1360,7 @@
                         <div class="form-grid two"><div class="cycle-form-group"><label class="cycle-label" for="sessionSimMainError">Maior causa dos erros</label><select class="cycle-input" id="sessionSimMainError"><option value="">Ainda não analisei</option><option value="conteudo">Lacuna de conteúdo</option><option value="interpretacao">Interpretação</option><option value="calculo">Cálculo ou execução</option><option value="atencao">Atenção</option><option value="tempo">Tempo e estratégia</option></select></div><div class="cycle-form-group"><label class="cycle-label" for="sessionSimNextStep">Próximo ajuste</label><input class="cycle-input" id="sessionSimNextStep" maxlength="180" placeholder="O que você fará diferente?"></div></div>
                     </section>
                     <section class="session-kind-details" id="sessionStudyFields">
+                        <div class="cycle-form-group"><label class="cycle-label" for="sessionStudyType">Tipo de estudo</label><select class="cycle-input" id="sessionStudyType"><option value="teoria">Teoria</option><option value="questoes">Questões</option><option value="revisao">Revisão</option></select></div>
                         <div class="form-grid three"><div class="cycle-form-group"><label class="cycle-label" for="sessionStudyQuestions">Questões feitas</label><input type="number" class="cycle-input" id="sessionStudyQuestions" min="0" value="0"></div><div class="cycle-form-group"><label class="cycle-label" for="sessionStudyHits">Acertos</label><input type="number" class="cycle-input" id="sessionStudyHits" min="0" value="0"></div><div class="cycle-form-group"><label class="cycle-label" for="sessionStudyErrors">Erros</label><input type="number" class="cycle-input" id="sessionStudyErrors" min="0" value="0"></div></div>
                     </section>
                     <section class="session-kind-details" id="sessionRedacaoFields" hidden>
@@ -1532,14 +1537,19 @@
     <script src="topic-core.js?v=20261006-v1"></script>
     <script src="review-trail-core.js?v=20261202-fila-v1"></script>
     <script src="review-queue-core.js?v=20261202-fila-v1"></script>
+    <script src="checklist-core.js?v=20261202-plano-v1"></script>
+    <script src="checklist-data.js?v=20261202-plano-v1"></script>
+    <script src="trainer-core.js?v=20261202-plano-v1"></script>
+    <script src="error-quick-core.js?v=20261202-plano-v1"></script>
     <script src="study-totals-core.js?v=20261202-fila-v1"></script>
     <script src="notebook-core.js?v=20261006-v1"></script>
     <script src="caderno-library-core.js?v=20261007-v1"></script>
     <script src="study-evolution-core.js?v=20261006-v1"></script>
     <script src="enem-areas.js?v=20261123-metas-v1"></script>
     <script src="subject-icons.js?v=20261124-icones-v1"></script>
+    <script src="king-ui.js?v=20261202-plano-v1"></script>
     <script src="account-reset.js?v=20261125-fotos-v2"></script>
-    <script src="script.js?v=20261202-fila-v1"></script>
+    <script src="script.js?v=20261202-plano-v1"></script>
     <script src="timer-olho.js?v=20261126-historico-v1"></script>
     <script src="enem-tools.js?v=20261123-temas-v1"></script>
     <script src="metas.js?v=20261123-metas-v1"></script>
@@ -1561,9 +1571,14 @@
     <script src="mock-exams.js?v=20261008-account-isolation-v2"></script>
     <script src="practice.js?v=20261202-fila-v1"></script>
     <script src="review-queue.js?v=20261202-fila-v1"></script>
+    <script src="error-quick.js?v=20261202-plano-v1"></script>
+    <script src="checklist.js?v=20261202-plano-v1"></script>
+    <script src="study-timer.js?v=20261202-plano-v1"></script>
     <script src="question-pace.js?v=20261026-v1"></script>
     <script src="questoes-assuntos.js?v=20261126-banco-v5"></script>
-    <script src="questoes-banco.js?v=20261126-banco-v5"></script>
+    <script src="questoes-banco.js?v=20261202-plano-v1"></script>
+    <script src="trainer.js?v=20261202-plano-v1"></script>
+    <script src="exam-import.js?v=20261202-plano-v1"></script>
     <script src="productivity.js?v=20261008-account-isolation-v1"></script>
     <script src="rank-integration-v2.js?v=20260929-rank-v2-1"></script>
     <script src="accessibility-v2.js?v=20261123-enem-v1"></script>
@@ -1571,7 +1586,7 @@
     <script src="modal-accessibility.js?v=20260929-overhaul-v4"></script>
     <script src="profile-overhaul.js?v=20261015-search-v1"></script>
     <script src="cloud-state.js?v=20261125-sync-v1"></script>
-    <script type="module" src="cloud-sync.js?v=20261126-banco-v5"></script>
+    <script type="module" src="cloud-sync.js?v=20261202-plano-v1"></script>
     <script type="module" src="public-ranking.js?v=20261008-public-ranking-v3"></script>
     <script type="module" src="master-access.js?v=20261008-v1"></script>
 </body>

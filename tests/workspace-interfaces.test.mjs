@@ -11,7 +11,7 @@ const [html, script, usability, productivity] = await Promise.all([
 
 test('subjects expose accessible content and mastery views with useful summaries', () => {
   assert.match(html, /role="tablist" aria-label="Visualização das matérias"/);
-  assert.match(html, /id="tab-ciclo" role="tab" aria-selected="true"/);
+  assert.match(html, /id="tab-checklist" role="tab" aria-selected="true"/);
   assert.match(html, /id="tab-dominio" role="tab" aria-selected="false"/);
   assert.match(html, /id="materiasDominio"/);
   assert.match(html, /id="mapaContainer"/);

@@ -842,7 +842,7 @@ function showSection(sectionId) {
     window.scrollTo({ top: 0, behavior: 'auto' });
     
     if(sectionId === 'historico') renderizarHistorico();
-    if(sectionId === 'planejamento') { renderizarCiclo(); window.KingEnemAreas?.renderBanner?.(); }
+    if(sectionId === 'planejamento') { window.KingChecklist?.render(); renderizarCiclo(); window.KingEnemAreas?.renderBanner?.(); }
     if(sectionId === 'topic-workspace') renderizarEspacoTopico();
     if(sectionId === 'escola-provas') renderizarAgenda();
     if(sectionId === 'agendamento') renderizarAgendamento();
@@ -2392,8 +2392,8 @@ function atualizarTopicoAposEstudo(materia, assunto, topicId = '') {
     return topico;
 }
 
-function criarItemHistoricoRegistro({ segundos = 0, materia = 'Sem matéria', assunto = '', cor = '#515154', tipo = 'Estudo', comentario = '', atividade = 'estudo', registroRapido = false }) {
-    const d = new Date();
+function criarItemHistoricoRegistro({ segundos = 0, materia = 'Sem matéria', assunto = '', cor = '#515154', tipo = 'Estudo', comentario = '', atividade = 'estudo', registroRapido = false, data = null }) {
+    const d = data || new Date();
     return { id: Date.now() + Math.floor(Math.random() * 1000), dataISO: dataLocalISO(d), dataChave: `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`,
         diaNum: d.getDate().toString().padStart(2, '0'), mesAno: `${['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'][d.getMonth()]}/${d.getFullYear().toString().slice(-2)}`,
         diaStr: ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'][d.getDay()], materia, assunto, tempoSegundos: Number(segundos) || 0, cor, tipo, comentario, atividade, registroRapido };
@@ -2439,7 +2439,8 @@ function registrarSessao(segundos, detalhes = null) {
     const questoes = Math.max(0, Number(metricas?.questoes ?? metricas?.total) || 0);
     const acertos = Math.max(0, Number(metricas?.acertos) || 0);
     const erros = Math.max(0, Number(metricas?.erros) || 0);
-    const historico = criarItemHistoricoRegistro({ segundos, materia: nome, assunto, cor, tipo, comentario, atividade });
+    const historico = criarItemHistoricoRegistro({ segundos, materia: nome, assunto, cor, tipo, comentario, atividade, data: dataISOParaLocal(detalhes?.dataISO) });
+    if (['teoria', 'questoes', 'revisao'].includes(detalhes?.tipoEstudo)) historico.tipoEstudo = detalhes.tipoEstudo;
     Object.assign(historico, { questoes, acertos, erros, brancos: Math.max(0, Number(detalhes?.simulado?.brancos) || 0), sourceSessionId, subjectId: materia?.id || '' });
     appData.historyItems.push(historico);
     if (materia && questoes) { materia.questoes = Number(materia.questoes || 0) + questoes; materia.acertos = Number(materia.acertos || 0) + acertos; materia.erros = Number(materia.erros || 0) + erros; }
@@ -2494,7 +2495,7 @@ function registrarSessao(segundos, detalhes = null) {
     try {
         if (detalhes?.externalStudyTime) {
             appData.totalStudySeconds = Number(appData.totalStudySeconds || 0) + segundos;
-            const hoje = new Date();
+            const hoje = dataISOParaLocal(detalhes.dataISO) || new Date();
             if (getMonday(hoje) === appData.lastWeekStart) {
                 const indice = hoje.getDay() === 0 ? 6 : hoje.getDay() - 1;
                 appData.weeklyChart[indice] = Number(appData.weeklyChart[indice] || 0) + segundos;
@@ -2634,7 +2635,9 @@ function abrirRegistroSessaoPendente() {
     if (rascunho.subjectId != null && [...select.options].some(option => String(option.value) === String(rascunho.subjectId))) select.value = String(rascunho.subjectId);
     const bloco = appData.studySchedule?.weeks?.[pendente.scheduleWeekKey]?.blocks?.find(item => String(item.id) === String(pendente.scheduleBlockId));
     document.getElementById('sessionTopic').value = rascunho.assunto || pendente.topic || bloco?.topic || '';
-    document.getElementById('sessionTopicId').value = rascunho.topicId || '';
+    document.getElementById('sessionTopicId').value = rascunho.topicId || (select.value === String(pendente.subjectId || '') ? pendente.topicId : '') || '';
+    const tipoEstudo = document.getElementById('sessionStudyType');
+    if (tipoEstudo) tipoEstudo.value = rascunho.tipoEstudo || pendente.tipoEstudo || 'teoria';
     document.getElementById('sessionNotes').value = rascunho.comentario || '';
     const tipo = ['estudo', 'simulado', 'redacao'].includes(rascunho.atividade) ? rascunho.atividade : select.value === ID_REDACAO ? 'redacao' : 'estudo';
     const radio = document.querySelector(`input[name="sessionKind"][value="${tipo}"]`);
@@ -2669,6 +2672,13 @@ function abrirRegistroSessaoPendente() {
     setTimeout(() => document.getElementById('sessionTopic')?.focus(), 120);
 }
 
+// Assunto e tipo escolhidos no cronômetro, para o registro já abrir preenchido.
+function trechoDeEstudoAtual() {
+    const materia = appData.cycleItems.find(item => String(item.id) === String(document.getElementById('activeSubjectSelect').value));
+    const topico = materia?.topicos?.find(item => String(item.id) === String(appData.studySegment?.topicId || ''));
+    return { tipoEstudo: appData.studySegment?.tipo || 'teoria', ...(topico ? { topicId: topico.id, topic: topico.nome } : {}) };
+}
+
 function prepararRegistroSessao(segundos = currentSeconds, origem = 'manual') {
     if (Number(segundos) < 5) return false;
     const segundosProtegidos = Math.floor(Number(segundos));
@@ -2678,7 +2688,7 @@ function prepararRegistroSessao(segundos = currentSeconds, origem = 'manual') {
     stopAlarm();
     playPauseBtn.textContent = '▶';
     const criadaEm = Date.now();
-    const nova = { id: `sessao-${criadaEm}-${Math.random().toString(36).slice(2, 8)}`, seconds: segundosProtegidos, subjectId: document.getElementById('activeSubjectSelect').value, origem, createdAt: criadaEm, scheduleWeekKey: appData.activeScheduleBlock?.weekKey || '', scheduleBlockId: appData.activeScheduleBlock?.blockId || '', scheduleCreditNeeded: false, holdsTimer: false };
+    const nova = { id: `sessao-${criadaEm}-${Math.random().toString(36).slice(2, 8)}`, seconds: segundosProtegidos, ...trechoDeEstudoAtual(), subjectId: document.getElementById('activeSubjectSelect').value, origem, createdAt: criadaEm, scheduleWeekKey: appData.activeScheduleBlock?.weekKey || '', scheduleBlockId: appData.activeScheduleBlock?.blockId || '', scheduleCreditNeeded: false, holdsTimer: false };
     // A sessão recém-encerrada sempre abre primeiro. As anteriores continuam protegidas na fila.
     appData.pendingStudySessions = [nova, ...sincronizarFilaSessoesPendentes()];
     appData.pendingStudySession = nova;
@@ -2708,7 +2718,7 @@ function guardarTempoAoTrocarContexto(origem) {
     stopAlarm();
     if (segundos >= 5) {
         const createdAt = Date.now();
-        const pendente = { id: `sessao-${createdAt}-${Math.random().toString(36).slice(2, 8)}`, seconds: segundos,
+        const pendente = { id: `sessao-${createdAt}-${Math.random().toString(36).slice(2, 8)}`, seconds: segundos, ...trechoDeEstudoAtual(),
             subjectId: document.getElementById('activeSubjectSelect').value, origem, createdAt,
             scheduleWeekKey: appData.activeScheduleBlock?.weekKey || '', scheduleBlockId: appData.activeScheduleBlock?.blockId || '',
             scheduleCreditNeeded: false, holdsTimer: false, deferredAt: createdAt };
@@ -2779,6 +2789,7 @@ function coletarRascunhoRegistroSessao() {
         atividade,
         autoReview: document.getElementById('sessionAutoReview')?.checked !== false,
         reviewDelayDays: Number(document.getElementById('sessionReviewDelay')?.value) || 1,
+        tipoEstudo: document.getElementById('sessionStudyType')?.value || '',
         study: atividade === 'estudo' ? {
             questoes: Math.max(0, Number(document.getElementById('sessionStudyQuestions')?.value) || 0),
             acertos: Math.max(0, Number(document.getElementById('sessionStudyHits')?.value) || 0),
@@ -2812,6 +2823,7 @@ function salvarRegistroSessao(event) {
         autoReview: subjectId !== 'mixed' && subjectId !== ID_REDACAO && document.getElementById('sessionAutoReview').checked,
         reviewDelayDays: Number(document.getElementById('sessionReviewDelay').value) || 1 };
     if (atividade === 'estudo') {
+        detalhes.tipoEstudo = document.getElementById('sessionStudyType')?.value || '';
         const questoes = Math.max(0, Number(document.getElementById('sessionStudyQuestions').value) || 0);
         const acertos = Math.max(0, Number(document.getElementById('sessionStudyHits').value) || 0);
         const erros = Math.max(0, Number(document.getElementById('sessionStudyErrors').value) || 0);
@@ -3737,6 +3749,8 @@ function definirNivelDominioTopico(id, tIdx, nivel) {
     const materia = appData.cycleItems.find(item => item.id === id), topico = materia?.topicos?.[tIdx];
     if (!topico) return;
     const valor = Math.max(0, Math.min(3, Number(nivel) || 0));
+    // Portão dos 70%: só vira Dominado depois de uma verificação aprovada.
+    if (valor === 3 && window.KingChecklistCore && !window.KingChecklistCore.canMaster(topico)) return showToast('Para dominar, faça uma verificação com 70% ou mais.', true);
     topico.nivelDominio = valor;
     delete topico.dominio;
     topico.concluido = valor >= 3;
@@ -5438,6 +5452,10 @@ function normalizarItemCadernoErro(item) {
         respostaCorreta: String(item?.respostaCorreta || '').slice(0, 900),
         causa: String(item?.causa || '').slice(0, 500),
         regra: String(item?.regra || '').slice(0, 240),
+        gatilho: String(item?.gatilho || '').slice(0, 120),
+        pendente: item?.pendente === true,
+        ...(item?.topicId ? { topicId: String(item.topicId) } : {}),
+        ...(item?.sugestao ? { sugestao: { resposta: String(item.sugestao.resposta || '').slice(0, 900), regra: String(item.sugestao.regra || '').slice(0, 240) } } : {}),
         imagens: (Array.isArray(item?.imagens) ? item.imagens : []).filter(imagem => imagem?.id).slice(0, 8).map(imagem => ({
             id: String(imagem.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 90),
             name: String(imagem.name || 'Imagem da questão').slice(0, 100),
@@ -5834,8 +5852,8 @@ async function salvarCadernoErro(event) {
     const idRegistro = idEditado || Date.now();
     const submit = document.querySelector('#errorNotebookForm button[type="submit"]');
     const dados = {
-        materia: document.getElementById('errorSubjectInput').value.trim(),
-        assunto: document.getElementById('errorTopicInput').value.trim(),
+        materia: document.getElementById('errorSubjectInput').value.trim() || 'Sem matéria',
+        assunto: document.getElementById('errorTopicInput').value.trim() || 'Assunto não informado',
         origem: document.getElementById('errorSourceInput').value.trim(),
         tipo: document.getElementById('errorTypeInput').value,
         questao: document.getElementById('errorQuestionInput').value.trim(),
@@ -5845,7 +5863,7 @@ async function salvarCadernoErro(event) {
         proximaRevisao: document.getElementById('errorReviewDateInput').value,
         atualizadoEm: Date.now()
     };
-    if (!dados.materia || !dados.assunto || !dados.questao || !dados.regra) return showToast('Preencha matéria, assunto, questão e regra anti-erro.', true);
+    if (!dados.questao && !cadernoErroImagensRascunho.length) return showToast('Escreva a questão ou anexe uma imagem.', true);
     if (!CADERNO_ERROS_TIPOS[dados.tipo]) return showToast('Escolha por que você errou antes de salvar.', true);
     if (!dataISOParaLocal(dados.proximaRevisao) || dataLocalISO(dataISOParaLocal(dados.proximaRevisao)) !== dados.proximaRevisao) return showToast('Escolha uma data válida para a próxima revisão.', true);
     if (submit) { submit.disabled = true; submit.textContent = cadernoErroImagensRascunho.some(imagem => imagem.nova) ? 'Enviando imagens…' : 'Salvando…'; }
@@ -5868,9 +5886,9 @@ async function salvarCadernoErro(event) {
         if (idEditado) {
             const indice = obterItensCadernoErros().findIndex(item => item.id === idEditado);
             if (indice < 0) return;
-            appData.cadernoErrosItems[indice] = normalizarItemCadernoErro({ ...appData.cadernoErrosItems[indice], ...dados });
+            appData.cadernoErrosItems[indice] = normalizarItemCadernoErro({ ...appData.cadernoErrosItems[indice], ...dados, pendente: !dados.regra || !dados.respostaCorreta });
         } else {
-            appData.cadernoErrosItems.push(normalizarItemCadernoErro({ id: idRegistro, ...dados, etapaRevisao: 0, status: 'aprendendo', criadoEm: Date.now() }));
+            appData.cadernoErrosItems.push(normalizarItemCadernoErro({ id: idRegistro, ...dados, pendente: !dados.regra || !dados.respostaCorreta, etapaRevisao: 0, status: 'aprendendo', criadoEm: Date.now() }));
         }
         let flashcardCriado = false;
         if (sugestaoErroIa && document.getElementById('errorAiFlashcardCheck')?.checked && !document.getElementById('errorAiFlashcardOption')?.hidden) {
@@ -5922,6 +5940,7 @@ function renderizarCadernoErros() {
     const lista = document.getElementById('errorNotebookList');
     if (!lista) return;
     const itens = obterItensCadernoErros();
+    window.KingErrorQuick?.renderLists();
     const devidos = obterFilaErrosDevidos();
     const ativos = itens.filter(item => item.status !== 'dominado');
     const dominados = itens.filter(item => item.status === 'dominado');
@@ -5984,9 +6003,9 @@ function renderizarCadernoErros() {
             <div class="error-card-rail"><span>${tipo.icone}</span></div>
             <div class="error-card-body">
                 <div class="error-card-top"><div><span class="error-card-subject">${escaparRevisaoHtml(item.materia)}</span><i>•</i><span>${escaparRevisaoHtml(item.assunto)}</span></div><span class="error-card-date ${dataClasse}">${dataTexto}</span></div>
-                <h3>${escaparRevisaoHtml(item.questao)}</h3>${imagensQuestao}
-                <div class="error-card-diagnosis"><span><small>PADRÃO DO ERRO</small>${escaparRevisaoHtml(tipo.nome)}</span><span><small>REGRA ANTI-ERRO</small>${escaparRevisaoHtml(item.regra)}${imagensRegra}</span></div>
-                <div class="error-card-footer"><div><span class="error-type-chip">${tipo.nome}</span>${origem}<span class="error-memory-progress" title="${item.etapaRevisao} de ${CADERNO_ERROS_INTERVALOS.length} etapas concluídas">${progresso}</span></div><div class="error-card-actions"><button type="button" class="cycle-btn ${devido ? 'primary' : ''}" onclick="iniciarRevisaoCadernoErros(${item.id})">${dominado ? 'Treinar de novo' : 'Revisar'}</button>${dominado ? `<button type="button" class="cycle-btn" onclick="reativarErroDominado(${item.id})">Voltar a revisar</button>` : `<button type="button" class="cycle-btn error-master-button" onclick="marcarErroDominado(${item.id})" title="Tirar este erro da fila de revisões">Dominei</button>`}<button type="button" class="cycle-btn" onclick="KingFlashcards.fromError(${item.id})">✦ Criar flashcard</button><button type="button" class="cycle-btn" onclick="abrirModalCadernoErro(${item.id})">Editar</button><button type="button" class="error-card-delete" onclick="abrirModalDeletar('cadernoErro', ${item.id}, 'Excluir este erro?', 'O registro e todo o histórico de revisão serão removidos.')" aria-label="Excluir registro">×</button></div></div>
+                <h3>${escaparRevisaoHtml(item.questao) || 'Questão na imagem'}</h3>${imagensQuestao}
+                <div class="error-card-diagnosis"><span><small>PADRÃO DO ERRO</small>${escaparRevisaoHtml(tipo.nome)}</span><span><small>REGRA ANTI-ERRO</small>${escaparRevisaoHtml(item.regra) || 'A completar'}${imagensRegra}</span></div>
+                <div class="error-card-footer"><div><span class="error-type-chip">${tipo.nome}</span>${origem}<span class="error-memory-progress" title="${item.etapaRevisao} de ${CADERNO_ERROS_INTERVALOS.length} etapas concluídas">${progresso}</span></div><div class="error-card-actions"><button type="button" class="cycle-btn ${devido ? 'primary' : ''}" onclick="iniciarRevisaoCadernoErros(${item.id})">${dominado ? 'Treinar de novo' : 'Revisar'}</button>${dominado ? `<button type="button" class="cycle-btn" onclick="reativarErroDominado(${item.id})">Voltar a revisar</button>` : `<button type="button" class="cycle-btn error-master-button" onclick="marcarErroDominado(${item.id})" title="Tirar este erro da fila de revisões">Dominei</button>`}<button type="button" class="cycle-btn" onclick="KingErrorQuick.twins(${item.id})">Questões-gêmeas</button><button type="button" class="cycle-btn" onclick="KingFlashcards.fromError(${item.id})">✦ Criar flashcard</button><button type="button" class="cycle-btn" onclick="abrirModalCadernoErro(${item.id})">Editar</button><button type="button" class="error-card-delete" onclick="abrirModalDeletar('cadernoErro', ${item.id}, 'Excluir este erro?', 'O registro e todo o histórico de revisão serão removidos.')" aria-label="Excluir registro">×</button></div></div>
             </div>
         </article>`;
     }).join('');
@@ -6018,7 +6037,7 @@ function iniciarRevisaoCadernoErros(id = null) {
     document.getElementById('errorReviewStage').textContent = item.status === 'dominado' ? 'Treino de manutenção' : `Etapa ${Math.min(item.etapaRevisao + 1, CADERNO_ERROS_INTERVALOS.length)} de ${CADERNO_ERROS_INTERVALOS.length}`;
     document.getElementById('errorReviewSubject').textContent = item.materia;
     document.getElementById('errorReviewTopic').textContent = item.assunto;
-    document.getElementById('errorReviewQuestion').textContent = item.questao;
+    document.getElementById('errorReviewQuestion').textContent = item.questao || 'Questão na imagem';
     const imagensRevisao = document.getElementById('errorReviewImages');
     const imagensQuestao = item.imagens.filter(imagem => imagem.context !== 'rule');
     imagensRevisao.innerHTML = htmlMiniaturasCadernoErro(imagensQuestao, 'review');
@@ -6028,7 +6047,7 @@ function iniciarRevisaoCadernoErros(id = null) {
     tentativa.textContent = item.minhaResposta || 'Você não registrou uma resposta anterior.';
     document.getElementById('errorReviewCorrect').textContent = item.respostaCorreta || 'Nenhuma resposta correta foi registrada.';
     document.getElementById('errorReviewCause').textContent = tipo.nome;
-    document.getElementById('errorReviewRule').textContent = item.regra;
+    document.getElementById('errorReviewRule').textContent = item.regra || 'Regra ainda não escrita.';
     const imagensRegra = document.getElementById('errorReviewRuleImages');
     if (imagensRegra) {
         const regra = item.imagens.filter(imagem => imagem.context === 'rule');
@@ -6510,9 +6529,9 @@ async function handleFileSelect(e, labelId, hiddenDataId) {
 }
 
 function alternarAbasHub(aba) {
-    if (!['ciclo', 'dominio'].includes(aba)) return;
+    if (!['checklist', 'ciclo', 'dominio'].includes(aba)) return;
     if (aba !== 'dominio') salvarCadernoPendente();
-    for (const nome of ['ciclo', 'dominio']) {
+    for (const nome of ['checklist', 'ciclo', 'dominio']) {
         const painel = document.getElementById(`aba-${nome}-content`);
         const tab = document.getElementById(`tab-${nome}`);
         if (!painel || !tab) continue;
@@ -6522,6 +6541,7 @@ function alternarAbasHub(aba) {
         tab.tabIndex = ativa ? 0 : -1;
     }
     if (aba === 'dominio') renderizarMapaDominio();
+    if (aba === 'checklist') window.KingChecklist?.render();
 }
 
 function navegarAbasHub(event) {

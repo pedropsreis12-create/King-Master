@@ -17,7 +17,7 @@
     const NIVEIS_IA = { basico: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
     const DIFICULDADES = { 1: 'Fácil', 2: 'Médio', 3: 'Difícil' };
     const MILITARES = new Set(['EsPCEx', 'ESA', 'EFOMM', 'AFA', 'EEAR', 'EN', 'Escola Naval', 'IME', 'ITA', 'CN', 'Colégio Naval', 'EPCAR', 'EsSA', 'ESPCEX']);
-    const ORIGENS = { enem: 'ENEM', vest: 'Vestibulares', militar: 'Concursos militares', ia: 'Criadas pela IA' };
+    const ORIGENS = { enem: 'ENEM', vest: 'Vestibulares', militar: 'Concursos militares', imp: 'Suas provas', ia: 'Criadas pela IA' };
     const LETRAS = 'ABCDE';
     const POR_PAGINA = 10;
     const MAX_GERADAS = 80;
@@ -119,14 +119,16 @@
         indices.set(disc, lista);
         return lista;
     }
-    const origemDe = e => e.fonte === 'ia' ? 'ia' : /^ENEM\b/.test(e.prova) ? 'enem' : MILITARES.has(e.prova) ? 'militar' : 'vest';
+    const origemDe = e => e.fonte === 'ia' ? 'ia' : e.fonte === 'imp' ? 'imp' : /^ENEM\b/.test(e.prova) ? 'enem' : MILITARES.has(e.prova) ? 'militar' : 'vest';
     const temaDe = e => String(e.sub || '').split('.')[0];
 
     // Questões criadas pela IA viram entradas do mesmo jeito que as do índice.
     function entradasIa(discs) {
+        const importadas = banco().importadas.filter(q => discs.includes(q.disc)).map(q => ({ id: q.id, fonte: 'imp', disc: q.disc, sub: q.sub || '', dif: q.dif, prova: q.prova, ano: q.ano, img: false, em: q.em, materiaId: q.materiaId, topicId: q.topicId, itemId: q.itemId, assuntoNome: q.assuntoNome }));
         return banco().geradas.filter(q => (q.discs || [q.disc]).some(d => discs.includes(d))).map(q => ({
+            materiaId: q.materiaId, topicId: q.topicId, itemId: q.itemId, assuntoNome: q.assuntoNome,
             id: q.id, fonte: 'ia', disc: (q.discs || [q.disc]).find(d => discs.includes(d)), sub: q.sub || '', dif: { basico: 1, medio: 2, dificil: 3 }[q.nivel] || 0, prova: `IA · estilo ${q.banca}`, ano: new Date(q.em || Date.now()).getFullYear(), img: !!q.imagem, em: q.em,
-        }));
+        })).concat(importadas);
     }
 
     // Aplica os filtros às entradas. b = { respondidas, salvas }.
@@ -157,7 +159,8 @@
             if (f.situacao === 'salvas' && !salvas[e.id]) return false;
             return true;
         });
-        if (f.ordem === 'aleatoria') return lista.sort((a, c) => hash(a.id + f.semente) - hash(c.id + f.semente));
+        // Embaralhado por padrão, com as inéditas antes das já feitas.
+        if (f.ordem === 'aleatoria') return lista.sort((a, c) => Number(!!respondidas[a.id]) - Number(!!respondidas[c.id]) || hash(a.id + f.semente) - hash(c.id + f.semente));
         // Sem ano conhecido vai para o fim, nas duas ordens.
         const recentes = f.ordem === 'recentes';
         const anoDe = e => e.ano || (recentes ? -1 : 9999);
@@ -219,11 +222,12 @@
         if (!b.respondidas || typeof b.respondidas !== 'object') b.respondidas = {};
         if (!b.salvas || typeof b.salvas !== 'object') b.salvas = {};
         if (!Array.isArray(b.geradas)) b.geradas = [];
+        if (!Array.isArray(b.importadas)) b.importadas = [];
         return b;
     };
     const CHAVE_ESCOLHA = 'qg_qb_materias';
     const lerEscolha = () => { try { return JSON.parse(localStorage.getItem(CHAVE_ESCOLHA) || '[]').filter(d => DISC[d]); } catch { return []; } };
-    const novoFiltro = (base = {}) => ({ discs: [], temas: [], subs: [], origens: [], ids: [], prova: '', anoDe: '', anoAte: '', dif: '', imagem: '', situacao: '', ordem: 'enem', semente: String(Math.random()), ...base });
+    const novoFiltro = (base = {}) => ({ discs: [], temas: [], subs: [], origens: [], ids: [], prova: '', anoDe: '', anoAte: '', dif: '', imagem: '', situacao: '', ordem: 'aleatoria', semente: String(Math.random()), ...base });
     const estado = { vista: 'escolher', escolha: lerEscolha(), f: novoFiltro(), limite: POR_PAGINA, carregando: false, erro: '', abertos: {},
         gerando: false, gerador: false, geradorQtd: 5, geradorNivel: 'medio', geradorBanca: 'ENEM', geradorMateria: '', filtrosAbertos: false };
     const cartoes = new Map();   // id -> { escolha, respondida, resolucao, carregando }
@@ -250,6 +254,10 @@
         if (e.fonte === 'ia') {
             const q = banco().geradas.find(x => x.id === e.id);
             return q ? { formato: 'ia', rotulo: `Criada pela IA · estilo ${q.banca}`, contexto: q.contexto, introducao: '', alternativas: q.alternativas, correta: q.correta, explicacao: q.explicacao, imagens: [], foto: q.imagem || null } : null;
+        }
+        if (e.fonte === 'imp') {
+            const q = banco().importadas.find(x => x.id === e.id);
+            return q ? { formato: 'texto', rotulo: `${q.prova} ${q.ano}${q.numero ? ` · questão ${q.numero}` : ''}`, contexto: q.contexto, introducao: '', alternativas: q.alternativas, correta: q.correta, imagens: [] } : null;
         }
         if (e.fonte === 'enem') {
             const [ano, n, lingua] = String(e.ref).split('-');
@@ -281,13 +289,60 @@
         }
     }
 
+    /* ----- Usados pelo treino (uma questão por tela) ----- */
+    async function entradas(discs) { const validas = discs.filter(d => DISC[d]); await Promise.all(validas.map(carregarIndice)); return [...validas.flatMap(d => indices.get(d) || []), ...entradasIa(validas)]; }
+    async function conteudo(e) {
+        const pronto = conteudos.get(e.id);
+        if (pronto && !pronto.erro) return pronto;
+        for (let vez = 0; ; vez++) {
+            try { const q = await buscarConteudo(e); if (q) conteudos.set(e.id, q); return q; }
+            catch (erro) { if (erro?.message !== 'pausa' || vez >= 2) throw erro; await new Promise(ok => setTimeout(ok, 1500 * (vez + 1))); }
+        }
+    }
+    async function resolver(e, escolha, silencioso) {
+        const c = cartao(e.id);
+        if (c.resolucao) return c.resolucao;
+        if (escolha !== null) { c.escolha = escolha; c.respondida = true; }
+        if (silencioso && (!navigator.onLine || !window.kingGemini?.explainQuestion)) return lerResolucoes()[e.id] || '';
+        await pedirResolucao(e);
+        return c.resolucao || '';
+    }
+    function guardarGeradas(lista, { subject, topic, item }) {
+        const discs = discDaMateria(subject), chave = (topic?.bancos || [])[0];
+        const novas = lista.map((q, i) => {
+            const disc = chave ? chave.split('.')[0] : discs[0] || 'portugues';
+            return { id: `ia-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}${i}`, fonte: 'ia', banca: 'ENEM', nivel: 'medio', discs: [disc], disc, sub: chave ? chave.split('.').slice(1).join('.') : '', materiaId: subject.id, materiaNome: subject.subject, topicId: topic.id, ...(item ? { itemId: item.id } : {}),
+                assuntoNome: String((item || topic).nome).slice(0, 100), contexto: String(q.stem || ''), busca: '', alternativas: q.choices.map((texto, k) => ({ letra: LETRAS[k], texto: String(texto), imagem: '' })), correta: q.correctIndex, explicacao: String(q.explanation || ''), em: Date.now() };
+        });
+        const b = banco();
+        b.geradas = [...novas, ...b.geradas].slice(0, MAX_GERADAS);
+        window.saveAppData?.();
+        return novas;
+    }
+    function guardarImportadas(lista, { name, year }) {
+        const b = banco(), antes = b.importadas;
+        const novas = lista.map((q, i) => {
+            const materia = (dados().cycleItems || []).find(m => String(m.id) === String(q.subjectId)), topico = materia?.topicos?.find(t => String(t.id) === String(q.topicId));
+            const chave = (topico?.bancos || [])[0] || '', disc = chave.split('.')[0] || discDaMateria(materia)[0] || 'portugues';
+            const item = (topico?.itens || []).find(x => A.norm(x.nome) === A.norm(q.item));
+            return { id: `imp-${Date.now().toString(36)}-${i}`, disc, sub: chave.split('.').slice(1).join('.'), dif: q.dif, prova: String(name).slice(0, 40), ano: year, numero: q.number, materiaId: materia?.id || '', topicId: topico?.id || '', ...(item ? { itemId: item.id } : {}), assuntoNome: topico?.nome || '', contexto: q.stem, alternativas: q.choices.map((texto, k) => ({ letra: LETRAS[k], texto, imagem: '' })), correta: q.correct, em: Date.now() };
+        });
+        if (antes.length + novas.length > 300) { toast('O limite é de 300 questões importadas. Apague provas antigas antes.', true); return 0; }
+        b.importadas = [...novas, ...antes];
+        try { window.saveAppData?.(); } catch { b.importadas = antes; toast('Não foi possível salvar as questões.', true); return 0; }
+        return novas.length;
+    }
+
     // ----- Registro das respostas -----
     function materiaDaEntrada(e) {
         const materias = dados().cycleItems || [];
-        if (e.fonte === 'ia') { const q = banco().geradas.find(x => x.id === e.id); const m = materias.find(x => String(x.id) === String(q?.materiaId)); if (m) return m; }
+        if (e.fonte === 'ia' || e.fonte === 'imp') { const q = [...banco().geradas, ...banco().importadas].find(x => x.id === e.id); const m = materias.find(x => String(x.id) === String(q?.materiaId)); if (m) return m; }
+        const ligada = materias.find(m => (m.topicos || []).some(t => (t.bancos || []).includes(`${e.disc}.${e.sub}`)));
+        if (ligada) return ligada;
         const candidatas = materias.filter(m => discDaMateria(m).includes(e.disc));
         return candidatas.sort((a, b) => discDaMateria(a).length - discDaMateria(b).length)[0] || null;
     }
+    const topicoDaEntrada = (e, materia) => (materia?.topicos || []).find(t => e.topicId ? String(t.id) === String(e.topicId) : (t.bancos || []).includes(`${e.disc}.${e.sub}`));
     function registrar(e, escolha, correta) {
         const ok = escolha === correta;
         const b = banco();
@@ -300,12 +355,19 @@
             materia.questoes = (Number(materia.questoes) || 0) + 1;
             materia[campo] = (Number(materia[campo]) || 0) + 1;
         }
-        // Um registro por dia e por matéria no histórico, somando as questões do banco.
+        // O resultado alimenta o conteúdo do checklist ligado a este subtema.
+        const topico = topicoDaEntrada(e, materia);
+        if (topico) {
+            topico.questoes = (Number(topico.questoes) || 0) + 1;
+            topico[campo] = (Number(topico[campo]) || 0) + 1;
+            topico.desempenhoRecentes = [...(topico.desempenhoRecentes || []), { questoes: 1, acertos: ok ? 1 : 0, em: Date.now() }].slice(-40);
+        }
+        // Um registro por dia, matéria e conteúdo no histórico, somando as questões do banco.
         if (typeof criarItemHistoricoRegistro === 'function' && Array.isArray(d.historyItems)) {
             const nome = materia ? materia.subject : (DISC[e.disc]?.nome || 'Questões');
-            const novo = criarItemHistoricoRegistro({ segundos: 0, materia: nome, assunto: 'Banco de questões', cor: materia?.color || '#2563eb', tipo: 'Estudo', comentario: '', atividade: 'estudo' });
-            let item = d.historyItems.find(h => h.origem === 'banco-questoes' && h.dataISO === novo.dataISO && h.materia === nome);
-            if (!item) { item = Object.assign(novo, { questoes: 0, acertos: 0, erros: 0, subjectId: materia?.id || '', origem: 'banco-questoes' }); d.historyItems.push(item); }
+            const novo = criarItemHistoricoRegistro({ segundos: 0, materia: nome, assunto: topico?.nome || 'Banco de questões', cor: materia?.color || '#2563eb', tipo: 'Estudo', comentario: '', atividade: 'estudo' });
+            let item = d.historyItems.find(h => h.origem === 'banco-questoes' && h.dataISO === novo.dataISO && h.materia === nome && h.assunto === novo.assunto);
+            if (!item) { item = Object.assign(novo, { questoes: 0, acertos: 0, erros: 0, subjectId: materia?.id || '', tipoEstudo: 'questoes', ...(topico ? { topicId: topico.id } : {}), origem: 'banco-questoes' }); d.historyItems.push(item); }
             item.questoes = (Number(item.questoes) || 0) + 1;
             item[campo] = (Number(item[campo]) || 0) + 1;
             item.comentario = `${item.acertos} de ${item.questoes} acertos no banco de questões.`;
@@ -513,6 +575,16 @@
         </section>`;
     }
 
+    function corpoDaQuestao(q) {
+        const foto = q.foto?.src ? `<figure class="qb-figure"><img src="${esc(q.foto.src)}" alt="Imagem ilustrativa" loading="lazy" referrerpolicy="no-referrer" data-qb-foto><figcaption>Imagem ilustrativa${q.foto.autor ? ` · ${q.foto.pagina ? `<a href="${esc(q.foto.pagina)}" target="_blank" rel="noopener">${esc(q.foto.autor)}</a>` : esc(q.foto.autor)}` : ''}${q.foto.licenca ? ` · ${esc(q.foto.licenca)}` : ''}</figcaption></figure>` : '';
+        let corpo = q.formato === 'markdown' ? markdown(q.contexto) : q.formato === 'ia' ? textoIa(q.contexto) : textoPlano(q.contexto);
+        // Nas provas da FUVEST e da UNICAMP a figura entra onde o texto marca "[IMAGE n]".
+        const usadas = new Set();
+        const figura = src => `<img src="${esc(src)}" alt="Figura da questão" loading="lazy">`;
+        corpo = corpo.replace(/(?:<p>)?\[IMAGE (\d+)\](?:<\/p>)?/g, (_, i) => { const src = q.imagens?.[Number(i)]; if (!src) return ''; usadas.add(Number(i)); return figura(src); });
+        const imagens = (q.imagens || []).filter((_, i) => !usadas.has(i)).map(figura).join('');
+        return foto + corpo + imagens;
+    }
     function htmlCartao(e, n) {
         const c = cartao(e.id);
         const q = conteudos.get(e.id);
@@ -524,13 +596,7 @@
         const cabeca = `<header class="qb-item-head"><span class="qb-num">${n}</span><span class="qb-tag is-${origem}">${esc(q?.rotulo || `${e.prova} ${e.ano || ''}`)}</span><span>${esc(DISC[e.disc]?.nome || '')}${assunto ? ` · ${esc(assunto)}` : ''}</span>${e.dif ? `<span class="qb-level is-${e.dif}">${DIFICULDADES[e.dif]}</span>` : ''}${!c.respondida && anterior ? `<span class="qb-done ${anterior.ok ? 'ok' : 'bad'}">${anterior.ok ? 'Acertou' : 'Errou'} em ${dataCurta(anterior.em)}${anterior.n > 1 ? ` · ${anterior.n}×` : ''}</span>` : ''}<span class="qb-item-tools"><button type="button" class="qb-icon-btn${salva ? ' is-on' : ''}" data-qb-salvar aria-pressed="${salva}" title="${salva ? 'Tirar das salvas' : 'Salvar questão'}" aria-label="${salva ? 'Tirar das salvas' : 'Salvar questão'}">${salva ? '★' : '☆'}</button>${e.fonte === 'ia' ? '<button type="button" class="qb-icon-btn" data-qb-excluir title="Tirar do banco" aria-label="Tirar esta questão do banco">×</button>' : ''}</span></header>`;
         if (!q) return `<article class="widget qb-item is-loading" data-qb-id="${esc(e.id)}">${cabeca}<div class="qb-skeleton"><span></span><span></span><span></span><span></span></div></article>`;
         if (q.erro) return `<article class="widget qb-item" data-qb-id="${esc(e.id)}">${cabeca}<div class="qb-error"><span>${esc(q.erro)}</span>${q.tentar ? '<button type="button" class="qb-link" data-qb-tentar>Tentar de novo</button>' : ''}</div></article>`;
-        const foto = q.foto?.src ? `<figure class="qb-figure"><img src="${esc(q.foto.src)}" alt="Imagem ilustrativa" loading="lazy" referrerpolicy="no-referrer" data-qb-foto><figcaption>Imagem ilustrativa${q.foto.autor ? ` · ${q.foto.pagina ? `<a href="${esc(q.foto.pagina)}" target="_blank" rel="noopener">${esc(q.foto.autor)}</a>` : esc(q.foto.autor)}` : ''}${q.foto.licenca ? ` · ${esc(q.foto.licenca)}` : ''}</figcaption></figure>` : '';
-        let corpo = q.formato === 'markdown' ? markdown(q.contexto) : q.formato === 'ia' ? textoIa(q.contexto) : textoPlano(q.contexto);
-        // Nas provas da FUVEST e da UNICAMP a figura entra onde o texto marca "[IMAGE n]".
-        const usadas = new Set();
-        const figura = src => `<img src="${esc(src)}" alt="Figura da questão" loading="lazy">`;
-        corpo = corpo.replace(/(?:<p>)?\[IMAGE (\d+)\](?:<\/p>)?/g, (_, i) => { const src = q.imagens?.[Number(i)]; if (!src) return ''; usadas.add(Number(i)); return figura(src); });
-        const imagens = (q.imagens || []).filter((_, i) => !usadas.has(i)).map(figura).join('');
+        const corpo = corpoDaQuestao(q);
         const alternativas = q.alternativas.map((a, k) => {
             const classes = ['qb-alt'];
             if (c.respondida) { if (k === q.correta) classes.push('is-correct'); else if (k === c.escolha) classes.push('is-wrong'); }
@@ -549,7 +615,7 @@
                 <div class="qb-item-actions">${botao}<button type="button" class="cycle-btn" data-qb-refazer>Refazer</button></div>`;
         }
         return `<article class="widget qb-item" data-qb-id="${esc(e.id)}">${cabeca}
-            <div class="qb-question">${foto}${corpo}${imagens}${q.introducao ? `<p class="qb-intro">${esc(q.introducao)}</p>` : ''}</div>
+            <div class="qb-question">${corpo}${q.introducao ? `<p class="qb-intro">${esc(q.introducao)}</p>` : ''}</div>
             <div class="qb-alts" role="group" aria-label="Alternativas">${alternativas}</div>
             <footer class="qb-item-foot">${rodape}</footer>
         </article>`;
@@ -628,13 +694,13 @@
         const rolagem = box.querySelector('.qb-filters')?.scrollTop || 0;
         const st = estatisticas();
         const vista = estado.vista;
-        const abas = `<div class="qb-views" role="tablist" aria-label="Banco de questões"><button type="button" role="tab" data-qb-vista="${estado.escolha.length && vista !== 'escolher' ? 'explorar' : 'escolher'}" aria-selected="${vista !== 'minhas'}">Questões</button><button type="button" role="tab" data-qb-vista="minhas" aria-selected="${vista === 'minhas'}">Minhas questões${st.feitas ? ` <span class="qb-badge">${st.feitas}</span>` : ''}</button></div>`;
+        const abas = '';
         const escolhidas = vista === 'explorar' ? `<div class="qb-chosen"><span>${estado.escolha.map(d => `<span class="qb-chosen-item">${iconeDisc(d)}${esc(DISC[d].nome)}</span>`).join('')}</span><button type="button" class="qb-link" data-qb-vista="escolher">Trocar matérias</button></div>` : '';
         box.innerHTML = `<div class="qb-top">
                 <div><span class="workspace-kicker">BANCO DE QUESTÕES</span><h2>ENEM, vestibulares e concursos</h2><p>Escolha as matérias, filtre por tema e subtema e responda direto em cada questão.</p></div>
                 <dl class="qb-stats"><div><dt>Resolvidas</dt><dd>${st.feitas}</dd></div><div><dt>Acerto</dt><dd>${st.feitas ? `${st.percentual}%` : '—'}</dd></div><div><dt>Hoje</dt><dd>${st.hoje}</dd></div></dl>
             </div>${abas}
-            ${vista === 'minhas' ? htmlMinhas() : vista === 'escolher' ? htmlEscolher() : `${escolhidas}<div class="qb-layout">${htmlFiltros()}<div class="qb-main"><div id="qbGerador">${htmlGerador()}</div><div id="qbLista">${htmlLista()}</div></div></div>`}`;
+            ${vista === 'escolher' ? htmlEscolher() : `${escolhidas}<div class="qb-layout">${htmlFiltros()}<div class="qb-main"><div id="qbGerador">${htmlGerador()}</div><div id="qbLista">${htmlLista()}</div></div></div>`}`;
         const filtros = box.querySelector('.qb-filters');
         if (filtros) filtros.scrollTop = rolagem;
         if (vista === 'explorar') pedirVisiveis();
@@ -690,10 +756,11 @@
         const abas = document.createElement('div');
         abas.className = 'plan-tabs qb-tabs';
         abas.setAttribute('role', 'tablist'); abas.setAttribute('aria-label', 'Questões');
-        abas.innerHTML = '<button type="button" role="tab" data-qb-aba="banco" aria-selected="true">Banco de questões</button><button type="button" role="tab" data-qb-aba="tempo" aria-selected="false">Tempo por questão</button>';
+        abas.innerHTML = '<button type="button" role="tab" data-qb-aba="treino" aria-selected="true">Treinar</button><button type="button" role="tab" data-qb-aba="banco" aria-selected="false">Explorar o banco</button><button type="button" role="tab" data-qb-aba="tempo" aria-selected="false">Tempo por questão</button>';
         const box = document.createElement('div');
         box.id = 'questoesBanco';
         box.className = 'qb-root';
+        box.hidden = true;
         const layout = secao.querySelector('.question-pace-layout');
         (heading || secao.firstElementChild)?.insertAdjacentElement('afterend', abas);
         abas.insertAdjacentElement('afterend', box);
@@ -708,16 +775,19 @@
         secao.querySelectorAll('[data-qb-aba]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.qbAba === aba)));
         const layout = secao.querySelector('.question-pace-layout');
         if (layout) layout.hidden = aba !== 'tempo';
+        const treino = document.getElementById('trainerHome');
+        if (treino) treino.hidden = aba !== 'treino';
         document.getElementById('questoesBanco').hidden = aba !== 'banco';
         if (aba === 'banco') render();
     }
 
     document.addEventListener('click', event => {
         const alvo = event.target.closest('button');
-        if (!alvo || !alvo.closest('#question-timer')) return;
+        if (!alvo || !alvo.closest('#question-timer, #questoesDesempenho')) return;
         const d = alvo.dataset;
         if (d.qbAba) return mostrarAba(d.qbAba);
-        if (!alvo.closest('#questoesBanco')) return;
+        if (!alvo.closest('#questoesBanco, #questoesDesempenho')) return;
+        if (alvo.closest('#questoesDesempenho')) { window.showSection?.('question-timer'); if (!d.qbVista) mostrarAba('banco'); else return; }
         if (d.qbVista) { if (d.qbVista === 'explorar' && !estado.escolha.length) estado.vista = 'escolher'; else estado.vista = d.qbVista; return render(); }
         if (d.qbEscolher) { estado.escolha = alternar(estado.escolha, d.qbEscolher); return render(); }
         if (d.qbMateria) {
@@ -777,8 +847,15 @@
     });
     // Foto ilustrativa que não carregou: some do cartão.
     document.addEventListener('error', event => { if (event.target?.matches?.('#questoesBanco img[data-qb-foto]')) event.target.closest('.qb-figure')?.remove(); }, true);
+    function renderDesempenho() {
+        const alvo = document.getElementById('questoesDesempenho');
+        if (!alvo) return;
+        const treinos = (dados().treinos || []).slice(-12).reverse();
+        alvo.innerHTML = `<h2>Questões</h2>${htmlMinhas()}${treinos.length ? `<section class="widget qb-mine-block"><h3>Treinos feitos</h3><ul class="qb-recent">${treinos.map(t => `<li><span>${esc(t.titulo)}</span><small>${t.acertos}/${t.total} · ${Math.round(t.acertos / t.total * 100)}% · ${dataCurta(t.em)}</small></li>`).join('')}</ul></section>` : ''}`;
+    }
+    window.addEventListener('king-master-section', event => { if (event.detail === 'historico') renderDesempenho(); });
     window.addEventListener('king-master-section', event => { if (event.detail === 'question-timer') { montar(); render(); } });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar, { once: true }); else montar();
 
-    window.KingQuestoesBanco = Object.freeze({ markdown, textoPlano, textoIa, normalizarEnem, normalizarVestibular, normalizarBluex, filtrar, contarAssuntos, discDaMateria, desempenho, origemDe, mostrarAba });
+    window.KingQuestoesBanco = Object.freeze({ markdown, textoPlano, textoIa, normalizarEnem, normalizarVestibular, normalizarBluex, filtrar, contarAssuntos, discDaMateria, desempenho, origemDe, mostrarAba, entradas, conteudo, registrar, resolver, corpo: corpoDaQuestao, banco, materiaDaEntrada, topicoDaEntrada, guardarGeradas, guardarImportadas, renderDesempenho });
 })();

@@ -77,7 +77,7 @@ const defaultAppData = {
     frameVaultOpen: false,
     onboardingCompleted: false,
     accessibility: { fontScale: 'normal', highContrast: false, dyslexiaMode: false, motionMode: 'auto', chartMotion: 'low' },
-    studyLogging: { autoReview: true, reviewDelayDays: 1, reviewTrail: [1, 7, 15, 30] },
+    studyLogging: { autoReview: true, reviewDelayDays: 1, reviewTrail: [1, 7, 15, 30], reviewDailyLimit: 6 },
     autopilot: { enabled: true, dailyMinutes: 240, subjectWeights: {}, todayBudget: null },
     studySchedule: { settings: { startTime: '14:00', studyDays: [1, 2, 3, 4, 5, 6], dailyCapacityMinutes: 240, blockMinutes: 50, pauseMinutes: 15, closingMinutes: 5, maxSubjectsPerDay: 2 }, weeks: {}, suggestions: [] },
     personalDevelopment: {
@@ -239,6 +239,7 @@ function saveAppData() {
     window.KingTopicCore?.migrate(appData);
     sincronizarFilaSessoesPendentes();
     if (timerPersistenceReady) appData.timerState = captureTimerState();
+    if (typeof recalcularTotaisEstudo === 'function') recalcularTotaisEstudo();
     const previousRevision = appData.lastModifiedAt;
     appData.lastModifiedAt = Date.now();
     try { localStorage.setItem('qg_pedro_data', JSON.stringify(appData)); }
@@ -1040,6 +1041,53 @@ function devolverSessoesAoHistorico(sessoes = []) {
 }
 window.devolverSessoesAoHistorico = devolverSessoesAoHistorico;
 
+// Totais de tempo sempre recalculados a partir das sessões, nunca guardados à parte.
+function recalcularTotaisEstudo() {
+    if (!window.KingStudyTotals) return;
+    const porId = new Map(appData.cycleItems.map(item => [String(item.id), item]));
+    const porNome = new Map(appData.cycleItems.map(item => [normalizarRevisaoTexto(item.subject), item]));
+    const entradas = appData.historyItems.map(item => {
+        const materia = porId.get(String(item.subjectId || '')) || porNome.get(normalizarRevisaoTexto(item.materia));
+        return { seconds: item.tempoSegundos, date: dataISOParaLocal(dataHistoricoISO(item)), subjectKey: materia ? String(materia.id) : '' };
+    });
+    // Sessões encerradas que aguardam registro e o cronômetro aberto contam até serem salvos ou descartados.
+    (appData.pendingStudySessions || []).filter(item => !item.holdsTimer).forEach(item => entradas.push({ seconds: item.seconds, date: new Date(Number(item.createdAt) || Date.now()) }));
+    const aberto = timerPersistenceReady ? (currentMode === 'estudo' ? currentSeconds : 0) : (appData.timerState?.mode === 'estudo' ? Number(appData.timerState.seconds) : 0);
+    entradas.push({ seconds: aberto, date: new Date() });
+    const totais = window.KingStudyTotals.compute(entradas);
+    appData.totalStudySeconds = totais.total;
+    appData.weeklyChart = totais.week;
+    appData.lastWeekStart = totais.weekStart;
+    appData.cycleItems.forEach(item => { item.executedMin = (totais.subjects[String(item.id)] || 0) / 60; });
+}
+
+function ajustarQuestoesDaSessao(sessao, sinal) {
+    const materia = appData.cycleItems.find(item => String(item.id) === String(sessao.subjectId || ''))
+        || appData.cycleItems.find(item => normalizarRevisaoTexto(item.subject) === normalizarRevisaoTexto(sessao.materia));
+    const topico = materia?.topicos?.find(item => String(item.id) === String(sessao.topicId || ''));
+    [materia, topico].filter(Boolean).forEach(alvo => ['questoes', 'acertos', 'erros'].forEach(campo => {
+        const valor = Number(sessao[campo]) || 0;
+        if (valor) alvo[campo] = Math.max(0, (Number(alvo[campo]) || 0) + sinal * valor);
+    }));
+}
+
+function mostrarDesfazer(mensagem, desfazer) {
+    document.getElementById('undoBar')?.remove();
+    const barra = document.createElement('div');
+    barra.id = 'undoBar';
+    barra.className = 'undo-bar';
+    barra.setAttribute('role', 'status');
+    const texto = document.createElement('span');
+    texto.textContent = mensagem;
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.textContent = 'Desfazer';
+    const prazo = setTimeout(() => barra.remove(), 8000);
+    botao.addEventListener('click', () => { clearTimeout(prazo); barra.remove(); desfazer(); });
+    barra.append(texto, botao);
+    document.body.append(barra);
+}
+
 function renomearMateriaNosRegistros(nomeAnterior, nomeNovo) {
     const antiga = normalizarRevisaoTexto(nomeAnterior);
     if (!antiga || antiga === normalizarRevisaoTexto(nomeNovo)) return;
@@ -1086,22 +1134,16 @@ function confirmarDelecao() {
     else if (tipo === 'history') { 
         const sessaoApagada = appData.historyItems.find(i => i.id === id);
         if (sessaoApagada) {
-            appData.totalStudySeconds = Math.max(0, appData.totalStudySeconds - sessaoApagada.tempoSegundos);
-            const idxMateria = appData.cycleItems.findIndex(m => m.subject === sessaoApagada.materia);
-            if (idxMateria > -1) {
-                let minutosParaEstornar = sessaoApagada.tempoSegundos / 60;
-                appData.cycleItems[idxMateria].executedMin = Math.max(0, appData.cycleItems[idxMateria].executedMin - minutosParaEstornar);
-            }
-            const dataSessao = new Date(sessaoApagada.id);
-            if (getMonday(dataSessao) === appData.lastWeekStart) {
-                const diaSemana = dataSessao.getDay(); 
-                const indexChart = diaSemana === 0 ? 6 : diaSemana - 1; 
-                appData.weeklyChart[indexChart] = Math.max(0, appData.weeklyChart[indexChart] - sessaoApagada.tempoSegundos);
-            }
+            ajustarQuestoesDaSessao(sessaoApagada, -1);
         }
-        appData.historyItems = appData.historyItems.filter(i => i.id !== id); 
-        saveAppData(); 
-        renderizarHistorico(); 
+        appData.historyItems = appData.historyItems.filter(i => i.id !== id);
+        saveAppData();
+        renderizarHistorico(); renderizarCiclo();
+        if (sessaoApagada) mostrarDesfazer('Sessão apagada. Os totais foram atualizados.', () => {
+            ajustarQuestoesDaSessao(sessaoApagada, 1);
+            devolverSessoesAoHistorico([sessaoApagada]);
+            renderizarCiclo();
+        });
     }
     else if (tipo === 'clearCycle') { 
         window.KingSchedule?.clearSubjects();
@@ -1278,6 +1320,7 @@ function reconciliarHistoricoComMateriasAtuais() {
 }
 
 reconciliarHistoricoComMateriasAtuais();
+recalcularTotaisEstudo();
 
 function obterDiasDeEstudo() {
     return new Set(appData.historyItems.filter(item => (item.tempoSegundos || 0) > 0).map(dataHistoricoISO).filter(Boolean));
@@ -2000,6 +2043,7 @@ function alternarModoPatente() {
 }
 
 function updateDashboardStats() {
+    if (typeof recalcularTotaisEstudo === 'function') recalcularTotaisEstudo();
     const tempoSemana = appData.weeklyChart.reduce((total, segundos) => total + (segundos || 0), 0);
     if(document.getElementById('top-time')) document.getElementById('top-time').textContent = formatShortTime(tempoSemana);
     const questoesSemana = renderizarQuestoesSemanaHistorico();
@@ -2311,6 +2355,7 @@ function iniciarTrilhaAssunto(materia, topico, intervaloInicial = null) {
 function darBaixaTrilha(revisao, resultado, notas = '') {
     const vinculo = encontrarAssuntoDaTrilha(revisao);
     if (!vinculo) return false;
+    if (window.KingReviewQueue) return window.KingReviewQueue.rate(revisao.id, resultado === 'bom' ? 'facil' : 'esqueci', { forgot: notas });
     const { subject: materia, topic: topico } = vinculo;
     const ativa = window.KingReviewTrailCore.active(topico);
     if (!ativa || ativa.numero !== Number(revisao.trilhaEtapa)) return false;
@@ -4803,6 +4848,7 @@ function marcarRevisao(id, novoStatus) {
     const item = appData.revisoesItems.find(revisao => revisao.id === id);
     if (!item) return;
     if (item.origem === 'trilha' && darBaixaTrilha(item, novoStatus === 'revisado' ? 'bom' : 'fraco')) return;
+    if (window.KingReviewQueue?.rate(id, novoStatus === 'revisado' ? 'facil' : 'esqueci')) return;
     item.status = novoStatus;
     item.atualizadoEm = Date.now();
     item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: novoStatus === 'revisado' ? 'concluida' : 'ainda-fraca', em: Date.now(), dataAlvo: item.dataAlvo }].slice(-20);
@@ -5088,8 +5134,8 @@ function formatarPrazoRevisao(item) {
 }
 
 function atualizarResumoRevisoesCronograma() {
-    const fila = revisoesParaHoje();
-    const minutos = fila.reduce((total, item) => total + (Number(item.estimativaMin) || 5), 0);
+    const fila = window.KingReviewQueue?.view().today || revisoesParaHoje();
+    const minutos = window.KingReviewQueue ? fila.length * 10 : fila.reduce((total, item) => total + (Number(item.estimativaMin) || 5), 0);
     const painel = document.getElementById('scheduleReviewQueue');
     const titulo = document.getElementById('scheduleReviewQueueTitle');
     if (!painel || !titulo) return;
@@ -5101,6 +5147,7 @@ function iniciarFilaRevisoesHoje() {
     const temFila = revisoesParaHoje().length || obterFilaErrosDevidos().length || (appData.flashcards?.decks || []).some(deck => window.KingFlashcardsCore?.deckStats(appData, deck.id)?.due);
     showSection('revisoes');
     filtrarRevisoes(temFila ? 'hoje' : 'pendentes');
+    window.KingReviewQueue?.tab('fila');
     if (!temFila) showToast('Sua fila de hoje está em dia.');
 }
 
@@ -5187,6 +5234,7 @@ function renderizarRevisoes() {
     const lista = document.getElementById('revisoesList');
     if (!lista) return;
     appData.revisoesItems = appData.revisoesItems.map(normalizarItemRevisao);
+    window.KingReviewQueue?.render();
     const hoje = dataLocalISO();
     const pendentes = appData.revisoesItems.filter(revisaoEstaAtiva);
     const hojeItens = pendentes.filter(item => item.dataAlvo && item.dataAlvo <= hoje);
@@ -5280,7 +5328,7 @@ function renderizarRevisoes() {
             ? item.origem === 'trilha' ? `<button class="cycle-btn" onclick="abrirDetalheRevisao(${item.id})">Ver etapa</button>` : `<button class="cycle-btn primary" onclick="revisarNovamenteRevisao(${item.id})">Revisar novamente</button>`
             : item.origem === 'trilha'
                 ? `<button class="cycle-btn primary" onclick="marcarRevisao(${item.id},'revisado')">Lembrei bem</button><button class="cycle-btn" onclick="marcarRevisao(${item.id},'fraco')">Ainda fraco</button>`
-                : `<button class="cycle-btn primary" onclick="marcarRevisao(${item.id},'revisado')">Concluir</button>`;
+                : `<button class="cycle-btn primary" onclick="marcarRevisao(${item.id},'revisado')">Lembrei bem</button><button class="cycle-btn" onclick="marcarRevisao(${item.id},'fraco')">Ainda fraco</button>`;
         const etapa = item.origem === 'trilha' ? `<span class="revision-badge">R${Number(item.trilhaEtapa) || 1} de ${encontrarAssuntoDaTrilha(item)?.topic?.trilha?.etapas?.length || 4}</span>` : '';
         return `<article class="revision-card review-inbox-card ${revisado ? 'reviewed' : ''} ${item.dominadoEm ? 'mastered' : ''}" style="--revision-color:${cor};"><div class="review-card-content">${imagem}<div class="revision-card-main"><header><div><span class="review-subject-dot" style="--subject-color:${cor}"></span><strong class="revision-card-title">${escaparRevisaoHtml(item.materia)}</strong>${etapa}<span class="revision-badge ${statusClasse}">${statusTexto}</span></div><small>${criado}</small></header><button type="button" class="review-title-button revision-card-subject" onclick="abrirDetalheRevisao(${item.id})">${escaparRevisaoHtml(item.assunto)}</button><div class="review-reasons">${motivos}</div><div class="revision-meta"><span class="revision-badge review-due-badge">${formatarPrazoRevisao(item)}</span><span class="revision-badge review-priority-badge priority-${item.prioridade}">${prioridadeTexto}</span></div></div></div><div class="review-card-footer">${acaoPrincipal}${abrirCaderno}${!item.dominadoEm ? `<button class="cycle-btn review-master-button" onclick="marcarRevisaoDominada(${item.id})" title="Parar de agendar este assunto">Dominei</button>` : ''}<details class="review-card-more"><summary>Mais opções</summary><div>${item.observacao ? `<p class="review-note">“${escaparRevisaoHtml(item.observacao)}”</p>` : ''}${detalhes || link ? `<div class="review-card-details">${detalhes}${link}</div>` : ''}${tagsHtml ? `<div class="revision-tags-inline">${tagsHtml}</div>` : ''}<small>${origemTexto} · adicionada ${criado} às ${escaparRevisaoHtml(item.horaEstudo)}</small><div class="revision-actions">${revisado ? '' : `<button class="cycle-btn" onclick="adiarRevisao(${item.id},1)">Adiar 1 dia</button><button class="cycle-btn" onclick="abrirReagendamentoRevisao(${item.id})">Alterar data</button>`}<button class="cycle-btn" onclick="KingFlashcards.fromReview(${item.id})">Criar flashcard</button><button class="cycle-btn" onclick="abrirModalRevisao(${item.id})">${item.origem === 'trilha' ? 'Detalhes' : 'Editar'}</button><button class="cycle-btn revision-delete-btn" onclick="abrirModalDeletar('revisao', ${item.id}, '${item.origem === 'trilha' ? 'Encerrar a trilha deste assunto?' : 'Excluir revisão?'}', '${item.origem === 'trilha' ? 'Esta ação encerra a trilha deste assunto. As etapas concluídas permanecem no histórico.' : 'Esta revisão e sua foto serão removidas da caixa.'}')">Excluir</button></div></div></details></div></article>`;
     }).join('') + (mostrarErros ? errosDevidos.map(erro => `<article class="revision-card review-inbox-card review-source-extra"><div><span class="revision-badge weak">ERRO</span><strong>${escaparRevisaoHtml(erro.materia)} · ${escaparRevisaoHtml(erro.assunto)}</strong><p>${escaparRevisaoHtml(erro.regra || 'Refazer o erro e lembrar a regra anti-erro.')}</p></div><button type="button" class="cycle-btn primary" onclick="iniciarRevisaoCadernoErros(${Number(erro.id)})">Refazer</button></article>`).join('') : '')
@@ -6028,7 +6076,7 @@ function avaliarRevisaoCadernoErro(resultado) {
     renderizarRevisoes();
     atualizarIndicadoresNavegacao();
 
-    const proximo = obterFilaErrosDevidos().find(registro => registro.id !== item.id);
+    const proximo = window.KingReviewQueue?.limitReached() ? null : obterFilaErrosDevidos().find(registro => registro.id !== item.id);
     if (proximo) {
         iniciarRevisaoCadernoErros(proximo.id);
         showToast(resultado === 'remembered' ? 'Boa recuperação. Próximo registro.' : 'Diagnóstico salvo. Próximo registro.');

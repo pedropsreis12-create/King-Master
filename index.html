@@ -48,6 +48,7 @@
     <link rel="stylesheet" href="caderno-library.css?v=20261007-v2">
     <link rel="stylesheet" href="effects-performance.css?v=20261008-v2">
     <link rel="stylesheet" href="enem-theme.css?v=20261126-historico-v1">
+    <link rel="stylesheet" href="review-queue.css?v=20261202-fila-v1">
     <style>
         .disciplinas-grid { align-items: start !important; }
 
@@ -230,7 +231,8 @@
                 <button class="settings-theme-toggle toggle-btn" id="autoReviewToggleBtn" type="button"><span><strong>Revisão automática</strong><small>Vem marcada ao concluir uma sessão</small></span><i></i></button>
                 <button class="settings-theme-toggle toggle-btn" id="autoErrorFlashcardsToggleBtn" type="button" aria-pressed="true"><span><strong>Flashcards dos erros</strong><small>Ao diagnosticar um erro com IA, sugerir criar um cartão junto do registro</small></span><i></i></button>
                 <label class="settings-select-row"><span><strong>Primeira revisão</strong><small>Prazo sugerido depois do estudo</small></span><select id="autoReviewDelaySelect"><option value="1">No dia seguinte</option><option value="3">Depois de 3 dias</option><option value="7">Depois de 7 dias</option><option value="14">Depois de 14 dias</option><option value="30">Depois de 30 dias</option></select></label>
-                <label class="settings-select-row"><span><strong>Intervalos da trilha de revisões</strong><small>De 2 a 6 etapas, entre 1 e 120 dias. Ex.: 1, 7, 15, 30.</small></span><input id="reviewTrailIntervals" class="cycle-input" type="text" inputmode="numeric" maxlength="24" value="1, 7, 15, 30" aria-label="Intervalos da trilha em dias"></label>
+                <label class="settings-select-row"><span><strong>Limite diário de revisões</strong><small>O que passar fica para o dia seguinte</small></span><select id="reviewDailyLimitSelect"></select></label>
+                <label class="settings-select-row" hidden style="display:none"><span><strong>Intervalos da trilha de revisões</strong><small>De 2 a 6 etapas, entre 1 e 120 dias. Ex.: 1, 7, 15, 30.</small></span><input id="reviewTrailIntervals" class="cycle-input" type="text" inputmode="numeric" maxlength="24" value="1, 7, 15, 30" aria-label="Intervalos da trilha em dias"></label>
                 <button type="button" class="cycle-btn settings-full-button" onclick="KingStudyEvolution.openProfile()">Personalizar meu plano</button>
                 <details class="notebook-color-settings"><summary>Legenda das cores do caderno</summary><div><label>Amarelo<input class="cycle-input" data-notebook-color-label="amarelo" maxlength="30"></label><label>Verde<input class="cycle-input" data-notebook-color-label="verde" maxlength="30"></label><label>Azul<input class="cycle-input" data-notebook-color-label="azul" maxlength="30"></label><label>Rosa<input class="cycle-input" data-notebook-color-label="rosa" maxlength="30"></label></div></details>
             </div>
@@ -632,7 +634,7 @@
             <div class="workspace-heading">
                 <div>
                     <span class="workspace-kicker">CAPTURE AGORA, RETOME NO MOMENTO CERTO</span>
-                    <h1>Caixa de Revisões</h1>
+                    <h1>Revisões</h1>
                     <p>Guarde dificuldades em poucos segundos e volte nelas sem bagunçar seu cronograma.</p>
                 </div>
                 <div class="cycle-btn-group">
@@ -640,6 +642,9 @@
                     <button class="cycle-btn primary" onclick="abrirModalRevisao()">+ Revisar depois</button>
                 </div>
             </div>
+            <div class="review-tabs" id="reviewTabs" role="group" aria-label="Visualização das revisões"><button type="button" data-review-tab="fila" aria-pressed="true">Fila de hoje</button><button type="button" data-review-tab="todas" aria-pressed="false">Todas</button></div>
+            <div id="reviewQueuePanel"></div>
+            <div id="reviewAllPanel" hidden>
             <div class="stats-grid revision-summary-grid">
                 <div class="stat-card"><div class="stat-label">Hoje</div><div class="stat-value" id="rev-hoje" style="color:#ff9500;">0</div><small id="rev-hoje-tempo">aprox. 0 min</small></div>
                 <div class="stat-card"><div class="stat-label">Pendentes</div><div class="stat-value" id="rev-pendentes">0</div><small>fila ativa</small></div>
@@ -658,6 +663,7 @@
                 <span class="workspace-result-count" id="revisoesResultado" aria-live="polite">0 revisões</span>
             </div>
             <div class="revision-list workspace-list" id="revisoesList"></div>
+            </div>
         </section>
 
         <section id="flashcards" class="content-section flash-section" aria-hidden="true">
@@ -1524,14 +1530,16 @@
     <script src="habit-core.js?v=20261008-week-habits-v1"></script>
     <script src="rank-system-v2.js?v=20261008-leagues-v2"></script>
     <script src="topic-core.js?v=20261006-v1"></script>
-    <script src="review-trail-core.js?v=20261016-review-master-v1"></script>
+    <script src="review-trail-core.js?v=20261202-fila-v1"></script>
+    <script src="review-queue-core.js?v=20261202-fila-v1"></script>
+    <script src="study-totals-core.js?v=20261202-fila-v1"></script>
     <script src="notebook-core.js?v=20261006-v1"></script>
     <script src="caderno-library-core.js?v=20261007-v1"></script>
     <script src="study-evolution-core.js?v=20261006-v1"></script>
     <script src="enem-areas.js?v=20261123-metas-v1"></script>
     <script src="subject-icons.js?v=20261124-icones-v1"></script>
     <script src="account-reset.js?v=20261125-fotos-v2"></script>
-    <script src="script.js?v=20261126-historico-v1"></script>
+    <script src="script.js?v=20261202-fila-v1"></script>
     <script src="timer-olho.js?v=20261126-historico-v1"></script>
     <script src="enem-tools.js?v=20261123-temas-v1"></script>
     <script src="metas.js?v=20261123-metas-v1"></script>
@@ -1551,7 +1559,8 @@
     <script src="ai-assistant.js?v=20261123-enem-v1"></script>
     <script src="flashcards.js?v=20261002-evolution-v1"></script>
     <script src="mock-exams.js?v=20261008-account-isolation-v2"></script>
-    <script src="practice.js?v=20261005-pace-v2"></script>
+    <script src="practice.js?v=20261202-fila-v1"></script>
+    <script src="review-queue.js?v=20261202-fila-v1"></script>
     <script src="question-pace.js?v=20261026-v1"></script>
     <script src="questoes-assuntos.js?v=20261126-banco-v5"></script>
     <script src="questoes-banco.js?v=20261126-banco-v5"></script>

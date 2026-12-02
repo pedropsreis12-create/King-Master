@@ -90,10 +90,12 @@
         const subject = (appData.cycleItems || []).find(item => String(item.id) === String(options.subjectId));
         if (!subject || !String(options.topic || '').trim()) return showToast('Escolha uma matéria e um assunto para treinar.', true);
         Object.assign(state, { subjectId: String(subject.id), subject: subject.subject, topic: String(options.topic).trim().slice(0, 100),
-            questions: [], answers: [], index: 0, phase: 'loading', startedAt: 0, busy: true });
+            questions: [], answers: [], index: 0, phase: 'loading', startedAt: 0, busy: true, autoReview: options.autoReview !== false });
+        const count = Math.max(3, Math.min(10, Number(options.count) || 10));
+        const focus = (Array.isArray(options.focus) ? options.focus : []).map(item => String(item).slice(0, 100));
         const request = ++state.request;
         byId('practiceTitle').textContent = `Treino: ${state.topic}`;
-        byId('practiceSubtitle').textContent = `${state.subject} · até 10 questões inéditas · confira as explicações da IA`;
+        byId('practiceSubtitle').textContent = `${state.subject} · até ${count} questões inéditas · confira as explicações da IA`;
         byId('practiceContent').replaceChildren(make('p', 'practice-loading', 'Gerando questões inéditas…'), btn('Cancelar', 'close'));
         byId('practiceStatus').textContent = '';
         dialog.showModal();
@@ -102,10 +104,10 @@
             if (!window.kingGemini?.generateMockQuestions) throw new Error('O treino com IA não está disponível agora. Use o cronômetro e registre as questões manualmente.');
             const recent = (appData.practiceSessions || []).filter(item => String(item.subjectId) === state.subjectId && item.topic === state.topic).slice(-3);
             const avoid = recent.flatMap(item => (item.questions || []).map(question => question.stem)).slice(-20);
-            const generated = await window.kingGemini.generateMockQuestions({ subjects: [state.subject], topics: [state.topic], count: 10, level: 'enem', avoid });
+            const generated = await window.kingGemini.generateMockQuestions({ subjects: [state.subject], topics: [state.topic, ...focus], count, level: 'enem', avoid });
             if (request !== state.request) return;
             if (!Array.isArray(generated) || generated.length < 3) throw new Error('A IA gerou menos de três questões válidas. Tente novamente mais tarde.');
-            state.questions = generated.slice(0, 10); state.phase = 'running'; state.busy = false; startQuestion();
+            state.questions = generated.slice(0, count); state.phase = 'running'; state.busy = false; startQuestion();
         } catch (error) {
             if (request !== state.request) return;
             state.busy = false; state.phase = 'error';
@@ -145,7 +147,7 @@
             questions: questions.map((question, index) => ({ stem: question.stem.slice(0, 300), choice: result.rows[index].choice, correctIndex: question.correctIndex, seconds: result.rows[index].seconds })) };
         const success = registrarSessao(Math.max(5, result.seconds), { subjectId: state.subjectId, assunto: state.topic, atividade: 'estudo',
             comentario: 'Treino de questões geradas por IA; explicações devem ser conferidas.',
-            study: { questoes: result.total, acertos: result.hits, erros: result.errors }, autoReview: true, reviewDelayDays: 1,
+            study: { questoes: result.total, acertos: result.hits, erros: result.errors }, autoReview: state.autoReview !== false, reviewDelayDays: 1,
             errorItems: errors, practiceSession, externalStudyTime: true });
         state.busy = false;
         if (success) { closeNow(); showToast(`Treino salvo: ${result.hits}/${result.total} acertos e ${errors.length} erros no caderno.`); }

@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261126-historico-v1';
+const CACHE_VERSION = 'king-master-20261202-fila-v1';
 const APP_SHELL = [
     './',
     './index.html',
@@ -22,6 +22,10 @@ const APP_SHELL = [
     './auth-warmup.js',
     './topic-core.js',
     './review-trail-core.js',
+    './review-queue-core.js',
+    './review-queue.js',
+    './review-queue.css',
+    './study-totals-core.js',
     './notebook-core.js',
     './notebook.js',
     './caderno-library-core.js',

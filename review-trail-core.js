@@ -75,6 +75,28 @@
         }
         return { step, next, finished: !next, weak: false };
     }
+    // Intervalos adaptativos: a próxima etapa nasce da resposta, sem número fixo de etapas.
+    function adapt(topic, { weak, mastered, date, interval, today = iso() }) {
+        const step = active(topic);
+        if (!step) return null;
+        const trail = topic.trilha;
+        if (weak) {
+            Object.assign(step, { resultado: 'fraco', tentativasFracas: (Number(step.tentativasFracas) || 0) + 1, dataPrevista: date });
+            trail.intervalos[step.numero - 1] = interval;
+            if (step.tentativasFracas >= 2) topic.nivelDominio = Math.min(Number(topic.nivelDominio) || 0, 1);
+            return step;
+        }
+        Object.assign(step, { status: 'concluida', resultado: 'bom', concluidaEm: iso(today) });
+        if (mastered) { trail.encerradaEm = iso(today); trail.motivoEncerramento = 'dominado'; return null; }
+        let next = trail.etapas[step.numero];
+        if (!next) {
+            next = { numero: step.numero + 1, dataPrevista: '', status: 'pendente', concluidaEm: '', resultado: '', notas: '', tentativasFracas: 0 };
+            trail.etapas.push(next);
+        }
+        next.dataPrevista = date;
+        trail.intervalos[next.numero - 1] = interval;
+        return next;
+    }
     function reschedule(topic, date) {
         const step = active(topic);
         if (!step || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
@@ -93,5 +115,5 @@
         }
         return topic.trilha;
     }
-    return { defaults, validIntervals, iso, addDays, dueDate, start, active, resolve, reschedule, setIntervals };
+    return { defaults, validIntervals, iso, addDays, dueDate, start, active, resolve, adapt, reschedule, setIntervals };
 });

@@ -52,7 +52,7 @@ test('recuperação pausa um treino anterior e rejeita rascunho de outra conta',
 test('interface integra matérias, histórico e caderno sem duplicar a contagem de questões', () => {
     for (const id of ['questionPaceSubject', 'questionPaceTopic', 'questionPaceActive', 'questionPaceSummary', 'questionPaceHistory'])
         assert.match(html, new RegExp(`id="${id}"`));
-    assert.match(html, /data-section="question-timer"/);
+    assert.match(readFileSync(new URL('../king-nav.js', import.meta.url), 'utf8'), /'question-timer', 'Questões'/);
     assert.match(html, /KingQuestionPace\.openForTopic\(\)/);
     assert.match(script, /questionPaceSessions:\s*\[\]/);
     assert.match(script, /if \(detalhes\?\.questionPaceSession\)/);

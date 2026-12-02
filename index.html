@@ -124,36 +124,13 @@
         <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-expanded="false" aria-label="Abrir menu de navegação" onclick="toggleMobileNav()"><span aria-hidden="true">☰</span><strong>Menu</strong></button>
         <div class="nav-tabs" aria-label="Áreas do King Master">
             <div class="nav-cluster">
-                <span class="nav-cluster-label">Agora</span>
-                <button type="button" class="menu-btn active" data-section="dashboard" aria-controls="dashboard" aria-current="page" onclick="showSection('dashboard')"><span class="nav-item-icon" aria-hidden="true">⌂</span><span class="nav-item-label"><strong>Início</strong><small>Foco do dia</small></span></button>
-                <button type="button" class="menu-btn" data-section="metas" aria-controls="metas" onclick="showSection('metas')"><span class="nav-item-icon" aria-hidden="true">◎</span><span class="nav-item-label"><strong>Metas</strong><small>Metas, cronograma e provas</small></span><span class="nav-count" id="navAgendaBadge" hidden>0</span></button>
-            </div>
-            <div class="nav-cluster">
-                <span class="nav-cluster-label">Áreas do ENEM</span>
-                <button type="button" class="menu-btn" data-section="planejamento" data-enem-area="linguagens" aria-controls="planejamento" onclick="KingEnemAreas.open('linguagens')"><span class="nav-item-icon" aria-hidden="true">Aa</span><span class="nav-item-label"><strong>Linguagens</strong><small>Português, literatura, idiomas</small></span></button>
-                <button type="button" class="menu-btn" data-section="planejamento" data-enem-area="humanas" aria-controls="planejamento" onclick="KingEnemAreas.open('humanas')"><span class="nav-item-icon" aria-hidden="true">◍</span><span class="nav-item-label"><strong>Humanas</strong><small>História, geografia, filosofia</small></span></button>
-                <button type="button" class="menu-btn" data-section="planejamento" data-enem-area="natureza" aria-controls="planejamento" onclick="KingEnemAreas.open('natureza')"><span class="nav-item-icon" aria-hidden="true">⚗</span><span class="nav-item-label"><strong>Natureza</strong><small>Biologia, física, química</small></span></button>
-                <button type="button" class="menu-btn" data-section="planejamento" data-enem-area="matematica" aria-controls="planejamento" onclick="KingEnemAreas.open('matematica')"><span class="nav-item-icon" aria-hidden="true">∑</span><span class="nav-item-label"><strong>Matemática</strong><small>Álgebra, geometria, estatística</small></span></button>
-                <button type="button" class="menu-btn" data-section="planejamento" data-enem-area="" aria-controls="planejamento" onclick="KingEnemAreas.open('')"><span class="nav-item-icon" aria-hidden="true">▦</span><span class="nav-item-label"><strong>Todas as matérias</strong><small>Conteúdos e domínio</small></span></button>
+                <button type="button" class="menu-btn active" data-section="dashboard" aria-controls="dashboard" aria-current="page" onclick="showSection('dashboard')"><span class="nav-item-icon" aria-hidden="true">⌂</span><span class="nav-item-label"><strong>Hoje</strong></span></button>
+                <button type="button" class="menu-btn" data-section="planejamento" aria-controls="planejamento" onclick="showSection('planejamento')"><span class="nav-item-icon" aria-hidden="true">▦</span><span class="nav-item-label"><strong>Matérias</strong></span></button>
                 <div class="topic-nav-slot" id="topicNavSlot" hidden><button type="button" class="menu-btn topic-nav-button" data-section="topic-workspace" aria-controls="topic-workspace" onclick="showSection('topic-workspace')"><span class="nav-item-icon" aria-hidden="true">↳</span><span class="nav-item-label"><strong id="topicNavTitle">Assunto</strong><small id="topicNavSubject">Matéria</small></span></button><button type="button" class="topic-nav-close" onclick="fecharEspacoTopico()" aria-label="Fechar a aba do assunto" title="Fechar a aba do assunto">×</button></div>
-            </div>
-            <div class="nav-cluster">
-                <span class="nav-cluster-label">Treino de prova</span>
-                <button type="button" class="menu-btn" data-section="question-timer" aria-controls="question-timer" onclick="showSection('question-timer')"><span class="nav-item-icon" aria-hidden="true">◴</span><span class="nav-item-label"><strong>Questões</strong><small>Tempo e acertos</small></span></button>
-                <button type="button" class="menu-btn" data-section="simulados" aria-controls="simulados" onclick="showSection('simulados')"><span class="nav-item-icon" aria-hidden="true">◎</span><span class="nav-item-label"><strong>Simulados</strong><small>Notas e gargalos</small></span></button>
-                <button type="button" class="menu-btn" data-section="redacao" aria-controls="redacao" onclick="showSection('redacao')"><span class="nav-item-icon" aria-hidden="true">✎</span><span class="nav-item-label"><strong>Redação</strong><small>As 5 competências</small></span></button>
-            </div>
-            <div class="nav-cluster">
-                <span class="nav-cluster-label">Revisar</span>
-                <button type="button" class="menu-btn" data-section="revisoes" aria-controls="revisoes" onclick="showSection('revisoes')"><span class="nav-item-icon" aria-hidden="true">↻</span><span class="nav-item-label"><strong>Revisões</strong><small>No tempo certo</small></span><span class="nav-count" id="navReviewBadge" hidden>0</span></button>
-                <button type="button" class="menu-btn" data-section="flashcards" aria-controls="flashcards" onclick="showSection('flashcards')"><span class="nav-item-icon" aria-hidden="true">▣</span><span class="nav-item-label"><strong>Flashcards</strong><small>Memorize fórmulas e conceitos</small></span><span class="nav-count" id="navFlashcardsBadge" hidden>0</span></button>
-                <button type="button" class="menu-btn" data-section="caderno-erros" aria-controls="caderno-erros" onclick="showSection('caderno-erros')"><span class="nav-item-icon" aria-hidden="true">⌁</span><span class="nav-item-label"><strong>Caderno de Erros</strong><small>Não repetir o erro</small></span><span class="nav-count urgent" id="navErrorBadge" hidden>0</span></button>
-                <button type="button" class="menu-btn" data-section="caderno-central" aria-controls="caderno-central" onclick="showSection('caderno-central')"><span class="nav-item-icon" aria-hidden="true">▥</span><span class="nav-item-label"><strong>Cadernos</strong><small>Resumos e anotações</small></span></button>
-            </div>
-            <div class="nav-cluster nav-cluster-account">
-                <span class="nav-cluster-label">Você</span>
-                <button type="button" class="menu-btn" data-section="historico" aria-controls="historico" onclick="showSection('historico')"><span class="nav-item-icon" aria-hidden="true">◔</span><span class="nav-item-label"><strong>Desempenho</strong><small>Sua evolução</small></span></button>
-                <button type="button" class="menu-btn" data-section="perfil" aria-controls="perfil" onclick="showSection('perfil')"><span class="nav-item-icon" aria-hidden="true">♙</span><span class="nav-item-label"><strong>Meu Perfil</strong><small>Nível e conquistas</small></span></button>
+                <button type="button" class="menu-btn" data-section="revisoes" aria-controls="revisoes" onclick="showSection('revisoes')"><span class="nav-item-icon" aria-hidden="true">↻</span><span class="nav-item-label"><strong>Revisar</strong></span><span class="nav-badge" id="navReviewBadge" hidden></span></button>
+                <button type="button" class="menu-btn" data-section="simulados" aria-controls="simulados" onclick="showSection('simulados')"><span class="nav-item-icon" aria-hidden="true">◎</span><span class="nav-item-label"><strong>Provas</strong></span></button>
+                <button type="button" class="menu-btn" data-section="historico" aria-controls="historico" onclick="showSection('historico')"><span class="nav-item-icon" aria-hidden="true">◔</span><span class="nav-item-label"><strong>Desempenho</strong></span></button>
+                <span id="navAgendaBadge" hidden></span><span id="navErrorBadge" hidden></span>
             </div>
         </div>
         <div class="nav-tools">
@@ -161,7 +138,7 @@
                 <span class="nav-xp-top"><strong id="nav-xp-level">Nível 1</strong><span id="nav-xp-streak">🔥 0</span></span>
                 <span class="nav-xp-track"><span id="nav-xp-progress"></span></span>
             </button>
-            <div class="bottom-actions">
+            <div class="bottom-actions" hidden>
                 <div class="visual-mode-control">
                     <span class="visual-mode-copy"><strong id="visualModeLabel">Detalhes dinâmicos</strong><small>Nível de ornamentação</small></span>
                     <button class="visual-switch" id="visualModeSwitch" type="button" role="switch" aria-checked="true" aria-label="Alternar entre detalhes dinâmicos e visual essencial" onclick="toggleVisualMode()">
@@ -176,12 +153,12 @@
     </nav>
 
 
-    <div class="mobile-dock" id="mobileDock" role="navigation" aria-label="Atalhos principais">
-        <button type="button" class="dock-btn active" data-section="dashboard" aria-controls="dashboard" aria-current="page" onclick="showSection('dashboard')"><span aria-hidden="true">⌂</span><small>Início</small></button>
+    <div class="mobile-dock" id="mobileDock" role="navigation" aria-label="Abas">
+        <button type="button" class="dock-btn active" data-section="dashboard" aria-controls="dashboard" aria-current="page" onclick="showSection('dashboard')"><span aria-hidden="true">⌂</span><small>Hoje</small></button>
         <button type="button" class="dock-btn" data-section="planejamento" aria-controls="planejamento" onclick="showSection('planejamento')"><span aria-hidden="true">▦</span><small>Matérias</small></button>
-        <button type="button" class="dock-btn" data-section="metas" aria-controls="metas" onclick="showSection('metas')"><span aria-hidden="true">◎</span><small>Metas</small></button>
         <button type="button" class="dock-btn" data-section="revisoes" aria-controls="revisoes" onclick="showSection('revisoes')"><span aria-hidden="true">↻</span><small>Revisar</small></button>
-        <button type="button" class="dock-btn dock-more" id="dockMoreButton" aria-controls="mainNavigation" aria-expanded="false" onclick="toggleMobileNav()"><span aria-hidden="true">•••</span><small>Mais</small></button>
+        <button type="button" class="dock-btn" data-section="simulados" aria-controls="simulados" onclick="showSection('simulados')"><span aria-hidden="true">◎</span><small>Provas</small></button>
+        <button type="button" class="dock-btn" data-section="historico" aria-controls="historico" onclick="showSection('historico')"><span aria-hidden="true">◔</span><small>Desempenho</small></button>
     </div>
 
     <div class="settings-panel" id="settingsPanel">
@@ -251,11 +228,12 @@
         </div>
 
     <main id="mainContent" tabindex="-1">
+        <div class="king-topbar"><div id="kingSubnav" class="king-subnav" role="navigation" aria-label="Nesta aba" hidden></div><div id="kingTop"><button type="button" data-section="perfil" onclick="showSection('perfil')" aria-label="Perfil" title="Perfil"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button><button type="button" id="kingSettingsBtn" onclick="toggleSettings()" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div></div>
         <section id="dashboard" class="content-section active">
-            <h1>Início</h1>
-            <section id="enemGoalCard" class="widget enem-goal-card" aria-label="Sua meta no ENEM"></section>
-            <section id="studyDeadlinesToday" class="widget evolution-deadlines" hidden></section>
+            <h1 class="sr-only">Hoje</h1>
+            <div id="todayPanel" class="today-panel"></div>
             
+            <div class="td-parked" hidden>
             <button type="button" class="widget dashboard-agenda-glance" onclick="showSection('agendamento')" aria-label="Abrir o Agendamento Diário">
                 <span class="dashboard-agenda-copy">
                     <span class="dashboard-agenda-kicker">AGENDAMENTO DIÁRIO</span>
@@ -266,45 +244,8 @@
             </button>
 
             <div id="dashboardUrgencyAlert" style="display: none;"></div>
-            <div class="stats-grid dashboard-stats-grid">
-                <div class="stat-card">
-                    <div class="stat-label">Tempo estudado nesta semana</div>
-                    <div class="stat-value" id="top-time" style="color: var(--text-main);">0h 00m</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-label">Desempenho nesta semana</div>
-                    <div style="display: flex; justify-content: space-between; align-items: flex-end;">
-                        <div style="font-size: 0.8rem; font-weight: 600;">
-                            <div style="color: #34c759;" id="top-acertos">0 Acertos</div>
-                            <div style="color: #ff3b30;" id="top-erros">0 Erros</div>
-                        </div>
-                        <div class="stat-value" id="top-perc" style="margin:0;">0%</div>
-                    </div>
-                </div>
-                <div class="stat-card motivation-card">
-                    <div class="motivation-quote-mark" aria-hidden="true">“</div>
-                    <blockquote id="frase-motivacional">Foco na missão!</blockquote>
-                    <cite id="frase-motivacional-autor">— King Master</cite>
-                </div>
             </div>
 
-<section class="widget streak-widget" aria-labelledby="streak-title">
-                <div class="streak-heading">
-                    <div>
-                        <span class="workspace-kicker">SEU RITMO</span>
-                        <h2 id="streak-title">Constância nesta semana</h2>
-                        <p id="streak-week-range">De segunda a domingo</p>
-                    </div>
-                    <div class="streak-score" aria-live="polite">
-                        <span class="streak-score-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c4.4 0 7-3.2 7-7 0-3.3-1.8-5.7-4-7.5.2 2.1-.5 3.6-1.6 4.4C13 8.2 11.4 5.1 8.5 2 8.6 5.2 7.7 7.5 6 9.6 4.8 11.1 5 13.2 5 15c0 3.8 2.6 7 7 7Z"/><path d="M12 22c2.2 0 3.5-1.5 3.5-3.2 0-1.8-.9-3-2.2-4.2.1 1.3-.4 2.2-1.1 2.7-.3-1.9-1.2-3.3-2.5-4.6 0 1.8-.5 3-1.4 4.2-.5.7-.3 1.3-.3 1.7C8 20.5 9.4 22 12 22Z"/></svg></span>
-                        <strong id="streak-current-count">0</strong>
-                        <span id="streak-current-label">dias na sequência</span>
-                    </div>
-                </div>
-                <div class="streak-week-summary" id="streak-week-summary">Carregando seus estudos da semana...</div>
-                <div class="streak-row" id="streak-row" role="list" aria-label="Dias da semana atual"></div>
-                <p class="streak-explainer" id="constancia-texto">Estudar de segunda a sexta mantém a sequência. Sábado estudado soma, mas é opcional. Domingo não soma nem quebra.</p>
-            </section>
 
             <div class="dashboard-focus-grid">
                 <div class="widget timer-hero timer-hero-dashboard">
@@ -369,14 +310,8 @@
                         <button type="button" class="pending-session-dismiss" onclick="descartarRegistroSessao()" aria-label="Descartar sessão pendente">×</button>
                     </div>
                 </div>
-                <div class="widget weekly-study-widget">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                        <div class="widget-title" style="margin-bottom: 0;">Tempo Semanal</div>
-                        <button class="cycle-btn" style="padding: 6px 15px; font-size: 0.8rem;" onclick="showSection('historico')">Ver Histórico</button>
-                    </div>
-                    <div class="chart-container" id="weeklyChart"></div>
-                </div>
             </div>
+            <div class="td-parked" hidden>
             <div class="widget dashboard-reviews-widget dashboard-reviews-below">
                     <div class="dashboard-reviews-heading">
                         <div>
@@ -393,6 +328,7 @@
                     </div>
             </div>
             <button type="button" class="widget flash-dashboard-glance" onclick="showSection('flashcards')" aria-label="Abrir flashcards"><span><small>FLASHCARDS</small><strong>Revisão ativa, sem complicar o dia</strong><span id="flashDashboardSummary">Crie seu primeiro deck para começar.</span></span><b id="flashDashboardDue">0 para revisar</b></button>
+            </div>
         </section>
 
         <!-- CRONOGRAMA SEMANAL -->
@@ -610,6 +546,7 @@
                 </div>
                 <div class="cycle-btn-group agenda-heading-actions"><button type="button" class="cycle-btn" onclick="KingAgenda.openImport()">✦ Importar com IA</button><button type="button" class="cycle-btn" onclick="KingAgenda.openCategories()">Categorias</button><button type="button" class="cycle-btn primary" onclick="abrirModalAgendamento()">+ Novo compromisso</button></div>
             </div>
+            <section id="studyDeadlinesToday" class="widget evolution-deadlines" hidden></section>
             <p class="calendar-sync-status" id="googleCalendarStatus" role="status">Opcional: envie seus compromissos ao Google Agenda. Só eventos criados pelo King Master serão alterados ou removidos.</p>
             <div class="agenda-calendar-row"><button type="button" class="agenda-calendar-link" id="googleCalendarButton" onclick="window.kingCalendar?.connect()">Vincular Google Agenda</button><span>Seus compromissos ficam salvos no King Master mesmo sem conectar uma conta.</span></div>
             <div class="workspace-metric-strip agenda-summary" aria-label="Resumo da agenda">
@@ -828,6 +765,53 @@
                     <button class="cycle-btn btn-danger" id="btnStopHistory" onclick="encerrarSessaoDashboard()" style="display:none; align-items: center; gap: 8px;"><span style="font-size:1.2rem;">⏹</span> Encerrar Sessão</button>
                 </div>
             </div>
+            <div class="desempenho-semana">
+            <div class="stats-grid dashboard-stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Tempo estudado nesta semana</div>
+                    <div class="stat-value" id="top-time" style="color: var(--text-main);">0h 00m</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Desempenho nesta semana</div>
+                    <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+                        <div style="font-size: 0.8rem; font-weight: 600;">
+                            <div style="color: #34c759;" id="top-acertos">0 Acertos</div>
+                            <div style="color: #ff3b30;" id="top-erros">0 Erros</div>
+                        </div>
+                        <div class="stat-value" id="top-perc" style="margin:0;">0%</div>
+                    </div>
+                </div>
+                <div class="stat-card motivation-card">
+                    <div class="motivation-quote-mark" aria-hidden="true">“</div>
+                    <blockquote id="frase-motivacional">Foco na missão!</blockquote>
+                    <cite id="frase-motivacional-autor">— King Master</cite>
+                </div>
+            </div>
+<section class="widget streak-widget" aria-labelledby="streak-title">
+                <div class="streak-heading">
+                    <div>
+                        <span class="workspace-kicker">SEU RITMO</span>
+                        <h2 id="streak-title">Constância nesta semana</h2>
+                        <p id="streak-week-range">De segunda a domingo</p>
+                    </div>
+                    <div class="streak-score" aria-live="polite">
+                        <span class="streak-score-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c4.4 0 7-3.2 7-7 0-3.3-1.8-5.7-4-7.5.2 2.1-.5 3.6-1.6 4.4C13 8.2 11.4 5.1 8.5 2 8.6 5.2 7.7 7.5 6 9.6 4.8 11.1 5 13.2 5 15c0 3.8 2.6 7 7 7Z"/><path d="M12 22c2.2 0 3.5-1.5 3.5-3.2 0-1.8-.9-3-2.2-4.2.1 1.3-.4 2.2-1.1 2.7-.3-1.9-1.2-3.3-2.5-4.6 0 1.8-.5 3-1.4 4.2-.5.7-.3 1.3-.3 1.7C8 20.5 9.4 22 12 22Z"/></svg></span>
+                        <strong id="streak-current-count">0</strong>
+                        <span id="streak-current-label">dias na sequência</span>
+                    </div>
+                </div>
+                <div class="streak-week-summary" id="streak-week-summary">Carregando seus estudos da semana...</div>
+                <div class="streak-row" id="streak-row" role="list" aria-label="Dias da semana atual"></div>
+                <p class="streak-explainer" id="constancia-texto">Estudar de segunda a sexta mantém a sequência. Sábado estudado soma, mas é opcional. Domingo não soma nem quebra.</p>
+            </section>
+                <div class="widget weekly-study-widget">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <div class="widget-title" style="margin-bottom: 0;">Tempo Semanal</div>
+                    </div>
+                    <div class="chart-container" id="weeklyChart"></div>
+                </div>
+            <section id="enemGoalCard" class="widget enem-goal-card" aria-label="Sua meta no ENEM"></section>
+            </div>
             <section id="enemPerformance" class="widget enem-performance" aria-live="polite"></section>
             <section id="questoesDesempenho" class="questoes-desempenho"></section>
             <section id="studyHeatmapHistory" class="widget evolution-heatmap" aria-label="Mapa de calor das últimas 26 semanas"></section>
@@ -909,6 +893,7 @@
                 </form>
             </div>
 
+            <div id="progressPanel" class="progress-panel"></div>
             <div class="profile-overview-grid">
             <div class="profile-hero widget">
 <div class="profile-league-name" id="profileLeagueName">Liga Bronze</div>
@@ -1540,6 +1525,8 @@
     <script src="checklist-core.js?v=20261202-plano-v1"></script>
     <script src="checklist-data.js?v=20261202-plano-v1"></script>
     <script src="trainer-core.js?v=20261202-plano-v1"></script>
+    <script src="today-core.js?v=20261202-plano-v1"></script>
+    <script src="progress-core.js?v=20261202-plano-v1"></script>
     <script src="error-quick-core.js?v=20261202-plano-v1"></script>
     <script src="study-totals-core.js?v=20261202-fila-v1"></script>
     <script src="notebook-core.js?v=20261006-v1"></script>
@@ -1579,12 +1566,15 @@
     <script src="questoes-banco.js?v=20261202-plano-v1"></script>
     <script src="trainer.js?v=20261202-plano-v1"></script>
     <script src="exam-import.js?v=20261202-plano-v1"></script>
+    <script src="today.js?v=20261202-plano-v1"></script>
+    <script src="topic-notes.js?v=20261202-plano-v1"></script>
+    <script src="progress.js?v=20261202-plano-v1"></script>
+    <script src="king-settings.js?v=20261202-plano-v1"></script>
+    <script src="king-nav.js?v=20261202-plano-v1"></script>
     <script src="productivity.js?v=20261008-account-isolation-v1"></script>
-    <script src="rank-integration-v2.js?v=20260929-rank-v2-1"></script>
     <script src="accessibility-v2.js?v=20261123-enem-v1"></script>
     <script src="data-portability.js?v=20260929-overhaul-v4"></script>
     <script src="modal-accessibility.js?v=20260929-overhaul-v4"></script>
-    <script src="profile-overhaul.js?v=20261015-search-v1"></script>
     <script src="cloud-state.js?v=20261125-sync-v1"></script>
     <script type="module" src="cloud-sync.js?v=20261202-plano-v1"></script>
     <script type="module" src="public-ranking.js?v=20261008-public-ranking-v3"></script>

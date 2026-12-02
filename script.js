@@ -825,15 +825,12 @@ function showSection(sectionId) {
             b.removeAttribute('aria-current');
         }
     });
-    const secoesDock = new Set(['dashboard', 'planejamento', 'metas', 'revisoes']);
     document.querySelectorAll('.dock-btn[data-section]').forEach(b => {
         const ativa = b.dataset.section === sectionId;
         b.classList.toggle('active', ativa);
         if (ativa) b.setAttribute('aria-current', 'page');
         else b.removeAttribute('aria-current');
     });
-    const botaoMais = document.getElementById('dockMoreButton');
-    botaoMais?.classList.toggle('active', !secoesDock.has(sectionId));
     if (abaAtiva && window.innerWidth > 1100) requestAnimationFrame(() => abaAtiva.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
     sessionStorage.setItem('kingMasterActiveSection', sectionId);
     const tituloAba = abaAtiva?.querySelector('strong')?.textContent || 'King Master';
@@ -889,8 +886,6 @@ function toggleSettings() {
     const aberto = painel.classList.toggle('active');
     botao?.setAttribute('aria-expanded', String(aberto));
     if (aberto) {
-        menu?.classList.add('is-revealed');
-        revelador?.setAttribute('aria-expanded', 'true');
         syncSettingsUI();
     } else {
         fecharMenuMovel();
@@ -1598,6 +1593,12 @@ function registrarBonusLoginDiario() {
 }
 
 function calcularGamificacao() {
+    // XP novo: acertos, erros, revisões, conteúdos e simulados. O tempo do cronômetro não dá XP.
+    if (window.KingProgressCore && window.KingChecklistCore) {
+        const xpTotal = window.KingProgressCore.total(window.KingProgressCore.counts(appData, window.KingChecklistCore.done));
+        const nivel = Math.min(NIVEL_MAXIMO, window.KingProgressCore.level(xpTotal).level);
+        return { xpTotal, nivel, sequencia: calcularSequenciaAtual(), liga: obterLigaAtual(nivel), titulo: obterTituloAtual(nivel), multiplicador: 1 };
+    }
     const xpBasePorDia = {};
     const adicionar = (data, valor) => {
         if (!data || !Number.isFinite(valor) || valor <= 0) return;
@@ -7241,7 +7242,6 @@ document.querySelectorAll('.modal-overlay').forEach(overlay => overlay.addEventL
     };
     const close = () => {
         if (document.getElementById('settingsPanel')?.classList.contains('active')) {
-            open();
             return;
         }
         nav.classList.remove('is-revealed');

@@ -13,20 +13,18 @@ const [html, script, usability, style, sidebarIcons, sidebarIconStyles] = await 
 ]);
 
 test('primary navigation is grouped by study intent and identifies the current destination', () => {
-  assert.match(html, /nav-cluster-label">Agora/);
-  assert.match(html, /nav-cluster-label">Áreas do ENEM/);
-  assert.match(html, /data-enem-area="matematica"/);
-  assert.match(html, /nav-cluster-label">Treino de prova/);
+  const menu = html.match(/<div class="nav-tabs"[\s\S]*?<div class="nav-tools">/)?.[0] || '';
+  assert.deepEqual([...menu.matchAll(/class="menu-btn(?: active)?" data-section="([^"]+)"/g)].map(m => m[1]), ['dashboard', 'planejamento', 'revisoes', 'simulados', 'historico']);
   assert.match(html, /data-section="dashboard"[^>]+aria-controls="dashboard"[^>]+aria-current="page"/);
   assert.match(script, /b\.dataset\.section === sectionId/);
   assert.match(script, /setAttribute\('aria-current', 'page'\)/);
 });
 
-test('mobile keeps four frequent destinations and a stable More entry', () => {
+test('mobile keeps the same five tabs', () => {
   const dock = html.match(/<div class="mobile-dock"[\s\S]*?<\/div>/)?.[0] || '';
   assert.ok(dock);
   assert.equal((dock.match(/class="dock-btn/g) || []).length, 5);
-  assert.match(dock, /id="dockMoreButton"/);
+  assert.doesNotMatch(dock, /dockMoreButton/);
   assert.match(usability, /grid-template-columns:\s*repeat\(5,minmax\(0,1fr\)\)/);
   assert.match(usability, /body > main \{ padding-bottom: 104px !important; \}/);
 });

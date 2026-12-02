@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 
+const nav = await readFile(new URL('../king-nav.js', import.meta.url), 'utf8');
 const [html, script, style, cloud, rules] = await Promise.all([
     readFile(new URL('../index.html', import.meta.url), 'utf8'),
     readFile(new URL('../script.js', import.meta.url), 'utf8'),
@@ -12,7 +13,7 @@ const [html, script, style, cloud, rules] = await Promise.all([
 ]);
 
 test('error notebook is a first-class saved section with a guided entry form', () => {
-    assert.match(html, /showSection\('caderno-erros'\)/);
+    assert.match(nav, /'caderno-erros', 'Erros'/);
     assert.match(html, /id="caderno-erros"/);
     assert.match(html, /id="errorNotebookForm"/);
     assert.doesNotMatch(html, /id="errorCauseInput"/);

@@ -124,3 +124,71 @@ html.tr-open { overflow: hidden; }
 .tr-topics li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-strong); }
 .questoes-desempenho { margin: 18px 0; }
 @media (max-width: 800px) { .tr-layout { grid-template-columns: 1fr; } .tr-setup { position: static; } }
+
+/* Menu de 5 abas */
+.king-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 18px; }
+.king-subnav { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.king-subnav[hidden] { display: none; }
+.king-subnav button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: transparent; color: var(--text-muted); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.king-subnav button[aria-current] { background: var(--card-bg); color: var(--text-main); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.king-subnav b { margin-left: 4px; color: var(--accent-color); }
+#kingTop { display: flex; gap: 6px; margin-left: auto; }
+#kingTop button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--card-bg); color: var(--text-main); cursor: pointer; }
+#kingTop button.active { color: var(--accent-color); border-color: var(--accent-color); }
+nav .bottom-actions[hidden], #mobileNavToggle, .plan-tabs[aria-label="Metas e semana"], .td-parked[hidden] { display: none !important; }
+.settings-panel { left: auto !important; right: 20px !important; top: 70px; bottom: auto !important; max-height: calc(100dvh - 100px) !important; width: min(400px, calc(100vw - 32px)) !important; box-sizing: border-box; }
+.ks-group { border-top: 1px solid var(--border-strong); }
+.ks-group > summary { min-height: 52px; display: flex; align-items: center; font-weight: 700; font-size: 1.05rem; cursor: pointer; color: var(--text-main); }
+.ks-group > div { display: grid; gap: 12px; padding-bottom: 16px; }
+.ks-form { display: grid; gap: 10px; }
+.ks-form label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; color: var(--text-main); }
+.ks-form label.check { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.ks-form label.check input { width: 20px; height: 20px; }
+.ks-form fieldset { border: 1px solid var(--border-strong); border-radius: 12px; margin: 0; color: var(--text-main); }
+.settings-panel > .settings-group[hidden] { display: none; }
+/* Um botão de IA só */
+.schedule-organize-button, [onclick="KingSubjectLab.openSyllabus()"], [onclick="KingAgenda.openImport()"], [onclick="KingMockExams.openSetup()"], [onclick="iniciarTreinoEspacoTopico()"], #flashGenerateOpen, .qb-gen-open, [onclick="KingEnemTools.abrirConteudos()"], #tab-dominio { display: none !important; }
+.ai-hub { display: grid; gap: 10px; }
+.ai-hub .cycle-btn { min-height: 48px; }
+/* Hoje */
+.today-panel { display: grid; gap: 16px; margin-bottom: 20px; }
+.td-progress { display: grid; gap: 8px; color: var(--text-main); }
+.td-now { border-left: 6px solid var(--ck-color); gap: 8px; }
+.td-now h2 { font-size: 1.7rem; overflow-wrap: anywhere; }
+.td-subject { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.td-go { min-width: 160px; min-height: 52px; font-size: 1.1rem; }
+.td-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.td-pair .cycle-btn { justify-self: start; min-height: 44px; }
+.td-big { font-size: 1.6rem; font-weight: 700; }
+.td-plan { margin-bottom: 8px; }
+#dashboard .dashboard-focus-grid { grid-template-columns: 1fr; }
+.desempenho-semana { display: grid; gap: 16px; margin-bottom: 18px; }
+/* Caderno e perfil */
+.tn-box { margin-bottom: 18px; }
+.tn-box > label { display: grid; gap: 6px; font-weight: 600; }
+.tn-form { display: grid; gap: 10px; }
+.tn-form .cycle-btn { justify-self: start; }
+.tn-qa { border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px 14px; overflow-wrap: anywhere; }
+.tn-qa summary { cursor: pointer; font-weight: 600; }
+.tn-qa p { margin: 10px 0; white-space: pre-wrap; }
+#perfil .profile-overview-grid, #perfil .frame-vault, #perfil .profile-multiplier-badge, #perfil .xp-test-panel, #perfil .profile-level-strip, #perfil .league-progress-panel, #perfil #profileEnemGrid { display: none !important; }
+.progress-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+.progress-panel .king-card { align-content: start; }
+.progress-panel summary { cursor: pointer; }
+.pg-level { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pg-level b { font-size: 1.6rem; }
+.pg-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.pg-stat { display: grid; gap: 2px; }
+.pg-stat b { font-size: 1.3rem; }
+.pg-stat :is(span, small) { color: var(--text-muted); }
+.pg-stat .pg-up { color: #2ca84f; font-size: .9rem; }
+.pg-stat .pg-down { color: #e0493f; font-size: .9rem; }
+.pg-months { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; align-items: end; text-align: center; font-size: .85rem; }
+.pg-months div { display: grid; gap: 4px; justify-items: center; }
+.pg-months i { width: 70%; border-radius: 6px 6px 0 0; background: var(--accent-color); }
+.pg-done { color: #2ca84f; font-weight: 600; }
+@media (max-width: 760px) { .td-pair, .progress-panel { grid-template-columns: 1fr; } .king-topbar { margin-bottom: 12px; } }
+.ai-qg-launcher { width: 56px !important; min-width: 0 !important; padding: 6px !important; justify-content: center; }
+.ai-qg-launcher > span:last-child { display: none !important; }
+.timer-display-large { font-size: 2.1rem; letter-spacing: -1.5px; }
+body:has(#settingsPanel.active) .ai-qg-launcher { visibility: hidden; }

@@ -115,6 +115,7 @@
     document.getElementById('checklistSearch').addEventListener('input', event => { state.search = event.target.value; render(true); });
     document.getElementById('checklistLoad').addEventListener('click', load);
     document.getElementById('checklistManual').addEventListener('click', () => window.KingStudyTimer.manual());
+    window.addEventListener('king-master-data-changed', () => { if (document.getElementById('planejamento').classList.contains('active') && !box.contains(document.activeElement)) render(); });
     window.KingChecklist = { render, load, bankKeys, verifyDone, find, save };
     render(true);
 })();

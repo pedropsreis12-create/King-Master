@@ -13,39 +13,38 @@
     <link rel="apple-touch-icon" href="assets/app-icon-192.png?v=20261126-logo-v1">
     <link rel="manifest" href="manifest.webmanifest?v=20261202-plano-v1">
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-    <script src="king-theme.js?v=20261203-v2"></script>
-    <script src="firebase-config.js?v=20261203-v2"></script>
-    <script src="auth-warmup.js?v=20261203-v2"></script>
+    <script src="king-theme.js?v=20261203-v5"></script>
+    <script src="firebase-config.js?v=20261203-v5"></script>
+    <script src="auth-warmup.js?v=20261203-v5"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&display=block" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261203-v2">
-    <link rel="stylesheet" href="study-insights.css?v=20261203-v2">
-    <link rel="stylesheet" href="usability.css?v=20261203-v2">
-    <link rel="stylesheet" href="subject-lab.css?v=20261203-v2">
-    <link rel="stylesheet" href="schedule.css?v=20261203-v2">
-    <link rel="stylesheet" href="schedule-planner.css?v=20261203-v2">
-    <link rel="stylesheet" href="quick-improvements.css?v=20261203-v2">
-    <link rel="stylesheet" href="notes-workspace.css?v=20261203-v2">
-    <link rel="stylesheet" href="flashcards.css?v=20261203-v2">
-    <link rel="stylesheet" href="subject-picker.css?v=20261203-v2">
-    <link rel="stylesheet" href="mock-exams.css?v=20261203-v2">
-    <link rel="stylesheet" href="adaptive-design.css?v=20261203-v2">
-    <link rel="stylesheet" href="profile-overhaul.css?v=20261203-v2">
-    <link rel="stylesheet" href="agenda-workspace.css?v=20261203-v2">
-    <link rel="stylesheet" href="practice.css?v=20261203-v2">
-    <link rel="stylesheet" href="question-pace.css?v=20261203-v2">
-    <link rel="stylesheet" href="questoes-banco.css?v=20261203-v2">
-    <link rel="stylesheet" href="error-ai.css?v=20261203-v2">
-    <link rel="stylesheet" href="auth-refresh.css?v=20261203-v2">
-    <link rel="stylesheet" href="effects-performance.css?v=20261203-v2">
-    <link rel="stylesheet" href="enem-theme.css?v=20261203-v2">
-    <link rel="stylesheet" href="review-queue.css?v=20261203-v2">
-    <link rel="stylesheet" href="king-plan.css?v=20261203-v2">
-    <link rel="stylesheet" href="materias.css?v=20261203-v2">
-    <link rel="stylesheet" href="estudo.css?v=20261203-v2">
-    <link rel="stylesheet" href="king-base.css?v=20261203-v2">
+    <link rel="stylesheet" href="style.css?v=20261203-v5">
+    <link rel="stylesheet" href="study-insights.css?v=20261203-v5">
+    <link rel="stylesheet" href="usability.css?v=20261203-v5">
+    <link rel="stylesheet" href="subject-lab.css?v=20261203-v5">
+    <link rel="stylesheet" href="schedule.css?v=20261203-v5">
+    <link rel="stylesheet" href="schedule-planner.css?v=20261203-v5">
+    <link rel="stylesheet" href="quick-improvements.css?v=20261203-v5">
+    <link rel="stylesheet" href="notes-workspace.css?v=20261203-v5">
+    <link rel="stylesheet" href="flashcards.css?v=20261203-v5">
+    <link rel="stylesheet" href="subject-picker.css?v=20261203-v5">
+    <link rel="stylesheet" href="mock-exams.css?v=20261203-v5">
+    <link rel="stylesheet" href="adaptive-design.css?v=20261203-v5">
+    <link rel="stylesheet" href="profile-overhaul.css?v=20261203-v5">
+    <link rel="stylesheet" href="agenda-workspace.css?v=20261203-v5">
+    <link rel="stylesheet" href="practice.css?v=20261203-v5">
+    <link rel="stylesheet" href="error-ai.css?v=20261203-v5">
+    <link rel="stylesheet" href="auth-refresh.css?v=20261203-v5">
+    <link rel="stylesheet" href="effects-performance.css?v=20261203-v5">
+    <link rel="stylesheet" href="enem-theme.css?v=20261203-v5">
+    <link rel="stylesheet" href="review-queue.css?v=20261203-v5">
+    <link rel="stylesheet" href="king-plan.css?v=20261203-v5">
+    <link rel="stylesheet" href="materias.css?v=20261203-v5">
+    <link rel="stylesheet" href="questoes.css?v=20261203-v5">
+    <link rel="stylesheet" href="estudo.css?v=20261203-v5">
+    <link rel="stylesheet" href="king-base.css?v=20261203-v5">
     <style>
         .disciplinas-grid { align-items: start !important; }
 
@@ -504,42 +503,14 @@
             </div>
         </section>
 
-        <section id="question-timer" class="content-section question-pace-section" aria-hidden="true">
-            <div class="workspace-heading question-pace-heading"><div><span class="workspace-kicker">PRÁTICA SEM PRESSA CEGA</span><h1>Tempo por questão</h1><p>Resolva questões onde preferir. Um toque registra o resultado e inicia a próxima; as pausas não entram na conta.</p></div><span class="question-pace-free">Sem IA · sem custo</span></div>
-            <div id="trainerHome"></div>
-            <div class="question-pace-layout">
-                <section class="widget question-pace-main" aria-labelledby="questionPacePanelTitle">
-                    <form id="questionPaceSetup" class="question-pace-setup">
-                        <div class="question-pace-panel-head"><span class="workspace-kicker">NOVO TREINO</span><h2 id="questionPacePanelTitle">Prepare seu bloco de questões</h2><p>O relógio pode ficar oculto enquanto você resolve. Os tempos aparecem quando o treino termina.</p></div>
-                        <div class="question-pace-form-grid"><label>Matéria<select class="cycle-input" id="questionPaceSubject" required><option value="">Escolha uma matéria</option></select></label><label>Assunto<input class="cycle-input" id="questionPaceTopic" list="questionPaceTopics" maxlength="100" required placeholder="Ex.: Regra de três"><datalist id="questionPaceTopics"></datalist></label><label>Quantidade<select class="cycle-input" id="questionPaceCount"><option value="10">10 questões</option><option value="15">15 questões</option><option value="20" selected>20 questões</option><option value="30">30 questões</option><option value="45">45 questões</option></select></label><label>Tempo disponível <small>opcional</small><input class="cycle-input" id="questionPaceBudget" type="number" min="1" max="240" inputmode="numeric" placeholder="Ex.: 60 min"></label></div>
-                        <label class="question-pace-hide-clock"><input type="checkbox" id="questionPaceHideClock" checked><span>Ocultar o relógio durante a resolução</span></label>
-                        <div class="question-pace-setup-actions"><button type="submit" class="cycle-btn primary">Iniciar treino</button><small>Se você já estiver usando o cronômetro de estudos, encerre-o primeiro para não contar o tempo duas vezes.</small></div>
-                    </form>
-                    <div id="questionPaceActive" class="question-pace-active" hidden>
-                        <div class="question-pace-panel-head"><span class="workspace-kicker" id="questionPaceContext">TREINO EM ANDAMENTO</span><h2 id="questionPacePosition">Questão 1 de 20</h2><p id="questionPaceHint">Marque o resultado quando terminar esta questão.</p></div>
-                        <div class="question-pace-clock-box"><strong id="questionPaceClock" aria-live="off">00:00</strong><span id="questionPaceClockHelp">Tempo desta questão</span></div>
-                        <div class="question-pace-progress-track" aria-hidden="true"><span id="questionPaceProgress"></span></div>
-                        <label class="question-pace-reference">Número ou referência da questão <small>opcional</small><input class="cycle-input" id="questionPaceReference" maxlength="120" placeholder="Ex.: questão 12 do Ferretto"></label>
-                        <div id="questionPaceOutcomes" class="question-pace-outcomes"><button type="button" class="cycle-btn question-pace-hit" data-pace-action="hit">✓ Acertei</button><button type="button" class="cycle-btn question-pace-miss" data-pace-action="miss">× Errei</button><button type="button" class="cycle-btn" data-pace-action="skip">Pulei</button></div>
-                        <div id="questionPaceCauses" class="question-pace-causes" hidden><strong>Por que errou?</strong><div><button type="button" class="cycle-btn" data-pace-cause="conteudo">Conteúdo</button><button type="button" class="cycle-btn" data-pace-cause="interpretacao">Interpretação</button><button type="button" class="cycle-btn" data-pace-cause="calculo">Cálculo</button><button type="button" class="cycle-btn" data-pace-cause="atencao">Atenção</button><button type="button" class="cycle-btn" data-pace-cause="estrategia">Tempo / estratégia</button></div><button type="button" class="question-pace-cause-back" data-pace-action="cancel-miss">Voltar</button></div>
-                        <div class="question-pace-session-actions"><button type="button" class="cycle-btn" id="questionPacePause" data-pace-action="pause">Pausar / descansar</button><button type="button" class="cycle-btn" data-pace-action="finish">Encerrar e ver resultado</button><button type="button" class="question-pace-discard" data-pace-action="discard">Descartar treino</button></div>
-                        <p id="questionPaceSessionStatus" role="status"></p>
-                    </div>
-                    <div id="questionPaceSummary" class="question-pace-summary" hidden></div>
-                </section>
-                <aside class="widget question-pace-side" aria-labelledby="questionPaceHistoryTitle"><span class="workspace-kicker">SEUS REGISTROS</span><h2 id="questionPaceHistoryTitle">Treinos recentes</h2><p>Compare ritmo e acerto sem transformar o relógio em pressão.</p><div id="questionPaceHistory"></div></aside>
-            </div>
-        </section>
+        <section id="question-timer" class="content-section" aria-hidden="true"><div id="bancoRoot"></div></section>
+        <section id="treinar" class="content-section" aria-hidden="true"><div id="treinarRoot"></div></section>
+        <section id="listas" class="content-section" aria-hidden="true"><div id="listasRoot"></div></section>
 
         <section id="simulados" class="content-section">
-            <div class="workspace-heading">
-                <div>
-                    <span class="workspace-kicker">TREINE, COMPARE, AJUSTE</span>
-                    <h1>Simulados</h1>
-                    <p>Compare resultados ao longo do tempo e transforme a área mais fraca em foco de revisão.</p>
-                </div>
-                <div class="mock-heading-actions"><button type="button" class="cycle-btn" onclick="KingEnemTools.abrirSimuladoEnem()">Registrar simulado ENEM</button><button type="button" class="cycle-btn" onclick="KingMockExams.openSetup()">✦ Gerar simulado com IA</button><button class="cycle-btn primary" onclick="abrirModalSimulado()">+ Registrar simulado</button></div>
-            </div>
+            <h1>Simulados</h1>
+            <div id="simuladosNovo"></div>
+            <h2>Resultados</h2>
             <div class="stats-grid performance-summary-grid">
                 <div class="stat-card">
                     <div class="stat-label">Média de acertos</div>
@@ -570,16 +541,8 @@
             <div class="agenda-list workspace-list" id="listaSimulados"></div>
         </section>
 
-        <!-- Redação e Histórico continuam iguais -->
-        <section id="redacao" class="content-section" data-red-view="redacoes">
-            <div class="workspace-heading">
-                <div>
-                    <span class="workspace-kicker">EVOLUA POR COMPETÊNCIA</span>
-                    <h1>Redação</h1>
-                    <p>Acompanhe sua nota, compare as cinco competências e enxergue o próximo ponto de melhoria.</p>
-                </div>
-                <button class="cycle-btn primary" onclick="abrirModalRedacao()">+ Registrar redação</button>
-            </div>
+                <section id="redacao" class="content-section" data-red-view="redacoes">
+            <div class="qg-row mt-head"><h1 class="qg-sp">Redação</h1><button class="qg-btn" type="button" onclick="abrirModalRedacao()">Registrar redação</button></div>
             <div class="plan-tabs redacao-tabs" role="tablist" aria-label="Redação"><button type="button" role="tab" data-red-tab="redacoes" aria-selected="true">Minhas redações</button><button type="button" role="tab" data-red-tab="temas" aria-selected="false">Banco de temas</button></div>
             <div id="enemWritingTools" class="enem-writing-tools"></div>
             <div class="stats-grid writing-summary-grid">
@@ -1191,71 +1154,72 @@
         </div>
     </div>
     <audio id="alarmAudio"></audio>
-    <script src="timer-recovery.js?v=20261203-v2"></script>
-    <script src="schedule-core.js?v=20261203-v2"></script>
-    <script src="schedule-planner.js?v=20261203-v2"></script>
-    <script src="flashcards-core.js?v=20261203-v2"></script>
-    <script src="mock-exam-core.js?v=20261203-v2"></script>
-    <script src="practice-core.js?v=20261203-v2"></script>
-    <script src="question-pace-core.js?v=20261203-v2"></script>
-    <script src="subject-picker.js?v=20261203-v2"></script>
-    <script src="habit-core.js?v=20261203-v2"></script>
-    <script src="rank-system-v2.js?v=20261203-v2"></script>
-    <script src="topic-core.js?v=20261203-v2"></script>
-    <script src="review-trail-core.js?v=20261203-v2"></script>
-    <script src="review-queue-core.js?v=20261203-v2"></script>
-    <script src="checklist-core.js?v=20261203-v2"></script>
-    <script src="checklist-data.js?v=20261203-v2"></script>
-    <script src="memoria-core.js?v=20261203-v2"></script>
-    <script src="trainer-core.js?v=20261203-v2"></script>
-    <script src="today-core.js?v=20261203-v2"></script>
-    <script src="progress-core.js?v=20261203-v2"></script>
-    <script src="error-quick-core.js?v=20261203-v2"></script>
-    <script src="study-totals-core.js?v=20261203-v2"></script>
-    <script src="study-evolution-core.js?v=20261203-v2"></script>
-    <script src="enem-areas.js?v=20261203-v2"></script>
-    <script src="subject-icons.js?v=20261203-v2"></script>
-    <script src="king-base.js?v=20261203-v2"></script>
-    <script src="king-ui.js?v=20261203-v2"></script>
-    <script src="account-reset.js?v=20261203-v2"></script>
-    <script src="script.js?v=20261203-v2"></script>
-    <script src="materias.js?v=20261203-v2"></script>
-    <script src="estudo.js?v=20261203-v2"></script>
-    <script src="timer-olho.js?v=20261203-v2"></script>
-    <script src="enem-tools.js?v=20261203-v2"></script>
-    <script src="metas.js?v=20261203-v2"></script>
-    <script src="profile-enem.js?v=20261203-v2"></script>
-    <script src="temas-redacao.js?v=20261203-v2"></script>
-    <script src="auto-backup.js?v=20261203-v2"></script>
-    <script src="study-evolution.js?v=20261203-v2"></script>
-    <script src="agenda-workspace.js?v=20261203-v2"></script>
-    <script src="schedule.js?v=20261203-v2"></script>
-    <script src="subject-lab.js?v=20261203-v2"></script>
-    <script type="module" src="syllabus-pdf.js?v=20261203-v2"></script>
-    <script src="study-insights.js?v=20261203-v2"></script>
-    <script src="academic-context.js?v=20261203-v2"></script>
-    <script src="ai-assistant.js?v=20261203-v2"></script>
-    <script src="flashcards.js?v=20261203-v2"></script>
-    <script src="mock-exams.js?v=20261203-v2"></script>
-    <script src="practice.js?v=20261203-v2"></script>
-    <script src="review-queue.js?v=20261203-v2"></script>
-    <script src="error-quick.js?v=20261203-v2"></script>
-    <script src="question-pace.js?v=20261203-v2"></script>
-    <script src="questoes-assuntos.js?v=20261203-v2"></script>
-    <script src="questoes-banco.js?v=20261203-v2"></script>
-    <script src="trainer.js?v=20261203-v2"></script>
-    <script src="exam-import.js?v=20261203-v2"></script>
-    <script src="today.js?v=20261203-v2"></script>
-    <script src="progress.js?v=20261203-v2"></script>
-    <script src="king-settings.js?v=20261203-v2"></script>
-    <script src="king-nav.js?v=20261203-v2"></script>
-    <script src="productivity.js?v=20261203-v2"></script>
-    <script src="accessibility-v2.js?v=20261203-v2"></script>
-    <script src="data-portability.js?v=20261203-v2"></script>
-    <script src="modal-accessibility.js?v=20261203-v2"></script>
-    <script src="cloud-state.js?v=20261203-v2"></script>
-    <script type="module" src="cloud-sync.js?v=20261203-v2"></script>
-    <script type="module" src="public-ranking.js?v=20261203-v2"></script>
-    <script type="module" src="master-access.js?v=20261203-v2"></script>
+    <script src="timer-recovery.js?v=20261203-v5"></script>
+    <script src="schedule-core.js?v=20261203-v5"></script>
+    <script src="schedule-planner.js?v=20261203-v5"></script>
+    <script src="flashcards-core.js?v=20261203-v5"></script>
+    <script src="mock-exam-core.js?v=20261203-v5"></script>
+    <script src="practice-core.js?v=20261203-v5"></script>
+    <script src="subject-picker.js?v=20261203-v5"></script>
+    <script src="habit-core.js?v=20261203-v5"></script>
+    <script src="rank-system-v2.js?v=20261203-v5"></script>
+    <script src="topic-core.js?v=20261203-v5"></script>
+    <script src="review-trail-core.js?v=20261203-v5"></script>
+    <script src="review-queue-core.js?v=20261203-v5"></script>
+    <script src="checklist-core.js?v=20261203-v5"></script>
+    <script src="checklist-data.js?v=20261203-v5"></script>
+    <script src="memoria-core.js?v=20261203-v5"></script>
+    <script src="trainer-core.js?v=20261203-v5"></script>
+    <script src="today-core.js?v=20261203-v5"></script>
+    <script src="progress-core.js?v=20261203-v5"></script>
+    <script src="error-quick-core.js?v=20261203-v5"></script>
+    <script src="study-totals-core.js?v=20261203-v5"></script>
+    <script src="study-evolution-core.js?v=20261203-v5"></script>
+    <script src="enem-areas.js?v=20261203-v5"></script>
+    <script src="subject-icons.js?v=20261203-v5"></script>
+    <script src="king-base.js?v=20261203-v5"></script>
+    <script src="king-ui.js?v=20261203-v5"></script>
+    <script src="account-reset.js?v=20261203-v5"></script>
+    <script src="script.js?v=20261203-v5"></script>
+    <script src="materias.js?v=20261203-v5"></script>
+    <script src="estudo.js?v=20261203-v5"></script>
+    <script src="timer-olho.js?v=20261203-v5"></script>
+    <script src="enem-tools.js?v=20261203-v5"></script>
+    <script src="metas.js?v=20261203-v5"></script>
+    <script src="profile-enem.js?v=20261203-v5"></script>
+    <script src="temas-redacao.js?v=20261203-v5"></script>
+    <script src="auto-backup.js?v=20261203-v5"></script>
+    <script src="study-evolution.js?v=20261203-v5"></script>
+    <script src="agenda-workspace.js?v=20261203-v5"></script>
+    <script src="schedule.js?v=20261203-v5"></script>
+    <script src="subject-lab.js?v=20261203-v5"></script>
+    <script type="module" src="syllabus-pdf.js?v=20261203-v5"></script>
+    <script src="study-insights.js?v=20261203-v5"></script>
+    <script src="academic-context.js?v=20261203-v5"></script>
+    <script src="ai-assistant.js?v=20261203-v5"></script>
+    <script src="flashcards.js?v=20261203-v5"></script>
+    <script src="mock-exams.js?v=20261203-v5"></script>
+    <script src="practice.js?v=20261203-v5"></script>
+    <script src="review-queue.js?v=20261203-v5"></script>
+    <script src="error-quick.js?v=20261203-v5"></script>
+    <script src="questoes-assuntos.js?v=20261203-v5"></script>
+    <script src="questoes-banco.js?v=20261203-v5"></script>
+    <script src="questoes-core.js?v=20261203-v5"></script>
+    <script src="erros-core.js?v=20261203-v5"></script>
+    <script src="erros.js?v=20261203-v5"></script>
+    <script src="questoes.js?v=20261203-v5"></script>
+    <script src="exam-import.js?v=20261203-v5"></script>
+    <script src="today.js?v=20261203-v5"></script>
+    <script src="progress.js?v=20261203-v5"></script>
+    <script src="king-settings.js?v=20261203-v5"></script>
+    <script src="king-nav.js?v=20261203-v5"></script>
+    <script src="productivity.js?v=20261203-v5"></script>
+    <script src="accessibility-v2.js?v=20261203-v5"></script>
+    <script src="data-portability.js?v=20261203-v5"></script>
+    <script src="modal-accessibility.js?v=20261203-v5"></script>
+    <script src="cloud-state.js?v=20261203-v5"></script>
+    <script type="module" src="cloud-sync.js?v=20261203-v5"></script>
+    <script type="module" src="public-ranking.js?v=20261203-v5"></script>
+    <script type="module" src="master-access.js?v=20261203-v5"></script>
 </body>
 </html>

@@ -58,8 +58,8 @@
             const before = window.KingQuestoesBanco.banco().importadas;
             const saved = window.KingQuestoesBanco.guardarImportadas(ready, meta);
             if (!saved) return;
-            node.close(); window.KingTrainer?.refresh();
-            mostrarDesfazer(`${saved} questões salvas no banco.`, () => { window.KingQuestoesBanco.banco().importadas = before; saveAppData(); window.KingTrainer?.refresh(); });
+            node.close(); window.KingTreino?.refresh();
+            mostrarDesfazer(`${saved} questões salvas no banco.`, () => { window.KingQuestoesBanco.banco().importadas = before; saveAppData(); window.KingTreino?.refresh(); });
         });
     }
     window.KingExamImport = { open, review };

@@ -1,0 +1,61 @@
+/* Questões: filtros, páginas, tempo por questão, listas e prova do ENEM. Sem tela. */
+(function (root, factory) { const api = factory(); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingQuestoesCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+    const TARGET = 180, LIMIT = 240, SITUATIONS = { nao: 'Não resolvidas', errei: 'Erradas', acertei: 'Acertadas', salvas: 'Salvas' };
+    const DIF = { 1: 'Fácil', 2: 'Médio', 3: 'Difícil' }, ORDERS = { aleatoria: 'Aleatória', recentes: 'Mais recentes', dificeis: 'Mais difíceis' };
+    const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+    function situation(id, bank, kind) {
+        const r = bank.respondidas?.[id];
+        return kind === 'nao' ? !r : kind === 'errei' ? Boolean(r && !r.ok) : kind === 'acertei' ? Boolean(r?.ok) : kind === 'salvas' ? Boolean(bank.salvas?.[id]) : true;
+    }
+    /* Inéditas primeiro em qualquer ordem: não repete antes de acabar. */
+    function list(entries, f, bank, origin = entry => entry.fonte) {
+        const out = entries.filter(e => (!f.dif || String(e.dif) === String(f.dif)) && (!f.ano || String(e.ano) === String(f.ano))
+            && (!f.prova || (f.prova.startsWith('@') ? origin(e) === f.prova.slice(1) : e.prova === f.prova)) && (!f.situacao || situation(e.id, bank, f.situacao)));
+        const seed = String(f.semente || ''), key = new Map(out.map(e => [e, hash(e.id + seed)])), fresh = e => Number(Boolean(bank.respondidas?.[e.id]));
+        const by = { recentes: (a, b) => (b.ano || 0) - (a.ano || 0), dificeis: (a, b) => (b.dif || 0) - (a.dif || 0) }[f.ordem] || (() => 0);
+        return out.sort((a, b) => fresh(a) - fresh(b) || by(a, b) || key.get(a) - key.get(b));
+    }
+    function pages(total, size, page) {
+        const last = Math.max(1, Math.ceil(total / size)), at = Math.min(last, Math.max(1, Math.floor(page) || 1));
+        const set = [...new Set([1, at - 1, at, at + 1, last])].filter(n => n >= 1 && n <= last).sort((a, b) => a - b), out = [];
+        set.forEach((n, i) => { if (i && n - set[i - 1] > 1) out.push(0); out.push(n); });
+        return { page: at, last, numbers: out, from: (at - 1) * size, to: Math.min(total, at * size) };
+    }
+    const level = seconds => seconds > LIMIT ? 'late' : seconds > TARGET ? 'warn' : 'ok';
+    const clock = seconds => { const s = Math.max(0, Math.floor(seconds || 0)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
+    /* Barras do resultado: altura proporcional, linha dos 3 minutos e o que foi lento e errado. */
+    function bars(answers) {
+        const rows = answers.map((a, i) => ({ n: i + 1, seconds: a && !a.skipped ? a.seconds || 0 : 0, ok: Boolean(a?.ok), skipped: !a || a.skipped })), top = Math.max(TARGET * 1.2, ...rows.map(r => r.seconds));
+        return { line: TARGET / top * 100, rows: rows.map(r => ({ ...r, height: r.seconds / top * 100, hot: !r.skipped && !r.ok && r.seconds > TARGET })) };
+    }
+    /* Tempo médio por matéria, a partir da última resposta de cada questão. */
+    function averages(answered, subjectOf) {
+        const out = {};
+        for (const [id, r] of Object.entries(answered || {})) if (r.t > 0) { const name = subjectOf(id, r); if (!name) continue; const row = out[name] ||= { total: 0, seconds: 0 }; row.total++; row.seconds += r.t; }
+        return Object.entries(out).map(([name, row]) => ({ name, total: row.total, average: Math.round(row.seconds / row.total) })).sort((a, b) => b.average - a.average);
+    }
+    /* Reparte a quantidade entre os grupos e alterna um de cada. */
+    function spread(entries, groupOf, count, pick, shuffle = list => list) {
+        const groups = new Map();
+        for (const e of entries) { const id = groupOf(e); if (!groups.has(id)) groups.set(id, []); groups.get(id).push(e); }
+        const order = shuffle([...groups.values()]), quota = order.map(() => 0);
+        for (let left = Math.min(count, entries.length); left > 0;) for (let i = 0; i < order.length && left > 0; i++) if (quota[i] < order[i].length) { quota[i]++; left--; }
+        const picked = order.map((group, i) => quota[i] ? pick(group, quota[i]) : []), out = [];
+        while (picked.some(group => group.length)) for (const group of picked) if (group.length) out.push(group.shift());
+        return out;
+    }
+    /* Prova do ENEM: o dia é pelo número da questão; a língua estrangeira entra uma vez só. */
+    function enem(entries, year, day, language = 'ingles') {
+        const out = [];
+        for (const e of entries) {
+            if (e.fonte !== 'enem') continue;
+            const [y, n, lang] = String(e.ref).split('-'), number = Number(n);
+            if (Number(y) !== Number(year) || (number <= 90) !== (Number(day) === 1) || (lang && lang !== language)) continue;
+            out.push([number, e]);
+        }
+        return out.sort((a, b) => a[0] - b[0]).map(([, e]) => e);
+    }
+    const enemSeconds = (year, day) => (Number(year) >= 2017 ? Number(day) === 1 ? 5.5 : 5 : Number(day) === 1 ? 4.5 : 5.5) * 3600;
+    const enemYears = entries => [...new Set(entries.filter(e => e.fonte === 'enem').map(e => Number(String(e.ref).split('-')[0])))].sort((a, b) => b - a);
+    return { TARGET, LIMIT, SITUATIONS, DIF, ORDERS, situation, list, pages, level, clock, bars, averages, spread, enem, enemSeconds, enemYears };
+});

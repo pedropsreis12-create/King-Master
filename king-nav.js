@@ -3,7 +3,7 @@
     const GROUPS = {
         dashboard: [['dashboard', 'Hoje'], ['cronograma', 'Cronograma'], ['agendamento', 'Agenda'], ['metas', 'Metas']],
         planejamento: [['planejamento', 'Matérias']],
-        'question-timer': [['question-timer', 'Questões'], ['simulados', 'Simulados'], ['redacao', 'Redação']],
+        'question-timer': [['question-timer', 'Banco'], ['treinar', 'Treinar'], ['listas', 'Listas'], ['simulados', 'Simulados'], ['redacao', 'Redação']],
         revisoes: [['revisoes', 'Sessão do dia'], ['caderno-erros', 'Caderno de Erros'], ['flashcards', 'Flashcards']],
         historico: [['historico', 'Desempenho']]
     };
@@ -33,6 +33,7 @@
         cronograma: [['Montar a semana', () => window.KingSchedule.organizeCurrentWeek()]],
         agendamento: [['Importar compromissos', () => window.KingAgenda.openImport()]],
         planejamento: [['Ler edital', () => window.KingSubjectLab.openSyllabus()]],
+        treinar: [['Importar prova em PDF', () => window.KingExamImport.open()]],
         'question-timer': [['Importar prova em PDF', () => window.KingExamImport.open()]],
         flashcards: [['Criar flashcards', () => document.getElementById('flashGenerateOpen').click()]],
         simulados: [['Criar simulado', () => window.KingMockExams.openSetup()]],

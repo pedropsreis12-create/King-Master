@@ -785,7 +785,6 @@ function showSection(sectionId) {
     if(['dashboard', 'agendamento', 'historico'].includes(sectionId)) window.KingStudyEvolution?.render?.();
     if(sectionId === 'flashcards') window.KingFlashcards?.render?.();
     if(sectionId === 'caderno-erros') renderizarCadernoErros();
-    if(sectionId === 'question-timer') window.KingQuestionPace?.render?.();
     if(sectionId === 'simulados') renderizarSimulados();
     if(sectionId === 'redacao') renderizarRedacoes();
     if(sectionId === 'perfil') renderGamificacao();
@@ -4223,6 +4222,8 @@ function normalizarItemCadernoErro(item) {
         gatilho: String(item?.gatilho || '').slice(0, 120),
         pendente: item?.pendente === true,
         ...(item?.topicId ? { topicId: String(item.topicId) } : {}),
+        ...(item?.questaoId ? { questaoId: String(item.questaoId).slice(0, 80), dif: Number(item.dif) || 0 } : {}),
+        ...(item?.causaOk === false ? { causaOk: false } : {}),
         ...(item?.sugestao ? { sugestao: { resposta: String(item.sugestao.resposta || '').slice(0, 900), regra: String(item.sugestao.regra || '').slice(0, 240) } } : {}),
         imagens: (Array.isArray(item?.imagens) ? item.imagens : []).filter(imagem => imagem?.id).slice(0, 8).map(imagem => ({
             id: String(imagem.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 90),

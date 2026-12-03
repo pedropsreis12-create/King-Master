@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261203-v2';
+const CACHE_VERSION = 'king-master-20261203-v5';
 const APP_SHELL = [
     './',
     './index.html',
@@ -20,8 +20,6 @@ const APP_SHELL = [
     './profile-overhaul.css',
     './agenda-workspace.css',
     './practice.css',
-    './question-pace.css',
-    './questoes-banco.css',
     './error-ai.css',
     './auth-refresh.css',
     './effects-performance.css',
@@ -29,6 +27,7 @@ const APP_SHELL = [
     './review-queue.css',
     './king-plan.css',
     './materias.css',
+    './questoes.css',
     './estudo.css',
     './king-base.css',
     './king-theme.js',
@@ -39,7 +38,6 @@ const APP_SHELL = [
     './flashcards-core.js',
     './mock-exam-core.js',
     './practice-core.js',
-    './question-pace-core.js',
     './subject-picker.js',
     './habit-core.js',
     './rank-system-v2.js',
@@ -82,10 +80,12 @@ const APP_SHELL = [
     './practice.js',
     './review-queue.js',
     './error-quick.js',
-    './question-pace.js',
     './questoes-assuntos.js',
     './questoes-banco.js',
-    './trainer.js',
+    './questoes-core.js',
+    './erros-core.js',
+    './erros.js',
+    './questoes.js',
     './exam-import.js',
     './today.js',
     './progress.js',

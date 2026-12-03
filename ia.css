@@ -46,7 +46,7 @@ html .ai-qg-panel.wide { width: min(960px, 100%); }
 .ia-start { display: grid; gap: 22px; margin-block: auto; padding-block: 8px; }
 .ia-start h2 { margin: 0; font-size: 1.6rem; line-height: 1.2; }
 .ia-start h2 + p { margin: 6px 0 0; color: var(--text-muted); font-size: 1rem; line-height: 1.5; }
-.ia-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
+.ia-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ia-card { display: grid; align-content: start; gap: 6px; min-height: 124px; padding: 16px; border: 1px solid var(--border-color); border-radius: 16px; background: var(--card-bg); color: var(--text-main); text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
 .ia-card:hover { border-color: var(--accent-color); background: var(--hover-bg); }
 .ia-card [data-ph] { width: 38px; height: 38px; margin-bottom: 4px; border-radius: 11px; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
@@ -93,7 +93,7 @@ html .ai-qg-composer textarea { flex: 1; min-width: 0; height: 44px; max-height:
     .ai-qg-messages { padding-inline: 16px; }
     .ia-chips, .ai-qg-thinking { padding-inline: 16px; }
     .ai-qg-composer { padding-inline: 12px; }
-    .ia-cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ia-cards { gap: 10px; }
     .ia-card { padding: 13px; }
 }
 @media (prefers-reduced-motion: reduce) { html:not([data-motion-choice="full"]) :is(.ai-qg-panel, .ai-qg-message, .ai-qg-thinking i, .ai-qg-voice) { animation: none !important; transition: none !important; } }

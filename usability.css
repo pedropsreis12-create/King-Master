@@ -1,11 +1,11 @@
 /* Contraste confortável sem substituir a cor de destaque escolhida no perfil. */
-:root { --text-muted: #46505f; }
+:root { --text-muted: #46505f; }
 input::placeholder,textarea::placeholder { color: color-mix(in srgb,var(--text-muted) 88%,transparent); opacity: 1; }
 :is(.cycle-btn.primary,.mode-btn.active,.btn-play,.onboarding-mark) { color: var(--accent-on-solid); }
 .cycle-label,.field-help,.modal-message,.schedule-modal-intro,.session-detail-help { opacity: 1; }
 .timer-save-status { margin: 14px 0 0; text-align: center; color: var(--text-muted); font-size: .65rem; line-height: 1.5; }
 .timer-save-status[data-state="error"] { color: #d34533; font-weight: 700; }
-/* O banner futurista é uma superfície escura{ --banner-ink: #f8f5e9; --banner-soft: #dbe1e9; }
+/* O banner futurista é uma superfície escura{ --banner-ink: #f8f5e9; --banner-soft: #dbe1e9; }
 html[data-visual="classic"] #perfil[data-rank] .profile-level-title { background: none; color: var(--text-main); -webkit-text-fill-color: var(--text-main); }
 @media (prefers-reduced-motion: reduce) { html:not([data-motion-choice="full"]) body > nav { transition: none; } }
 
@@ -49,7 +49,7 @@ html.auth-pending,html.auth-pending body { overflow: hidden !important; }
 html[data-font-scale="large"] { font-size: 112.5%; } html[data-font-scale="xlarge"] { font-size: 125%; }
 html.high-contrast { --border-color: color-mix(in srgb,var(--text-main) 32%,transparent); --border-strong: color-mix(in srgb,var(--text-main) 52%,transparent); --text-muted: color-mix(in srgb,var(--text-main) 79%,var(--bg-body)); }
 /* Leitura assistida: melhora separação, ritmo e rastreio das linhas sem alterar os dados ou a cor escolhida. */
-html.dyslexia-friendly:not([data-theme="dark"]) { --bg-body: #f3efe5; --card-bg: #fffaf0; --hover-bg: #ece6d9; --text-main: #182033; --text-muted: #4b556b; }
+html.dyslexia-friendly:not([data-theme="dark"]) { --bg-body: #f3efe5; --card-bg: #fffaf0; --hover-bg: #ece6d9; --text-main: #182033; --text-muted: #4b556b; }
 html.dyslexia-friendly body,
 html.dyslexia-friendly :is(button,input,textarea,select,option) { font-family: Verdana, Tahoma, Arial, sans-serif !important; }
 html.dyslexia-friendly body { letter-spacing: .018em; word-spacing: .09em; }
@@ -78,8 +78,8 @@ html.reduce-motion .auth-submit:hover:not(:disabled),html.reduce-motion .auth-hu
 
 /* Navegação por intenção: poucas escolhas por grupo, rótulos curtos e contexto visível. */
 /* Navegação e ajustes precisam ocultar a página por trás, mesmo no visual futurista. */
-:root { --menu-surface: #f8faff; }
-html[data-visual="classic"] { --menu-surface: #fff; }
+:root { --menu-surface: #f8faff; }
+html[data-visual="classic"] { --menu-surface: #fff; }
 .settings-panel { background-color: var(--menu-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .nav-count { min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 999px; background: rgba(var(--accent-rgb),.13); color: var(--accent-ink); font-size: .56rem; font-weight: 900; }
 .nav-count.urgent { background: #ff3b3017; color: #dc3b31; }

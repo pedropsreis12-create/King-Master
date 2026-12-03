@@ -101,7 +101,7 @@
             if (window.KingPractice?.open) window.KingPractice.open({ subjectId: task.subjectId, topic: task.topic });
             else window.KingMockExams?.openSetup?.({ subjectId: task.subjectId, topic: task.topic, count: 20 });
         } else if (task.type === 'study') {
-            abrirEspacoTopico(task.subjectId, task.topicIndex);
+            window.KingMaterias.open(task.subjectId, appData.cycleItems.find(item => String(item.id) === String(task.subjectId))?.topicos?.[task.topicIndex]?.id);
         }
     }
     panel.addEventListener('click', event => {

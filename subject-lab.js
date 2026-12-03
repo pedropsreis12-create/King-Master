@@ -6,7 +6,7 @@
     const state = { file: null, results: [] };
 
     function openSyllabus() {
-        if (!appData.cycleItems.length) { showToast('Cadastre pelo menos uma matéria antes de importar o edital.', true); return abrirModalCiclo(); }
+        if (!appData.cycleItems.length) { showToast('Cadastre pelo menos uma matéria antes de importar o edital.', true); return; }
         reset(); byId('syllabusAiModal').classList.add('active');
     }
     function closeSyllabus() { fecharModal('syllabusAiModal'); }
@@ -124,7 +124,7 @@
         });
         if (!added && unmapped) return showToast('Escolha a matéria de destino dos grupos selecionados.', true);
         if (!added) return showToast('Nenhum tópico novo foi selecionado.', true);
-        saveAppData(); renderizarCiclo(); renderizarMapaDominio(); closeSyllabus();
+        saveAppData(); renderizarCiclo(); closeSyllabus();
         showToast(`${added} ${added === 1 ? 'tópico adicionado' : 'tópicos adicionados'}${ignored ? ` · ${ignored} repetidos ignorados` : ''}.`);
     }
     window.KingSubjectLab = { openSyllabus, closeSyllabus, reset, selectFile, analyze, apply };

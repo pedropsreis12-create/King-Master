@@ -162,7 +162,7 @@
         appData.onboardingCompleted = true;
         saveAppData();
         fecharModal('onboardingModal');
-        if (addSubject) { showSection('planejamento'); abrirModalCiclo(); }
+        if (addSubject) { showSection('planejamento'); }
     }
 
     async function registerPwa() {

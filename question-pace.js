@@ -299,7 +299,7 @@
     window.KingQuestionPace = {
         render,
         openForTopic() {
-            const link = localizarEspacoTopico();
+            const link = null;
             if (!link?.materia || !link.topico) return showToast('Abra primeiro um assunto para iniciar o treino.', true);
             showSection('question-timer');
             if (draft()) return showToast('Seu treino anterior continua guardado. Encerre-o antes de iniciar outro.', true);

@@ -1622,9 +1622,9 @@
 }
 
 #perfil.km-profile-v2 .frame-vault-card.locked { opacity: .55; }
-
-
-
+
+
+
 
 html[data-visual="classic"] #perfil.km-profile-v2::before,
 html[data-visual="classic"] #perfil.km-profile-v2 .km-achievements::before { display: none; }

@@ -819,7 +819,7 @@ function interpretarComandoIa(texto) {
     if (novaMateria) {
         let nome = limparTextoIa(novaMateria[1].split(/\s+(?:com\s+)?cor\s+/i)[0].split(/\s+(?:do\s+)?tipo\s+/i)[0], 60);
         if (/^(uma|a)?\s*(materia|disciplina)?$/i.test(normalizarIa(nome)) || nome.length < 2) {
-            abrirModalCiclo();
+            showSection('planejamento');
             return { text: 'Abri o cadastro de matéria. Diga o nome no comando ou preencha o formulário.', section: 'planejamento' };
         }
         const existente = encontrarMateriaIa(nome);
@@ -877,7 +877,7 @@ function atualizarInterfaceCompletaIa() {
         'syncSettingsUI', 'syncVisualModeControl', 'aplicarIdentidadePerfil', 'renderGamificacao',
         'renderStreak', 'atualizarSeletorDeMaterias', 'renderizarCiclo', 'renderizarHistorico',
         'renderizarRaioX', 'renderizarAgenda', 'renderizarAgendamento', 'renderizarRevisoes',
-        'renderizarSimulados', 'renderizarRedacoes', 'renderizarMapaDominio', 'updateDashboardStats'
+        'renderizarSimulados', 'renderizarRedacoes', 'updateDashboardStats'
     ];
     funcoes.forEach(nome => { try { if (typeof window[nome] === 'function') window[nome](); } catch (_) {} });
 }

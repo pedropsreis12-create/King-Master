@@ -421,10 +421,6 @@ document.getElementById('quickNoteSearch')?.addEventListener('input', renderizar
 document.getElementById('quickNoteFilter')?.addEventListener('change', renderizarNotasRapidas);
 document.getElementById('quickNoteType')?.addEventListener('change', () => { document.getElementById('quickNoteColorField').hidden = document.getElementById('quickNoteType').value !== 'postit'; });
 quickNoteSubjectPicker = window.KingSubjectPicker?.create(document.getElementById('quickNoteSubjectsPicker'), { subjects: () => appData.cycleItems, placeholder: 'Sem matéria vinculada', allowAll: false, label: 'Matérias relacionadas à anotação' });
-function abrirNotasRapidas() {
-    showSection('notas');
-    setTimeout(() => document.getElementById(cadernoNotaAtivoId ? 'quickNoteTitle' : 'quickBookName')?.focus(), 50);
-}
 function selecionarCadernoNota(id) {
     if (quickNoteImageSaving) return showToast('Aguarde a imagem terminar de salvar.', true);
     if (!appData.quickNoteBooks.some(caderno => caderno.id === id)) return;
@@ -767,58 +763,26 @@ function mostrarFraseMotivacional() {
 }
 
 function showSection(sectionId) {
-    if (document.getElementById('topic-workspace')?.classList.contains('active') && sectionId !== 'topic-workspace') {
-        salvarCadernoPendente();
-        salvarContextoEspacoTopico();
-    }
-    if (sectionId === 'topic-workspace' && !localizarEspacoTopico().topico) {
-        document.getElementById('topicNavSlot').hidden = true;
-        sessionStorage.removeItem('kingMasterOpenTopic');
-        sectionId = 'planejamento';
-    }
     const secao = document.getElementById(sectionId);
     if (!secao?.classList.contains('content-section')) return;
-    fecharMenuMovel();
+    window.KingEstudo?.closeFocus?.();
     document.getElementById('settingsPanel')?.classList.remove('active');
-    document.getElementById('settingsToggleBtn')?.setAttribute('aria-expanded', 'false');
+    document.getElementById('kingSettingsBtn')?.setAttribute('aria-expanded', 'false');
     document.querySelectorAll('.content-section').forEach(s => {
         const ativa = s.id === sectionId;
         s.classList.toggle('active', ativa);
         s.setAttribute('aria-hidden', String(!ativa));
     });
-    let abaAtiva = null;
-    document.querySelectorAll('.menu-btn[data-section]').forEach(b => {
-        const ativa = b.dataset.section === sectionId && !b.dataset.enemArea;
-        b.classList.toggle('active', ativa);
-        if (ativa) {
-            b.setAttribute('aria-current', 'page');
-            if (b.closest('.nav-tabs')) abaAtiva = b;
-        } else {
-            b.removeAttribute('aria-current');
-        }
-    });
-    document.querySelectorAll('.dock-btn[data-section]').forEach(b => {
-        const ativa = b.dataset.section === sectionId;
-        b.classList.toggle('active', ativa);
-        if (ativa) b.setAttribute('aria-current', 'page');
-        else b.removeAttribute('aria-current');
-    });
-    if (abaAtiva && window.innerWidth > 1100) requestAnimationFrame(() => abaAtiva.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
     sessionStorage.setItem('kingMasterActiveSection', sectionId);
-    const tituloAba = abaAtiva?.querySelector('strong')?.textContent || 'King Master';
-    document.title = `${tituloAba} · King Master`;
-    document.querySelector('main')?.scrollTo?.({ top: 0, behavior: 'auto' });
+    document.title = 'King Master';
     window.scrollTo({ top: 0, behavior: 'auto' });
-    
+
     if(sectionId === 'historico') renderizarHistorico();
-    if(sectionId === 'planejamento') { window.KingChecklist?.render(); renderizarCiclo(); window.KingEnemAreas?.renderBanner?.(); }
-    if(sectionId === 'topic-workspace') renderizarEspacoTopico();
-    if(sectionId === 'escola-provas') renderizarAgenda();
+    if(sectionId === 'planejamento') renderizarCiclo();
     if(sectionId === 'agendamento') renderizarAgendamento();
     if(sectionId === 'cronograma') window.KingSchedule?.render();
     if(sectionId === 'revisoes') renderizarRevisoes();
-    if(sectionId === 'caderno-central') { window.KingLibrary?.render?.(); window.KingNotebook?.render?.(); }
-    if(['dashboard', 'agendamento', 'historico', 'planejamento'].includes(sectionId)) window.KingStudyEvolution?.render?.();
+    if(['dashboard', 'agendamento', 'historico'].includes(sectionId)) window.KingStudyEvolution?.render?.();
     if(sectionId === 'flashcards') window.KingFlashcards?.render?.();
     if(sectionId === 'caderno-erros') renderizarCadernoErros();
     if(sectionId === 'question-timer') window.KingQuestionPace?.render?.();
@@ -827,7 +791,6 @@ function showSection(sectionId) {
     if(sectionId === 'perfil') renderGamificacao();
     if(sectionId === 'notas') renderizarNotasRapidas();
     atualizarIndicadoresNavegacao();
-    window.KingEnemAreas?.syncNav?.(sectionId);
     window.dispatchEvent(new CustomEvent('king-master-section', { detail: sectionId }));
 }
 
@@ -912,14 +875,6 @@ function syncVisualModeControl() {
     const label = document.getElementById('visualModeLabel');
     if (control) control.setAttribute('aria-checked', String(isFuturistic));
     if (label) label.textContent = isFuturistic ? 'Detalhes dinâmicos' : 'Visual essencial';
-}
-
-function toggleVisualMode() {
-    appData.visualMode = 'classic';
-    document.documentElement.setAttribute('data-visual', appData.visualMode);
-    saveAppData();
-    syncVisualModeControl();
-    showToast(appData.visualMode === 'classic' ? 'Visual essencial ativado.' : 'Detalhes dinâmicos ativados.');
 }
 
 // ==========================================
@@ -1032,18 +987,9 @@ function mostrarDesfazer(mensagem, desfazer) {
     document.body.append(barra);
 }
 
-function renomearMateriaNosRegistros(nomeAnterior, nomeNovo) {
-    const antiga = normalizarRevisaoTexto(nomeAnterior);
-    if (!antiga || antiga === normalizarRevisaoTexto(nomeNovo)) return;
-    appData.historyItems.forEach(item => { if (normalizarRevisaoTexto(item.materia) === antiga) item.materia = nomeNovo; });
-    appData.revisoesItems.forEach(item => { if (normalizarRevisaoTexto(item.materia) === antiga) item.materia = nomeNovo; });
-    appData.cadernoErrosItems.forEach(item => { if (normalizarRevisaoTexto(item.materia) === antiga) item.materia = nomeNovo; });
-}
-
 function removerMateriaComRegistros(id) {
     const materia = appData.cycleItems.find(item => item.id === id);
     if (!materia) return false;
-    if (String(cadernoCapituloAtual.materiaId) === String(id)) fecharCadernosDominio();
     const chave = normalizarRevisaoTexto(materia.subject);
     const sessoesRemovidas = appData.historyItems.filter(item => normalizarRevisaoTexto(item.materia) === chave);
     appData.historyItems = appData.historyItems.filter(item => normalizarRevisaoTexto(item.materia) !== chave);
@@ -1063,17 +1009,8 @@ function confirmarDelecao() {
     const id = itemToDelete;
     fecharModalDeletar(); 
     
-    if (tipo === 'chapterPage') {
-        excluirPaginaCaderno(id);
-    }
-    else if (tipo === 'personalSpace' || tipo === 'personalItem' || tipo === 'personalNote') {
+    if (tipo === 'personalSpace' || tipo === 'personalItem' || tipo === 'personalNote') {
         window.KingPersonalDevelopment?.confirmDelete?.(tipo, id);
-    }
-    else if (tipo === 'cycle') {
-        window.KingSchedule?.removeSubject(id);
-        if (!removerMateriaComRegistros(id)) return;
-        saveAppData(); renderizarCiclo(); renderizarHistorico(); renderizarRevisoes(); atualizarSeletorDeMaterias();
-        showToast('Matéria e registros relacionados foram removidos.');
     }
     else if (tipo === 'history') { 
         const sessaoApagada = appData.historyItems.find(i => i.id === id);
@@ -1088,12 +1025,6 @@ function confirmarDelecao() {
             devolverSessoesAoHistorico([sessaoApagada]);
             renderizarCiclo();
         });
-    }
-    else if (tipo === 'clearCycle') { 
-        window.KingSchedule?.clearSubjects();
-        appData.cycleItems.map(item => item.id).forEach(removerMateriaComRegistros);
-        saveAppData(); renderizarCiclo(); renderizarHistorico(); renderizarRevisoes(); atualizarSeletorDeMaterias();
-        showToast('Matérias e registros relacionados foram removidos.');
     }
     else if (tipo === 'agenda') { 
         appData.agendaItems = appData.agendaItems.filter(i => i.id !== id); 
@@ -1148,22 +1079,6 @@ function confirmarDelecao() {
         appData.prazos = (appData.prazos || []).filter(item => item.id !== Number(id));
         saveAppData(); window.KingStudyEvolution?.renderDeadlines?.();
         showToast('Prazo removido da Agenda.');
-    }
-    else if (tipo === 'topico') {
-        const [materiaId, topicoIndice] = String(id).split(':').map(Number);
-        deletarTopico(materiaId, topicoIndice);
-    }
-    else if (tipo === 'theme') {
-        const [materiaId, themeId] = String(id).split(':');
-        excluirTema(materiaId, themeId);
-    }
-    else if (tipo === 'repeatTopicStudy') {
-        const [materiaId, topicoIndice] = String(id).split(':').map(Number);
-        registrarTopicoEstudado(materiaId, topicoIndice);
-    }
-    else if (tipo === 'topicReview') {
-        const [materiaId, topicoIndice] = String(id).split(':').map(Number);
-        removerRevisaoTopico(materiaId, topicoIndice);
     }
     else if (tipo === 'cadernoErro') {
         const removido = appData.cadernoErrosItems.find(i => i.id === id);
@@ -1470,13 +1385,6 @@ function equiparMoldura(tema) {
     showToast(`✓ Moldura ${moldura.titulo} equipada`);
 }
 
-function usarMolduraAutomatica() {
-    appData.selectedFrames[appData.rankVisualMode] = '';
-    saveAppData();
-    renderGamificacao(true);
-    showToast('✓ A moldura voltou a acompanhar seu nível');
-}
-
 function sincronizarEstadoCofre() {
     const cofre = document.querySelector('.frame-vault');
     const corpo = document.getElementById('frameVaultBody');
@@ -1488,12 +1396,6 @@ function sincronizarEstadoCofre() {
     botao.setAttribute('aria-expanded', String(aberto));
     const texto = botao.querySelector('.frame-vault-toggle-copy');
     if (texto) texto.textContent = aberto ? 'Fechar inventário' : 'Abrir inventário';
-}
-
-function toggleFrameVault() {
-    appData.frameVaultOpen = !appData.frameVaultOpen;
-    sincronizarEstadoCofre();
-    saveAppData();
 }
 
 function renderizarGaleriaMolduras(dados, molduraEquipada) {
@@ -1969,15 +1871,6 @@ function sincronizarModoPatente() {
     botao.innerHTML = modoAura ? '<span aria-hidden="true">✦</span> Modo Aura' : '<span aria-hidden="true">▣</span> Modo Militar';
 }
 
-function alternarModoPatente() {
-    appData.rankVisualMode = appData.rankVisualMode === 'aura' ? 'militar' : 'aura';
-    sincronizarModoPatente();
-    saveAppData();
-    renderizarAtalhosXpTeste();
-    renderGamificacao(true);
-    showToast(appData.rankVisualMode === 'aura' ? '✦ Modo Aura ativado' : '▣ Modo Militar ativado');
-}
-
 function updateDashboardStats() {
     if (typeof recalcularTotaisEstudo === 'function') recalcularTotaisEstudo();
     const tempoSemana = appData.weeklyChart.reduce((total, segundos) => total + (segundos || 0), 0);
@@ -2120,15 +2013,6 @@ function restoreTimerSession() {
         const subject = document.getElementById('activeSubjectSelect');
         subject.value = appData.cycleItems.some(item => String(item.id) === saved.subjectId) ? saved.subjectId : '';
         atualizarSeletorDeMaterias();
-        const option = [...document.querySelectorAll('.custom-option')].find(option => option.dataset.value === subject.value);
-        if (option) document.querySelector('#customSelectTrigger span').innerHTML = option.innerHTML;
-        document.getElementById('btn-estudo').classList.toggle('active', currentMode === 'estudo');
-        document.getElementById('btn-descanso').classList.toggle('active', currentMode === 'descanso');
-        document.getElementById('manualTimeGroup').style.display = currentMode === 'estudo' ? 'flex' : 'none';
-        document.getElementById('subjectSelectorArea').style.display = currentMode === 'estudo' ? 'flex' : 'none';
-        document.getElementById('descansoPresetGroup').style.display = currentMode === 'estudo' ? 'none' : 'flex';
-        document.getElementById('labelConfig').textContent = currentMode === 'estudo' ? 'Tocar alarme após' : 'Tempo de Descanso';
-        [5, 10].forEach(value => document.getElementById(`btn-descanso-${value}`).classList.toggle('primary', value === descansoTempoAtual));
         alarmTriggered = Boolean(saved.goalNotified);
         if (saved.running && Number(saved.lastTickAt) > 0) {
             const agora = Date.now();
@@ -2182,8 +2066,8 @@ function updateProgress() {
 
 function toggleBotaoStopHistorico() {
     const show = currentMode === 'estudo' && currentSeconds > 0;
-    ['btnStopHistory', 'endSessionBtnDash'].forEach(id => { if(document.getElementById(id)) document.getElementById(id).style.display = show ? 'flex' : 'none'; });
-    if(document.getElementById('btnPauseHistory')) { document.getElementById('btnPauseHistory').style.display = show ? 'flex' : 'none'; document.getElementById('btnPauseHistory').innerHTML = isRunning ? '<span style="font-size:1.2rem;">⏸</span> Pausar' : '<span style="font-size:1.2rem;">▶</span> Retomar'; }
+    const botao = document.getElementById('endSessionBtnDash');
+    if (botao && window.KingEstudo === undefined) botao.hidden = !show;
 }
 
 function renderizarAvisoSessaoPendente() {
@@ -2306,7 +2190,6 @@ function darBaixaTrilha(revisao, resultado, notas = '') {
     revisao.historicoRevisoes = [...(revisao.historicoRevisoes || []), { acao: baixa.weak ? 'ainda-fraca' : 'concluida', em: Date.now(), dataAlvo: revisao.dataAlvo }].slice(-20);
     if (!baixa.weak && baixa.next) sincronizarEspelhoTrilha(materia, topico);
     saveAppData(); renderizarRevisoes();
-    if (document.getElementById('topic-workspace')?.classList.contains('active')) renderizarEspacoTopico();
     showToast(baixa.finished ? `Trilha concluída: ${topico.nome} está consolidado.` : (baixa.weak ? 'Ainda fraco: tente novamente amanhã.' : `R${baixa.next.numero} agendada.`));
     return true;
 }
@@ -2377,6 +2260,7 @@ function registrarSessao(segundos, detalhes = null) {
     const erros = Math.max(0, Number(metricas?.erros) || 0);
     const historico = criarItemHistoricoRegistro({ segundos, materia: nome, assunto, cor, tipo, comentario, atividade, data: dataISOParaLocal(detalhes?.dataISO) });
     if (['teoria', 'questoes', 'revisao'].includes(detalhes?.tipoEstudo)) historico.tipoEstudo = detalhes.tipoEstudo;
+    if (detalhes?.itemId) historico.itemId = String(detalhes.itemId);
     Object.assign(historico, { questoes, acertos, erros, brancos: Math.max(0, Number(detalhes?.simulado?.brancos) || 0), sourceSessionId, subjectId: materia?.id || '' });
     appData.historyItems.push(historico);
     if (materia && questoes) { materia.questoes = Number(materia.questoes || 0) + questoes; materia.acertos = Number(materia.acertos || 0) + acertos; materia.erros = Number(materia.erros || 0) + erros; }
@@ -2470,149 +2354,17 @@ function registrarSessao(segundos, detalhes = null) {
     return true;
 }
 
-let ultimoSessionSubjectId = '';
-function atualizarTopicosRegistroSessao() {
-    const select = document.getElementById('sessionSubject');
-    const datalist = document.getElementById('sessionTopicOptions');
-    if (!select || !datalist) return;
-    const materia = appData.cycleItems.find(item => String(item.id) === String(select.value));
-    const tema = document.getElementById('sessionTheme');
-    const mudouMateria = ultimoSessionSubjectId !== String(select.value);
-    ultimoSessionSubjectId = String(select.value);
-    if (mudouMateria) {
-        tema.innerHTML = '<option value="">Todos os temas</option>' + (materia?.temas || []).sort((a, b) => a.ordem - b.ordem)
-            .map(item => `<option value="${escaparRevisaoHtml(item.id)}">${escaparRevisaoHtml(item.nome)}</option>`).join('');
-    }
-    document.getElementById('sessionThemeField').hidden = !materia;
-    const semAssunto = select.value === 'mixed' || select.value === ID_REDACAO;
-    document.getElementById('sessionTopicField').hidden = semAssunto;
-    document.getElementById('sessionTopic').required = !semAssunto;
-    const autoReview = document.getElementById('sessionAutoReview');
-    if (semAssunto) autoReview.checked = false;
-    autoReview.disabled = semAssunto;
-    if (select.value === ID_REDACAO && mudouMateria) {
-        const radioRedacao = document.querySelector('input[name="sessionKind"][value="redacao"]');
-        if (radioRedacao && !radioRedacao.checked) { radioRedacao.checked = true; atualizarTipoRegistroSessao(); }
-    }
-    atualizarRevisaoRegistroSessao();
-    const topicos = (materia?.topicos || []).filter(topico => !tema.value || topico.temaId === tema.value);
-    datalist.innerHTML = topicos.map(topico => `<option value="${escaparRevisaoHtml(topico.nome)}"></option>`).join('');
-    sugerirAssuntoRegistroSessao();
-}
-
-function selecionarSugestaoAssunto(indice) {
-    const materia = appData.cycleItems.find(item => String(item.id) === String(document.getElementById('sessionSubject').value));
-    const topico = materia?.topicos?.[indice];
-    if (!topico) return;
-    document.getElementById('sessionTopic').value = topico.nome;
-    document.getElementById('sessionTopicId').value = topico.id;
-    document.getElementById('sessionTopicHint').textContent = 'Assunto existente selecionado.';
-}
-
-function sugerirAssuntoRegistroSessao() {
-    const materia = appData.cycleItems.find(item => String(item.id) === String(document.getElementById('sessionSubject').value));
-    const texto = document.getElementById('sessionTopic').value.trim();
-    const hint = document.getElementById('sessionTopicHint');
-    const hidden = document.getElementById('sessionTopicId');
-    hidden.value = '';
-    hint.textContent = '';
-    if (!materia || !texto) return;
-    const chave = window.KingTopicCore.key(texto);
-    const exato = (materia.topicos || []).find(topico => window.KingTopicCore.key(topico.nome) === chave);
-    if (exato) {
-        hidden.value = exato.id;
-        hint.textContent = texto === exato.nome ? 'Assunto cadastrado selecionado.' : `Usaremos o assunto cadastrado “${exato.nome}”.`;
-        return;
-    }
-    const palavras = valor => window.KingTopicCore.key(valor).split(/\s+/).sort().join(' ');
-    const similarIndex = (materia.topicos || []).findIndex(topico => palavras(topico.nome) === palavras(texto));
-    if (similarIndex >= 0) {
-        hint.innerHTML = `Você quis dizer <button type="button" onclick="selecionarSugestaoAssunto(${similarIndex})">${escaparRevisaoHtml(materia.topicos[similarIndex].nome)}</button>?`;
-    } else hint.textContent = `+ Novo assunto: ${texto.slice(0, 100)}`;
-}
-
-function atualizarTipoRegistroSessao() {
-    const tipo = document.querySelector('input[name="sessionKind"]:checked')?.value || 'estudo';
-    const simulado = document.getElementById('sessionSimuladoFields');
-    const redacao = document.getElementById('sessionRedacaoFields');
-    const estudo = document.getElementById('sessionStudyFields');
-    simulado.hidden = tipo !== 'simulado';
-    redacao.hidden = tipo !== 'redacao';
-    if (estudo) estudo.hidden = tipo !== 'estudo';
-    document.getElementById('sessionSimTitle').required = tipo === 'simulado';
-    document.getElementById('sessionSimTotal').required = tipo === 'simulado';
-    document.getElementById('sessionEssayTheme').required = tipo === 'redacao';
-    const statusRedacao = document.getElementById('sessionEssayStatus')?.value || 'awaiting';
-    const grade = document.querySelector('.session-essay-score')?.closest('.form-grid');
-    if (grade) grade.hidden = tipo !== 'redacao' || statusRedacao !== 'corrected';
-    document.querySelectorAll('.session-essay-score').forEach(input => {
-        input.disabled = tipo !== 'redacao' || statusRedacao !== 'corrected';
-    });
-}
-
-function atualizarRevisaoRegistroSessao() {
-    const checkbox = document.getElementById('sessionAutoReview');
-    const prazo = document.getElementById('sessionReviewDelay');
-    if (prazo) prazo.disabled = !checkbox?.checked;
-}
-
 function abrirRegistroSessaoPendente() {
     const pendente = obterSessaoPendenteAtual();
     if (!pendente || Number(pendente.seconds) < 5) return;
-    const form = document.getElementById('sessionCompleteForm');
-    if (!form || typeof form.reset !== 'function') return;
-    form.reset();
-    document.getElementById('sessionCompleteTime').textContent = formatHistoryTime(pendente.seconds);
-    const select = document.getElementById('sessionSubject');
-    select.innerHTML = '<option value="">Sem matéria</option><option value="mixed">Revisão geral / questões mistas</option>' + appData.cycleItems.map(item => `<option value="${item.id}">${escaparRevisaoHtml(item.subject)}</option>`).join('')
-        + (temMateriaRedacao() ? '' : `<option value="${ID_REDACAO}">Redação</option>`);
-    select.value = [...select.options].some(option => option.value && option.value === String(pendente.subjectId)) ? String(pendente.subjectId) : '';
-    const rascunho = pendente.draft || {};
-    if (rascunho.subjectId != null && [...select.options].some(option => String(option.value) === String(rascunho.subjectId))) select.value = String(rascunho.subjectId);
-    const bloco = appData.studySchedule?.weeks?.[pendente.scheduleWeekKey]?.blocks?.find(item => String(item.id) === String(pendente.scheduleBlockId));
-    document.getElementById('sessionTopic').value = rascunho.assunto || pendente.topic || bloco?.topic || '';
-    document.getElementById('sessionTopicId').value = rascunho.topicId || (select.value === String(pendente.subjectId || '') ? pendente.topicId : '') || '';
-    const tipoEstudo = document.getElementById('sessionStudyType');
-    if (tipoEstudo) tipoEstudo.value = rascunho.tipoEstudo || pendente.tipoEstudo || 'teoria';
-    document.getElementById('sessionNotes').value = rascunho.comentario || '';
-    const tipo = ['estudo', 'simulado', 'redacao'].includes(rascunho.atividade) ? rascunho.atividade : select.value === ID_REDACAO ? 'redacao' : 'estudo';
-    const radio = document.querySelector(`input[name="sessionKind"][value="${tipo}"]`);
-    if (radio) radio.checked = true;
-    document.getElementById('sessionAutoReview').checked = rascunho.autoReview ?? (appData.studyLogging.autoReview !== false);
-    document.getElementById('sessionReviewDelay').value = String(rascunho.reviewDelayDays || appData.studyLogging.reviewDelayDays || 1);
-    if (rascunho.study) {
-        document.getElementById('sessionStudyQuestions').value = rascunho.study.questoes || 0;
-        document.getElementById('sessionStudyHits').value = rascunho.study.acertos || 0;
-        document.getElementById('sessionStudyErrors').value = rascunho.study.erros || 0;
-    }
-    if (rascunho.simulado) {
-        document.getElementById('sessionSimTitle').value = rascunho.simulado.title || '';
-        document.getElementById('sessionSimArea').value = rascunho.simulado.area || 'Geral';
-        document.getElementById('sessionSimTotal').value = rascunho.simulado.total || 45;
-        document.getElementById('sessionSimHits').value = rascunho.simulado.acertos || 0;
-        document.getElementById('sessionSimBlanks').value = rascunho.simulado.brancos || 0;
-        document.getElementById('sessionSimMainError').value = rascunho.simulado.mainError || '';
-        document.getElementById('sessionSimNextStep').value = rascunho.simulado.nextStep || '';
-    }
-    if (rascunho.redacao) {
-        document.getElementById('sessionEssayTheme').value = rascunho.redacao.theme || '';
-        document.getElementById('sessionEssayStatus').value = rascunho.redacao.status || 'awaiting';
-        document.querySelectorAll('.session-essay-score').forEach((input, indice) => input.value = rascunho.redacao.scores?.[indice] || '');
-        document.getElementById('sessionEssayNextFocus').value = rascunho.redacao.nextFocus || '';
-    }
-    ultimoSessionSubjectId = '';
-    atualizarTopicosRegistroSessao();
-    document.getElementById('sessionTheme').value = rascunho.temaId || '';
-    atualizarTopicosRegistroSessao(); atualizarTipoRegistroSessao(); atualizarRevisaoRegistroSessao();
-    document.getElementById('sessionCompleteModal').classList.add('active');
-    setTimeout(() => document.getElementById('sessionTopic')?.focus(), 120);
+    window.KingEstudo?.finish?.();
 }
 
 // Assunto e tipo escolhidos no cronômetro, para o registro já abrir preenchido.
 function trechoDeEstudoAtual() {
     const materia = appData.cycleItems.find(item => String(item.id) === String(document.getElementById('activeSubjectSelect').value));
     const topico = materia?.topicos?.find(item => String(item.id) === String(appData.studySegment?.topicId || ''));
-    return { tipoEstudo: appData.studySegment?.tipo || 'teoria', ...(topico ? { topicId: topico.id, topic: topico.nome } : {}) };
+    return { tipoEstudo: appData.studySegment?.tipo || 'teoria', ...(topico ? { topicId: topico.id, topic: topico.nome, itemId: appData.studySegment?.itemId || '' } : {}), ...(appData.studySegment?.grupo ? { grupo: appData.studySegment.grupo } : {}) };
 }
 
 function prepararRegistroSessao(segundos = currentSeconds, origem = 'manual') {
@@ -2672,11 +2424,7 @@ function guardarTempoAoTrocarContexto(origem) {
 
 function adiarRegistroSessao() {
     const pendente = obterSessaoPendenteAtual();
-    if (pendente) {
-        pendente.deferredAt = Date.now();
-        pendente.draft = coletarRascunhoRegistroSessao();
-    }
-    fecharModal('sessionCompleteModal');
+    if (pendente) pendente.deferredAt = Date.now();
     saveAppData();
     renderizarAvisoSessaoPendente();
     showToast('A sessão continua protegida e não abrirá sozinha.');
@@ -2712,82 +2460,6 @@ function confirmarDescarteRegistroSessao(id) {
     toggleBotaoStopHistorico();
     renderizarAvisoSessaoPendente();
     showToast('Registro pendente descartado. Ele não aparecerá novamente.');
-}
-
-function coletarRascunhoRegistroSessao() {
-    const atividade = document.querySelector('input[name="sessionKind"]:checked')?.value || 'estudo';
-    return {
-        subjectId: document.getElementById('sessionSubject')?.value || '',
-        temaId: document.getElementById('sessionTheme')?.value || '',
-        topicId: document.getElementById('sessionTopicId')?.value || '',
-        assunto: document.getElementById('sessionTopic')?.value.trim() || '',
-        comentario: document.getElementById('sessionNotes')?.value.trim() || '',
-        atividade,
-        autoReview: document.getElementById('sessionAutoReview')?.checked !== false,
-        reviewDelayDays: Number(document.getElementById('sessionReviewDelay')?.value) || 1,
-        tipoEstudo: document.getElementById('sessionStudyType')?.value || '',
-        study: atividade === 'estudo' ? {
-            questoes: Math.max(0, Number(document.getElementById('sessionStudyQuestions')?.value) || 0),
-            acertos: Math.max(0, Number(document.getElementById('sessionStudyHits')?.value) || 0),
-            erros: Math.max(0, Number(document.getElementById('sessionStudyErrors')?.value) || 0)
-        } : null,
-        simulado: atividade === 'simulado' ? {
-            title: document.getElementById('sessionSimTitle')?.value.trim() || '', area: document.getElementById('sessionSimArea')?.value || 'Geral',
-            total: Math.max(1, Number(document.getElementById('sessionSimTotal')?.value) || 45), acertos: Math.max(0, Number(document.getElementById('sessionSimHits')?.value) || 0),
-            brancos: Math.max(0, Number(document.getElementById('sessionSimBlanks')?.value) || 0), mainError: document.getElementById('sessionSimMainError')?.value || '',
-            nextStep: document.getElementById('sessionSimNextStep')?.value.trim() || ''
-        } : null,
-        redacao: atividade === 'redacao' ? {
-            theme: document.getElementById('sessionEssayTheme')?.value.trim() || '', status: document.getElementById('sessionEssayStatus')?.value || 'awaiting',
-            scores: [...document.querySelectorAll('.session-essay-score')].map(input => Math.max(0, Math.min(200, Number(input.value) || 0))),
-            nextFocus: document.getElementById('sessionEssayNextFocus')?.value.trim() || ''
-        } : null
-    };
-}
-
-function salvarRegistroSessao(event) {
-    event.preventDefault();
-    const pendente = obterSessaoPendenteAtual();
-    if (!pendente || Number(pendente.seconds) < 5) return fecharModal('sessionCompleteModal');
-    const atividade = document.querySelector('input[name="sessionKind"]:checked')?.value || 'estudo';
-    const assunto = document.getElementById('sessionTopic').value.trim();
-    const comentario = document.getElementById('sessionNotes').value.trim();
-    const subjectId = document.getElementById('sessionSubject').value;
-    if (!assunto && subjectId !== 'mixed' && subjectId !== ID_REDACAO) return showToast('Informe o assunto estudado. O resumo é opcional.', true);
-    const detalhes = { subjectId, assunto, temaId: document.getElementById('sessionTheme').value,
-        topicId: document.getElementById('sessionTopicId').value, comentario, atividade,
-        autoReview: subjectId !== 'mixed' && subjectId !== ID_REDACAO && document.getElementById('sessionAutoReview').checked,
-        reviewDelayDays: Number(document.getElementById('sessionReviewDelay').value) || 1 };
-    if (atividade === 'estudo') {
-        detalhes.tipoEstudo = document.getElementById('sessionStudyType')?.value || '';
-        const questoes = Math.max(0, Number(document.getElementById('sessionStudyQuestions').value) || 0);
-        const acertos = Math.max(0, Number(document.getElementById('sessionStudyHits').value) || 0);
-        const erros = Math.max(0, Number(document.getElementById('sessionStudyErrors').value) || 0);
-        if (acertos + erros > questoes) return showToast('Acertos e erros não podem ultrapassar o total de questões.', true);
-        detalhes.study = { questoes, acertos, erros };
-    }
-    if (atividade === 'simulado') {
-        const total = Math.max(1, Number(document.getElementById('sessionSimTotal').value) || 1);
-        const acertos = Math.max(0, Number(document.getElementById('sessionSimHits').value) || 0);
-        const brancos = Math.max(0, Number(document.getElementById('sessionSimBlanks').value) || 0);
-        if (acertos + brancos > total) return showToast('Acertos e questões em branco não podem ultrapassar o total.', true);
-        detalhes.simulado = { title: document.getElementById('sessionSimTitle').value.trim(), area: document.getElementById('sessionSimArea').value,
-            total, acertos, brancos, erros: Math.max(0, total - acertos - brancos),
-            mainError: document.getElementById('sessionSimMainError').value,
-            nextStep: document.getElementById('sessionSimNextStep').value.trim() };
-    }
-    if (atividade === 'redacao') {
-        const status = document.getElementById('sessionEssayStatus').value || 'awaiting';
-        const scores = status === 'corrected'
-            ? [...document.querySelectorAll('.session-essay-score')].map(input => Math.max(0, Math.min(200, Number(input.value) || 0)))
-            : [0, 0, 0, 0, 0];
-        detalhes.redacao = { theme: document.getElementById('sessionEssayTheme').value.trim(), status, scores,
-            nextFocus: document.getElementById('sessionEssayNextFocus').value.trim() };
-    }
-    detalhes.pendingSession = { ...pendente };
-    const salvo = registrarSessao(Number(pendente.seconds), detalhes);
-    if (!salvo) return;
-    fecharModal('sessionCompleteModal'); stopAlarm(); updateProgress(); toggleBotaoStopHistorico(); document.title = 'King Master';
 }
 
 async function prepararAvisoMetaTimer(segundosRestantes) {
@@ -2983,7 +2655,6 @@ function stopAlarm() {
     timerGoalActions?.classList.remove('active');
 }
 
-function abrirConfirmReset() { document.getElementById('confirmResetModal').classList.add('active'); }
 function executarResetTimer() { fecharModal('confirmResetModal'); clearInterval(timerInterval); cancelarAvisoMetaTimer(); stopAlarm(); isRunning = false; alarmTriggered = false; playPauseBtn.textContent = '▶'; currentSeconds = currentMode === 'estudo' ? 0 : getTargetSeconds(); saveAppData(); updateProgress(); toggleBotaoStopHistorico(); document.title = "King Master"; }
 function encerrarSessaoDashboard() {
     // Congela o relógio antes de abrir o registro. Assim nenhum novo segundo, alarme
@@ -3008,7 +2679,10 @@ function encerrarSessaoDashboard() {
     toggleBotaoStopHistorico();
     document.title = "King Master";
 }
-function setDescansoTime(mins) { descansoTempoAtual = mins; document.getElementById('btn-descanso-5').classList.remove('primary'); document.getElementById('btn-descanso-10').classList.remove('primary'); document.getElementById(`btn-descanso-${mins}`).classList.add('primary'); executarResetTimer(); }
+function setDescansoTime(mins) {
+    descansoTempoAtual = mins;
+    executarResetTimer();
+}
 
 function setMode(mode) {
     if (mode === currentMode) return;
@@ -3016,241 +2690,16 @@ function setMode(mode) {
     else tickTimer();
     currentMode = mode;
     alarmTriggered = false;
-    document.getElementById('btn-estudo').classList.remove('active'); document.getElementById('btn-descanso').classList.remove('active'); document.getElementById(`btn-${mode}`).classList.add('active');
-    document.getElementById('manualTimeGroup').style.display = mode === 'estudo' ? 'flex' : 'none';
-    document.getElementById('subjectSelectorArea').style.display = mode === 'estudo' ? 'flex' : 'none';
-    document.getElementById('descansoPresetGroup').style.display = mode === 'estudo' ? 'none' : 'flex';
-    document.getElementById('labelConfig').textContent = mode === 'estudo' ? 'Tocar alarme após' : 'Tempo de Descanso';
-    if(progressRing) progressRing.style.stroke = mode === 'estudo' ? 'var(--accent-color)' : '#ff4757'; 
     clearInterval(timerInterval); isRunning = false; playPauseBtn.textContent = '▶'; currentSeconds = mode === 'estudo' ? 0 : getTargetSeconds(); updateProgress(); toggleBotaoStopHistorico();
     saveAppData();
 }
 
 const ID_REDACAO = 'redacao';
 const COR_REDACAO = '#c2255c';
-function temMateriaRedacao() {
-    return appData.cycleItems.some(item => /redac/.test(String(item.subject || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()));
-}
-
 function atualizarSeletorDeMaterias() {
-    const opts = document.getElementById('customOptions'), trig = document.querySelector('#customSelectTrigger span'), hid = document.getElementById('activeSubjectSelect');
-    if(!opts || !trig || !hid) return;
-    
-    let htmlOpts = `<div class="custom-option ${hid.value === '' ? 'selected' : ''}" data-value="">
-                        <span class="color-dot" style="background:#515154;"></span>Sem matéria
-                    </div>`;
-    
-    if(appData.cycleItems.length > 0) { 
-        htmlOpts += appData.cycleItems.map(i => `<div class="custom-option ${hid.value == i.id ? 'selected' : ''}" data-value="${escaparRevisaoHtml(i.id)}"><span class="color-dot" style="background:${corSegura(i.color)};"></span>${escaparRevisaoHtml(i.subject)}</div>`).join('');
-    }
-    if (!temMateriaRedacao()) htmlOpts += `<div class="custom-option ${hid.value === ID_REDACAO ? 'selected' : ''}" data-value="${ID_REDACAO}"><span class="color-dot" style="background:${COR_REDACAO};"></span>Redação</div>`;
-    
-    opts.innerHTML = htmlOpts;
-    
-    document.querySelectorAll('.custom-option').forEach(opt => opt.addEventListener('click', function() { 
-        if(this.dataset.value === undefined) return; 
-        if (hid.value !== this.dataset.value && currentMode === 'estudo' && currentSeconds >= 5) guardarTempoAoTrocarContexto('troca-materia');
-        hid.value = this.dataset.value; 
-        saveAppData();
-        trig.innerHTML = this.innerHTML; 
-        document.querySelector('.custom-select-wrapper').classList.remove('open'); 
-        atualizarSeletorDeMaterias(); 
-    }));
-    
-    if(hid.value) { 
-        const sel = appData.cycleItems.find(i => i.id == hid.value); 
-        if(sel) trig.innerHTML = `<span class="color-dot" style="background:${corSegura(sel.color)};"></span>${escaparRevisaoHtml(sel.subject)}`;
-        else if (hid.value === ID_REDACAO) trig.innerHTML = `<span class="color-dot" style="background:${COR_REDACAO};"></span>Redação`;
-    } else {
-        trig.innerHTML = `<span class="color-dot" style="background:#515154;"></span>Sem matéria`;
-    }
+    window.KingEstudo?.render?.();
 }
 
-function toggleCustomSelect() { const wrap = document.querySelector('.custom-select-wrapper'); if(wrap) wrap.classList.toggle('open'); }
-document.addEventListener('click', e => { if (!e.target.closest('.custom-select-wrapper')) document.querySelector('.custom-select-wrapper')?.classList.remove('open'); });
-function limparSelecaoPresets() {
-    document.querySelectorAll('#cycleModal .color-preset').forEach(el => {
-        el.classList.remove('selected');
-        el.setAttribute('aria-pressed', 'false');
-    });
-}
-
-function selecionarCorPreset(el, cor) {
-    limparSelecaoPresets();
-    el.classList.add('selected');
-    el.setAttribute('aria-pressed', 'true');
-    document.getElementById('cycleColor').value = cor;
-    atualizarPreviewMateria();
-}
-
-function formatarCargaMateria(blocos) {
-    const quantidade = Math.min(30, Math.max(0, Number(blocos) || 0));
-    if (!quantidade) return { resumo: 'Fora da organização automática', detalhe: 'Defina uma carga se quiser usar o cronograma.' };
-    const minutosBloco = Math.max(1, Number(appData.studySchedule?.settings?.blockMinutes) || 50);
-    const minutos = quantidade * minutosBloco;
-    const horas = Math.floor(minutos / 60);
-    const restante = minutos % 60;
-    const tempo = horas ? `${horas}h${restante ? String(restante).padStart(2, '0') : ''}` : `${restante} min`;
-    const nomeBloco = quantidade === 1 ? 'bloco' : 'blocos';
-    return { resumo: `${quantidade} ${nomeBloco} · ${tempo} por semana`, detalhe: `${quantidade} ${nomeBloco} planejado${quantidade === 1 ? '' : 's'} · cerca de ${tempo} por semana.` };
-}
-
-function normalizarListaTopicosMateria(valor) {
-    const vistos = new Set();
-    return String(valor || '').split(/[\n;]+/).map(item => item.trim()).filter(item => {
-        const chave = item.toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
-        if (!chave || vistos.has(chave)) return false;
-        vistos.add(chave);
-        return true;
-    }).slice(0, 60);
-}
-
-function atualizarContagemTopicosMateria() {
-    const topicos = normalizarListaTopicosMateria(document.getElementById('cycleInitialTopics')?.value);
-    const total = topicos.length;
-    const contador = document.getElementById('cycleTopicCount');
-    const resumo = document.getElementById('cycleTopicSummary');
-    if (contador) contador.textContent = `${total} ${total === 1 ? 'tópico' : 'tópicos'}`;
-    if (resumo) resumo.textContent = total ? `${total} ${total === 1 ? 'tópico pronto' : 'tópicos prontos'} para adicionar` : 'Você também pode adicioná-los depois';
-}
-
-function ajustarCargaMateria(delta) {
-    const input = document.getElementById('cycleWeeklyBlocks');
-    if (!input) return;
-    input.value = String(Math.min(30, Math.max(0, (Number(input.value) || 0) + Number(delta || 0))));
-    atualizarPreviewMateria();
-}
-
-function atualizarPreviewMateria() {
-    const nome = document.getElementById('cycleSubject')?.value.trim() || 'Nova matéria';
-    const icone = document.getElementById('cycleIcon')?.value || '●';
-    const cor = document.getElementById('cycleColor')?.value || '#1d5fd1';
-    const prioridade = Number(document.getElementById('cyclePriority')?.value) || 2;
-    const blocos = Math.min(30, Math.max(0, Number(document.getElementById('cycleWeeklyBlocks')?.value) || 0));
-    const carga = formatarCargaMateria(blocos);
-    const nomesPrioridade = { 1: 'baixa', 2: 'normal', 3: 'alta' };
-    const preview = document.getElementById('cycleLivePreview');
-    if (preview) preview.style.setProperty('--subject-preview', cor);
-    const mark = document.getElementById('cyclePreviewMark');
-    if (mark) {
-        // O ícone vem do nome da matéria, como na grade de matérias.
-        const area = document.getElementById('cycleArea')?.value || window.KingEnemAreas?.areaOf?.({ subject: nome }) || '';
-        const svg = window.KingSubjectIcons?.paraMateria(nome === 'Nova matéria' ? '' : nome, area);
-        if (svg) mark.innerHTML = svg; else mark.textContent = nome === 'Nova matéria' ? '+' : nome.charAt(0).toLocaleUpperCase('pt-BR');
-        mark.style.color = cor; mark.style.borderColor = `${cor}55`; mark.style.background = `${cor}18`;
-    }
-    const valores = { cyclePreviewIcon: icone, cyclePreviewName: nome, cyclePreviewStatus: blocos ? 'No cronograma semanal' : 'Organização manual', cyclePreviewPriority: `Prioridade ${nomesPrioridade[prioridade]}`, cyclePreviewLoad: carga.detalhe, cyclePlanSummary: carga.resumo };
-    Object.entries(valores).forEach(([id, valor]) => { const el = document.getElementById(id); if (el) el.textContent = valor; });
-}
-
-function selecionarPresetDaCor(cor) {
-    limparSelecaoPresets();
-    const preset = [...document.querySelectorAll('#cycleModal .color-preset')].find(el => (el.dataset.color || '').toLowerCase() === String(cor || '').toLowerCase());
-    if (preset) { preset.classList.add('selected'); preset.setAttribute('aria-pressed', 'true'); }
-}
-
-function abrirModalCiclo() { 
-    const modal = document.getElementById('cycleModal');
-    const form = document.getElementById('formAddCycle');
-    if (!modal || !form) return showToast('Não foi possível abrir o cadastro de matéria.', true);
-    form.reset();
-    document.getElementById('cycleModalKicker').textContent = '';
-    document.getElementById('cycleModalTitle').textContent = 'Adicionar matéria';
-    document.getElementById('cycleModalSubtitle').textContent = 'Dê um nome. O resto é opcional.';
-    document.getElementById('cycleSaveButton').textContent = 'Criar matéria';
-    document.getElementById('cycleSaveHint').textContent = 'Somente o nome é obrigatório.';
-    document.getElementById('cycleEditId').value = "";
-    const campoAreaNova = document.getElementById('cycleArea'); if (campoAreaNova) campoAreaNova.value = window.KingEnemAreas?.current?.() || '';
-    document.getElementById('cycleColor').value = '#1d5fd1';
-    document.getElementById('cycleIcon').value = '●';
-    document.getElementById('cyclePriority').value = '2';
-    document.getElementById('cycleWeeklyBlocks').value = '0';
-    document.getElementById('cycleConsecutive').checked = false;
-    document.getElementById('cycleInitialTopics').value = '';
-    document.getElementById('cycleInitialTopics').placeholder = 'Escreva os conteúdos que deseja estudar';
-    document.getElementById('cycleTopicsHelp').textContent = 'Tópicos repetidos serão ignorados.';
-    document.getElementById('cyclePlanDetails').open = false;
-    document.getElementById('cycleTopicsDetails').open = false;
-    selecionarPresetDaCor('#1d5fd1');
-    atualizarContagemTopicosMateria();
-    atualizarPreviewMateria();
-    modal.classList.add('active');
-    setTimeout(() => document.getElementById('cycleSubject')?.focus(), 50);
-}
-
-function editarMateriaCiclo(id) {
-    const mat = appData.cycleItems.find(m => m.id === id);
-    if (!mat) return;
-    const form = document.getElementById('formAddCycle');
-    if (!form) return;
-    form.reset();
-    document.getElementById('cycleModalKicker').textContent = '';
-    document.getElementById('cycleModalTitle').textContent = 'Editar matéria';
-    document.getElementById('cycleModalSubtitle').textContent = 'Seu progresso e seus assuntos continuam.';
-    document.getElementById('cycleSaveButton').textContent = 'Salvar alterações';
-    document.getElementById('cycleSaveHint').textContent = 'Seu histórico e seus tópicos atuais serão preservados.';
-    document.getElementById('cycleEditId').value = mat.id;
-    document.getElementById('cycleSubject').value = mat.subject;
-    const campoArea = document.getElementById('cycleArea'); if (campoArea) campoArea.value = mat.area || '';
-    document.getElementById('cycleColor').value = mat.color || '#1d5fd1';
-    document.getElementById('cycleIcon').value = mat.schedule?.icon || '●';
-    document.getElementById('cyclePriority').value = String(mat.schedule?.priority || 2);
-    document.getElementById('cycleWeeklyBlocks').value = String(mat.schedule?.weeklyBlocks || 0);
-    document.getElementById('cycleConsecutive').checked = Boolean(mat.schedule?.consecutive);
-    document.getElementById('cycleInitialTopics').value = '';
-    document.getElementById('cycleInitialTopics').placeholder = 'Acrescente somente os novos conteúdos';
-    document.getElementById('cycleTopicsHelp').textContent = `${(mat.topicos || []).length} tópico${(mat.topicos || []).length === 1 ? '' : 's'} já cadastrado${(mat.topicos || []).length === 1 ? '' : 's'}; repetidos serão ignorados.`;
-    document.getElementById('cyclePlanDetails').open = Number(mat.schedule?.weeklyBlocks) > 0;
-    document.getElementById('cycleTopicsDetails').open = false;
-    selecionarPresetDaCor(mat.color || '#1d5fd1');
-    atualizarContagemTopicosMateria();
-    atualizarPreviewMateria();
-    document.getElementById('cycleModal').classList.add('active');
-    setTimeout(() => document.getElementById('cycleSubject')?.focus(), 50);
-}
-
-function salvarMateriaCiclo(e) {
-    e.preventDefault(); 
-    const idEdit = document.getElementById('cycleEditId').value;
-    const color = document.getElementById('cycleColor').value || '#1d5fd1';
-    const subject = document.getElementById('cycleSubject').value.trim();
-    const area = ['linguagens', 'humanas', 'natureza', 'matematica', 'outra'].includes(document.getElementById('cycleArea')?.value) ? document.getElementById('cycleArea').value : '';
-    const schedule = { icon: document.getElementById('cycleIcon').value || '●', priority: Math.min(3, Math.max(1, Number(document.getElementById('cyclePriority').value) || 2)), weeklyBlocks: Math.min(30, Math.max(0, Number(document.getElementById('cycleWeeklyBlocks').value) || 0)), consecutive: document.getElementById('cycleConsecutive').checked };
-    const novosTopicos = normalizarListaTopicosMateria(document.getElementById('cycleInitialTopics').value);
-    let quantidadeTopicosAdicionados = novosTopicos.length;
-    if (!subject) return showToast('Digite o nome da matéria.', true);
-    const duplicada = appData.cycleItems.some(item => item.id != idEdit && (item.subject || '').trim().toLocaleLowerCase('pt-BR') === subject.toLocaleLowerCase('pt-BR'));
-    if (duplicada) return showToast('Essa matéria já está cadastrada.', true);
-    
-    if (idEdit) { 
-        const idx = appData.cycleItems.findIndex(i => i.id == idEdit); 
-        if (idx > -1) { 
-            const atuais = Array.isArray(appData.cycleItems[idx].topicos) ? appData.cycleItems[idx].topicos : [];
-            const materiaAtual = appData.cycleItems[idx];
-            const chavesAtuais = new Set(atuais.map(item => `${item.temaId || ''}:${window.KingTopicCore.key(item.nome)}`));
-            const adicionados = novosTopicos.map(valor => window.KingTopicCore.parseTopicInput(materiaAtual, valor))
-                .filter(({ nome, temaId }) => { const chave = `${temaId}:${window.KingTopicCore.key(nome)}`; if (!nome || chavesAtuais.has(chave)) return false; chavesAtuais.add(chave); return true; })
-                .map(item => ({ id: window.KingTopicCore.makeId('assunto'), ...item, concluido: false }));
-            quantidadeTopicosAdicionados = adicionados.length;
-            const nomeAnterior = appData.cycleItems[idx].subject;
-            appData.cycleItems[idx] = { ...appData.cycleItems[idx], color, subject, area, schedule, topicos: [...atuais, ...adicionados] };
-            if (normalizarRevisaoTexto(nomeAnterior) !== normalizarRevisaoTexto(subject)) renomearMateriaNosRegistros(nomeAnterior, subject);
-        } 
-    } else { 
-        const novaMateria = { id: Date.now(), color, subject, area, schedule, targetMin: 0, executedMin: 0, temas: [], topicos: [], questoes: 0, acertos: 0, erros: 0 };
-        novaMateria.topicos = novosTopicos.map(valor => ({ id: window.KingTopicCore.makeId('assunto'), ...window.KingTopicCore.parseTopicInput(novaMateria, valor), concluido: false }));
-        appData.cycleItems.push(novaMateria);
-    }
-    saveAppData(); renderizarCiclo(); window.KingEnemAreas?.renderBanner?.(); renderizarRevisoes(); window.KingSchedule?.render(); fecharModal('cycleModal');
-    showToast(quantidadeTopicosAdicionados ? `📚 Matéria salva com ${quantidadeTopicosAdicionados} ${quantidadeTopicosAdicionados === 1 ? 'tópico' : 'tópicos'}!` : '📚 Matéria salva!');
-}
-
-let buscaMateriasAtual = '';
-let buscaAssuntosAtual = '';
-let filtroAssuntosAtual = 'acao';
-let ordenacaoAssuntosAtual = 'acao';
-let assuntoSelecionadoIndice = null;
-let abaDetalheTopicoAtual = 'visao';
 let filtroAgendamentoAtual = 'todos';
 let filtroRevisoesAtual = 'pendentes';
 let filtroOrigemRevisoesAtual = 'todas';
@@ -3269,170 +2718,9 @@ function anexoSeguro(valor) {
     return /^data:(image\/(png|jpeg|webp|gif)|application\/pdf);base64,/i.test(String(valor || '')) ? valor : '';
 }
 
-function filtrarMaterias(valor = '') {
-    buscaMateriasAtual = String(valor).trim().toLocaleLowerCase('pt-BR');
-    renderizarCiclo();
-}
-
 function renderizarCiclo() {
     atualizarSeletorDeMaterias();
-    const grid = document.getElementById('disciplinasGrid');
-    if(!grid) return;
-
-    const todasMaterias = Array.isArray(appData.cycleItems) ? appData.cycleItems : [];
-    const materias = window.KingEnemAreas ? todasMaterias.filter(window.KingEnemAreas.matches) : todasMaterias;
-    const topicos = materias.flatMap(item => Array.isArray(item.topicos) ? item.topicos : []);
-    const dominados = topicos.filter(item => obterNivelDominioTopico(item) === 3).length;
-    const definirTexto = (id, texto) => { const elemento = document.getElementById(id); if (elemento) elemento.textContent = texto; };
-    definirTexto('materiasTotal', materias.length);
-    definirTexto('materiasTopicos', topicos.length);
-    definirTexto('materiasDominados', dominados);
-    definirTexto('materiasDominio', topicos.length ? `${Math.round(dominados / topicos.length * 100)}%` : '0%');
-
-    const visiveis = materias.filter(item => !buscaMateriasAtual || String(item.subject || '').toLocaleLowerCase('pt-BR').includes(buscaMateriasAtual));
-    definirTexto('materiasResultado', pluralizar(visiveis.length, 'matéria'));
-
-    if(materias.length === 0 && todasMaterias.length) {
-        const area = window.KingEnemAreas?.AREAS[window.KingEnemAreas.current()]?.curto || 'esta área';
-        grid.innerHTML = `<div class="workspace-empty"><b aria-hidden="true">▦</b><strong>Nenhuma matéria em ${area}</strong><p>Crie uma matéria desta área ou ajuste a área de uma matéria existente em Editar.</p><button type="button" class="cycle-btn primary" onclick="abrirModalCiclo()">+ Nova matéria</button></div>`;
-        return;
-    }
-    if(materias.length === 0) {
-        grid.innerHTML = '<div class="workspace-empty"><b aria-hidden="true">▦</b><strong>Comece pela primeira matéria</strong><p>Crie uma matéria e depois adicione os tópicos que pretende estudar.</p><button type="button" class="cycle-btn primary" onclick="abrirModalCiclo()">Adicionar matéria</button></div>';
-        return; 
-    }
-    if (!visiveis.length) {
-        grid.innerHTML = '<div class="workspace-empty"><b aria-hidden="true">⌕</b><strong>Nenhuma matéria encontrada</strong><p>Tente outro termo ou limpe a busca para ver todas as matérias.</p><button type="button" class="cycle-btn" onclick="document.getElementById(\'materiasBusca\').value=\'\';filtrarMaterias(\'\')">Limpar busca</button></div>';
-        return;
-    }
-
-    grid.innerHTML = renderizarGradeMaterias(visiveis);
-}
-
-function cartaoMateriaHtml(i) {
-    const exec = Math.max(0, Number(i.executedMin) || 0);
-    const tempo = exec >= 60 ? `${Math.floor(exec / 60)}h${String(Math.floor(exec % 60)).padStart(2, '0')}` : `${Math.floor(exec)}min`;
-    const topicos = Array.isArray(i.topicos) ? i.topicos : [];
-    const dominados = topicos.filter(t => obterNivelDominioTopico(t) === 3).length;
-    const progresso = topicos.length ? Math.round(dominados / topicos.length * 100) : 0;
-    const nome = escaparRevisaoHtml(i.subject || 'Sem nome');
-    const cor = corSegura(i.color);
-    const materiaId = Number(i.id) || 0;
-    const acertos = Math.max(0, Number(i.acertos) || 0), erros = Math.max(0, Number(i.erros) || 0);
-    const questoes = acertos + erros;
-    const taxa = questoes ? `${Math.round(acertos / questoes * 100)}%` : '—';
-    const areaId = window.KingEnemAreas?.areaOf(i) || '';
-    const icone = window.KingSubjectIcons?.paraMateria(i.subject, areaId) || escaparRevisaoHtml(i.schedule?.icon && i.schedule.icon !== '●' ? i.schedule.icon : (i.subject || '?').trim().charAt(0).toLocaleUpperCase('pt-BR'));
-    const area = window.KingEnemAreas?.AREAS[areaId]?.curto || 'Outra';
-    const acao = topicos.length
-        ? `<button type="button" class="subject-card-open" onclick="alternarAbasHub('dominio');abrirCadernosMateria(${materiaId})">Estudar assuntos <span aria-hidden="true">→</span></button>`
-        : `<button type="button" class="subject-card-open is-empty" onclick="editarMateriaCiclo(${materiaId})">Adicionar assuntos <span aria-hidden="true">+</span></button>`;
-    return `<article class="subject-card" style="--subject-color:${cor}">
-        <header class="subject-card-head">
-            <span class="subject-card-icon" aria-hidden="true">${icone}</span>
-            <div class="subject-card-title"><h3>${nome}</h3><span>${area} · ${pluralizar(topicos.length, 'assunto')}</span></div>
-            <div class="subject-card-menu"><button type="button" onclick="editarMateriaCiclo(${materiaId})" aria-label="Editar ${nome}" title="Editar">✎</button><button type="button" class="danger" onclick="abrirModalDeletar('cycle', ${materiaId}, 'Apagar matéria por completo?', 'A matéria, seus tópicos, revisões e sessões do histórico serão apagados. Flashcards ficam guardados para realocação.')" aria-label="Apagar ${nome}" title="Apagar">×</button></div>
-        </header>
-        <div class="subject-card-progress" aria-label="${progresso}% dos assuntos dominados">
-            <div class="subject-card-progress-label"><span>Domínio</span><strong>${progresso}%</strong></div>
-            <div class="subject-card-bar"><span style="width:${progresso}%"></span></div>
-            <small>${dominados} de ${topicos.length} assuntos dominados</small>
-        </div>
-        <dl class="subject-card-stats">
-            <div><dt>Tempo</dt><dd>${tempo}</dd></div>
-            <div><dt>Questões</dt><dd>${questoes}</dd></div>
-            <div><dt>Acerto</dt><dd>${taxa}</dd></div>
-        </dl>
-        ${acao}
-    </article>`;
-}
-
-// Redação não é uma matéria do ciclo, mas aparece na grade, junto de Linguagens, com os números das redações registradas.
-function cartaoRedacaoHtml() {
-    const itens = Array.isArray(appData.redacaoItems) ? appData.redacaoItems : [];
-    const nota = item => ['c1', 'c2', 'c3', 'c4', 'c5'].reduce((total, chave) => total + (Number(item[chave]) || 0), 0);
-    const corrigidas = itens.filter(item => item.status === 'corrected' && nota(item) > 0);
-    const media = corrigidas.length ? Math.round(corrigidas.reduce((total, item) => total + nota(item), 0) / corrigidas.length) : 0;
-    const melhor = corrigidas.reduce((maior, item) => Math.max(maior, nota(item)), 0);
-    const progresso = Math.min(100, Math.round(media / 10));
-    const cor = '#c2255c';
-    const icone = window.KingSubjectIcons?.svg('redacao') || '✎';
-    const acao = itens.length
-        ? `<button type="button" class="subject-card-open" onclick="showSection('redacao')">Abrir redações <span aria-hidden="true">→</span></button>`
-        : `<button type="button" class="subject-card-open is-empty" onclick="showSection('redacao')">Escrever a primeira <span aria-hidden="true">+</span></button>`;
-    return `<article class="subject-card subject-card-redacao" style="--subject-color:${cor}">
-        <header class="subject-card-head">
-            <span class="subject-card-icon" aria-hidden="true">${icone}</span>
-            <div class="subject-card-title"><h3>Redação</h3><span>Linguagens · ${pluralizar(itens.length, 'redação', 'redações')}</span></div>
-        </header>
-        <div class="subject-card-progress" aria-label="Média ${media} de 1000">
-            <div class="subject-card-progress-label"><span>Média</span><strong>${corrigidas.length ? media : '—'}</strong></div>
-            <div class="subject-card-bar"><span style="width:${progresso}%"></span></div>
-            <small>${corrigidas.length ? `de 1000, em ${pluralizar(corrigidas.length, 'redação corrigida', 'redações corrigidas')}` : 'Nenhuma redação corrigida ainda'}</small>
-        </div>
-        <dl class="subject-card-stats">
-            <div><dt>Escritas</dt><dd>${itens.length}</dd></div>
-            <div><dt>Corrigidas</dt><dd>${corrigidas.length}</dd></div>
-            <div><dt>Melhor</dt><dd>${melhor || '—'}</dd></div>
-        </dl>
-        ${acao}
-    </article>`;
-}
-
-function deveMostrarCartaoRedacao(materias) {
-    const norm = valor => String(valor || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR');
-    const todas = Array.isArray(appData.cycleItems) ? appData.cycleItems : materias;
-    if (todas.some(item => /redac/.test(norm(item.subject)))) return false;
-    const area = window.KingEnemAreas?.current?.() || '';
-    if (area && area !== 'linguagens') return false;
-    return !buscaMateriasAtual || norm('redação').includes(norm(buscaMateriasAtual));
-}
-
-function renderizarGradeMaterias(materias) {
-    const Areas = window.KingEnemAreas;
-    const redacao = deveMostrarCartaoRedacao(materias) ? cartaoRedacaoHtml() : '';
-    if (!Areas || Areas.current()) return `<div class="subject-card-grid">${materias.map(cartaoMateriaHtml).join('')}${redacao}</div>`;
-    const ordem = ['linguagens', 'humanas', 'natureza', 'matematica', 'outra'];
-    return ordem.map(id => {
-        const doGrupo = materias.filter(item => Areas.areaOf(item) === id);
-        const extra = id === 'linguagens' ? redacao : '';
-        if (!doGrupo.length && !extra) return '';
-        const area = Areas.AREAS[id];
-        const titulo = area ? area.nome : 'Outras matérias';
-        const cor = area ? area.cor : '#64748b';
-        const abrir = area ? `<button type="button" class="subject-group-open" onclick="KingEnemAreas.set('${id}')">Ver área <span aria-hidden="true">→</span></button>` : '';
-        return `<section class="subject-group" style="--area-color:${cor}" aria-label="${titulo}"><header class="subject-group-head"><h2>${titulo}</h2><span>${pluralizar(doGrupo.length + (extra ? 1 : 0), 'matéria')}</span>${abrir}</header><div class="subject-card-grid">${doGrupo.map(cartaoMateriaHtml).join('')}${extra}</div></section>`;
-    }).join('');
-}
-
-function filtrarAssuntos(valor = '') {
-    buscaAssuntosAtual = String(valor).trim().toLocaleLowerCase('pt-BR');
-    const id = Number(document.getElementById('assuntosMateriaId').value);
-    renderizarListaAssuntos(id);
-}
-
-function definirFiltroAssuntos(filtro = 'acao') {
-    filtroAssuntosAtual = filtro;
-    document.querySelectorAll('[data-topic-filter]').forEach(botao => {
-        const ativo = botao.dataset.topicFilter === filtro;
-        botao.classList.toggle('active', ativo);
-        botao.setAttribute('aria-pressed', String(ativo));
-    });
-    renderizarListaAssuntos(Number(document.getElementById('assuntosMateriaId').value));
-}
-
-function ordenarAssuntos(ordenacao = 'acao') {
-    ordenacaoAssuntosAtual = ordenacao;
-    renderizarListaAssuntos(Number(document.getElementById('assuntosMateriaId').value));
-}
-
-function obterRevisaoAtivaTopico(materia, topico) {
-    return appData.revisoesItems
-        .filter(item => item.status !== 'revisado'
-            && (item.topicId ? String(item.topicId) === String(topico.id)
-                : normalizarRevisaoTexto(item.materia) === normalizarRevisaoTexto(materia.subject)
-                    && normalizarRevisaoTexto(item.assunto) === normalizarRevisaoTexto(topico.nome)))
-        .sort((a, b) => (a.dataAlvo || '9999-12-31').localeCompare(b.dataAlvo || '9999-12-31'))[0] || null;
+    window.KingMaterias?.render?.();
 }
 
 function obterNivelDominioTopico(topico) {
@@ -3446,382 +2734,6 @@ function obterNivelDominioTopico(topico) {
     if (topico?.concluido) return 3;
     if (Number(topico?.vezesEstudado) > 0) return 1;
     return 0;
-}
-
-function obterEstadoTopicoControle(materia, topico) {
-    const revisao = obterRevisaoAtivaTopico(materia, topico);
-    const hoje = dataLocalISO(new Date());
-    if (revisao?.status === 'fraco' || (revisao?.dataAlvo && revisao.dataAlvo <= hoje)) return 'revisar';
-    return ['novo', 'aprendendo', 'consolidando', 'dominado'][obterNivelDominioTopico(topico)];
-}
-
-function pontuacaoAcaoTopico(materia, topico) {
-    const estado = obterEstadoTopicoControle(materia, topico);
-    const prioridade = { alta: 0, media: 1, baixa: 2 }[topico.prioridade || 'media'];
-    const base = { revisar: 0, novo: 2, aprendendo: 3, consolidando: 4, dominado: 8 }[estado] ?? 6;
-    return base * 10 + prioridade;
-}
-
-function rotuloDataRevisao(dataAlvo) {
-    if (!dataAlvo) return '';
-    const hoje = dataLocalISO(new Date());
-    if (dataAlvo < hoje) return 'Revisão atrasada';
-    if (dataAlvo === hoje) return 'Revisar hoje';
-    const data = dataISOParaLocal(dataAlvo);
-    return data ? `Revisar ${data.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')}` : '';
-}
-
-function obterAnaliseTopico(materia, topico) {
-    const materiaChave = normalizarRevisaoTexto(materia?.subject);
-    const topicoChave = normalizarRevisaoTexto(topico?.nome);
-    const sessoes = (appData.historyItems || []).filter(item => normalizarRevisaoTexto(item.materia) === materiaChave && normalizarRevisaoTexto(item.assunto) === topicoChave);
-    const errosCaderno = (appData.cadernoErrosItems || []).filter(item => normalizarRevisaoTexto(item.materia) === materiaChave && normalizarRevisaoTexto(item.assunto) === topicoChave);
-    const questoes = sessoes.reduce((total, item) => total + Math.max(0, Number(item.questoes) || 0), 0);
-    const acertos = sessoes.reduce((total, item) => total + Math.max(0, Number(item.acertos) || 0), 0);
-    const errosQuestoes = sessoes.reduce((total, item) => total + Math.max(0, Number(item.erros) || 0), 0);
-    const causas = errosCaderno.reduce((mapa, item) => { mapa[item.tipo || 'conteudo'] = (mapa[item.tipo || 'conteudo'] || 0) + 1; return mapa; }, {});
-    const periodosMapa = new Map();
-    sessoes.forEach(item => {
-        const iso = dataHistoricoISO(item);
-        const chave = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(0, 7) : 'sem-data';
-        if (!periodosMapa.has(chave)) {
-            const data = chave === 'sem-data' ? null : dataISOParaLocal(`${chave}-01`);
-            periodosMapa.set(chave, {
-                chave,
-                rotulo: data ? data.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '').toUpperCase() : 'SEM DATA',
-                segundos: 0,
-                sessoes: 0,
-                questoes: 0,
-                acertos: 0,
-                erros: 0
-            });
-        }
-        const periodo = periodosMapa.get(chave);
-        periodo.segundos += Math.max(0, Number(item.tempoSegundos) || 0);
-        periodo.sessoes += 1;
-        periodo.questoes += Math.max(0, Number(item.questoes) || 0);
-        periodo.acertos += Math.max(0, Number(item.acertos) || 0);
-        periodo.erros += Math.max(0, Number(item.erros) || 0);
-    });
-    const periodos = [...periodosMapa.values()].sort((a, b) => a.chave.localeCompare(b.chave));
-    periodos.forEach(periodo => {
-        const respondidas = periodo.acertos + periodo.erros;
-        periodo.taxaAcerto = respondidas ? Math.round(periodo.acertos / respondidas * 100) : null;
-    });
-    const respondidas = acertos + errosQuestoes;
-    const segundos = sessoes.reduce((total, item) => total + Math.max(0, Number(item.tempoSegundos) || 0), 0);
-    return {
-        sessoes: sessoes.length,
-        segundos,
-        questoes, acertos, errosQuestoes, errosCaderno: errosCaderno.length, causas, periodos,
-        respondidas,
-        taxaAcerto: respondidas ? Math.round(acertos / respondidas * 100) : null,
-        taxaErro: respondidas ? Math.round(errosQuestoes / respondidas * 100) : null,
-        mediaSessao: sessoes.length ? Math.round(segundos / sessoes.length) : 0,
-        sessoesItens: [...sessoes].sort((a, b) => Number(b.id || 0) - Number(a.id || 0)).slice(0, 40)
-    };
-}
-
-function htmlAnaliseTopico(analise) {
-    const maiorPeriodo = Math.max(60, ...analise.periodos.map(periodo => periodo.segundos));
-    const barrasTempo = analise.periodos.map(periodo => `<div class="topic-time-day" title="${periodo.rotulo}: ${formatShortTime(periodo.segundos)} em ${periodo.sessoes} ${periodo.sessoes === 1 ? 'sessão' : 'sessões'}"><span class="topic-time-value">${formatShortTime(periodo.segundos)}</span><span class="topic-time-track"><i style="height:${Math.max(3, Math.round(periodo.segundos / maiorPeriodo * 100))}%"></i></span><span>${periodo.rotulo}</span></div>`).join('');
-    const barrasDesempenho = analise.periodos.map(periodo => `<div class="topic-performance-period" title="${periodo.rotulo}: ${periodo.taxaAcerto === null ? 'sem questões registradas' : `${periodo.taxaAcerto}% de acerto`}"><strong>${periodo.taxaAcerto === null ? '—' : `${periodo.taxaAcerto}%`}</strong><span class="topic-performance-track ${periodo.taxaAcerto === null ? 'empty' : ''}"><i style="height:${periodo.taxaAcerto === null ? 0 : periodo.taxaAcerto}%"></i></span><small>${periodo.rotulo}</small></div>`).join('');
-    const nomesCausa = { conteudo: 'Conteúdo', interpretacao: 'Interpretação', calculo: 'Cálculo', atencao: 'Atenção', estrategia: 'Estratégia' };
-    const maiorCausa = Math.max(1, ...Object.values(analise.causas));
-    const causas = Object.entries(analise.causas).sort((a, b) => b[1] - a[1]).map(([tipo, quantidade]) => `<div class="topic-error-cause"><span>${nomesCausa[tipo] || 'Outro padrão'}</span><b>${quantidade}</b><i style="--cause-width:${Math.round(quantidade / maiorCausa * 100)}%"></i></div>`).join('');
-    const graficoTempo = barrasTempo ? `<div class="topic-chart-scroll"><div class="topic-time-chart" style="--period-count:${analise.periodos.length}">${barrasTempo}</div></div>` : '<div class="topic-chart-empty">O tempo aparecerá aqui depois da primeira sessão registrada neste assunto.</div>';
-    const graficoDesempenho = barrasDesempenho && analise.respondidas ? `<div class="topic-chart-scroll"><div class="topic-performance-chart" style="--period-count:${analise.periodos.length}">${barrasDesempenho}</div></div>` : '<div class="topic-chart-empty">Registre acertos e erros nas sessões para acompanhar sua evolução.</div>';
-    const graficoAcertos = analise.respondidas ? `<div class="topic-answer-overview"><div class="topic-answer-ring" style="--hit-rate:${analise.taxaAcerto}"><span><strong>${analise.taxaAcerto}%</strong><small>de acerto</small></span></div><div class="topic-answer-legend"><span class="hit"><i></i><b>Acertos</b><strong>${analise.acertos}</strong></span><span class="miss"><i></i><b>Erros</b><strong>${analise.errosQuestoes}</strong></span><small>${analise.respondidas} questões corrigidas</small></div></div>` : '<div class="topic-chart-empty">Ainda não há questões corrigidas neste assunto.</div>';
-    return `<section class="topic-evidence-grid" aria-label="Resumo acumulado do tópico"><div class="topic-evidence-card"><small>Tempo total</small><strong>${formatShortTime(analise.segundos)}</strong></div><div class="topic-evidence-card"><small>Sessões totais</small><strong>${analise.sessoes}</strong></div><div class="topic-evidence-card"><small>Média por sessão</small><strong>${formatShortTime(analise.mediaSessao)}</strong></div><div class="topic-evidence-card success"><small>Taxa de acerto</small><strong>${analise.taxaAcerto === null ? '—' : `${analise.taxaAcerto}%`}</strong></div><div class="topic-evidence-card error"><small>Erros no caderno</small><strong>${analise.errosCaderno}</strong></div></section>
-        <section class="topic-analytics-grid" aria-label="Gráficos acumulados do tópico">
-            <article class="topic-chart-card wide"><div class="topic-chart-heading"><div><strong>Tempo geral do tópico</strong><small>Todo o histórico, agrupado por mês</small></div><b>${formatShortTime(analise.segundos)} acumulados</b></div>${graficoTempo}</article>
-            <article class="topic-chart-card"><div class="topic-chart-heading"><div><strong>Acertos x erros</strong><small>Resultado geral das questões corrigidas</small></div></div>${graficoAcertos}</article>
-            <article class="topic-chart-card"><div class="topic-chart-heading"><div><strong>Causas dos erros</strong><small>Padrões encontrados no caderno</small></div><b>${analise.errosCaderno} registros</b></div>${causas ? `<div class="topic-error-causes">${causas}</div>` : '<div class="topic-chart-empty">Registre erros no caderno para descobrir os padrões mais frequentes.</div>'}</article>
-            <article class="topic-chart-card wide"><div class="topic-chart-heading"><div><strong>Evolução da precisão</strong><small>Percentual mensal de acertos em todo o histórico</small></div><b>${analise.questoes} questões registradas</b></div>${graficoDesempenho}</article>
-        </section>`;
-}
-
-function htmlHistoricoTopico(analise) {
-    if (!analise.sessoesItens.length) return '<div class="topic-history-empty">As sessões registradas com este assunto aparecerão aqui, com tempo e desempenho.</div>';
-    return `<div class="topic-history-list">${analise.sessoesItens.map(item => {
-        const data = dataHistoricoISO(item);
-        const dataLocal = dataISOParaLocal(data);
-        const rotulo = dataLocal ? dataLocal.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '') : 'Data não informada';
-        const questoes = Math.max(0, Number(item.questoes) || 0), acertos = Math.max(0, Number(item.acertos) || 0), erros = Math.max(0, Number(item.erros) || 0);
-        return `<article class="topic-history-item"><time>${rotulo}</time><span><strong>${escaparRevisaoHtml(item.resumo || item.notas || 'Sessão de estudo')}</strong><small>${questoes ? `${questoes} questões · ${acertos} acertos · ${erros} erros` : 'Sem questões registradas'}</small></span><b>${formatShortTime(Math.max(0, Number(item.tempoSegundos) || 0))}</b></article>`;
-    }).join('')}</div>`;
-}
-
-function renderizarListaAssuntos(id) {
-    const mat = appData.cycleItems.find(m => m.id === id), lista = document.getElementById('listaAssuntos');
-    if (!mat || !lista) return;
-    const topicos = Array.isArray(mat.topicos) ? mat.topicos : [];
-    const estudados = topicos.filter(item => [1, 2].includes(obterNivelDominioTopico(item))).length;
-    const dominados = topicos.filter(item => obterNivelDominioTopico(item) === 3).length;
-    const revisoes = topicos.filter(item => obterEstadoTopicoControle(mat, item) === 'revisar').length;
-    const errosRegistrados = (appData.cadernoErrosItems || []).filter(item => normalizarRevisaoTexto(item.materia) === normalizarRevisaoTexto(mat.subject)).length;
-    document.getElementById('assuntosTotalValue').textContent = topicos.length;
-    document.getElementById('assuntosEstudadosValue').textContent = estudados;
-    document.getElementById('assuntosRevisoesValue').textContent = revisoes;
-    document.getElementById('assuntosDominadosValue').textContent = dominados;
-    document.getElementById('assuntosErrosValue').textContent = errosRegistrados;
-    const correspondeFiltro = (topico) => {
-        const estado = obterEstadoTopicoControle(mat, topico);
-        const nivel = obterNivelDominioTopico(topico);
-        if (filtroAssuntosAtual === 'todos') return true;
-        if (filtroAssuntosAtual === 'novos') return nivel === 0;
-        if (filtroAssuntosAtual === 'estudo') return [1, 2].includes(nivel) && estado !== 'revisar';
-        if (filtroAssuntosAtual === 'revisar') return estado === 'revisar';
-        if (filtroAssuntosAtual === 'dominados') return nivel === 3;
-        return nivel < 3 || estado === 'revisar';
-    };
-    const prioridadeValor = topico => ({ alta: 0, media: 1, baixa: 2 }[topico.prioridade || 'media']);
-    const comparar = (a, b) => {
-        if (ordenacaoAssuntosAtual === 'nome') return String(a.topico.nome || '').localeCompare(String(b.topico.nome || ''), 'pt-BR');
-        if (ordenacaoAssuntosAtual === 'prioridade') return prioridadeValor(a.topico) - prioridadeValor(b.topico) || pontuacaoAcaoTopico(mat, a.topico) - pontuacaoAcaoTopico(mat, b.topico);
-        if (ordenacaoAssuntosAtual === 'revisao') return (obterRevisaoAtivaTopico(mat, a.topico)?.dataAlvo || '9999-12-31').localeCompare(obterRevisaoAtivaTopico(mat, b.topico)?.dataAlvo || '9999-12-31');
-        return pontuacaoAcaoTopico(mat, a.topico) - pontuacaoAcaoTopico(mat, b.topico) || prioridadeValor(a.topico) - prioridadeValor(b.topico);
-    };
-    const visiveis = topicos.map((topico, index) => ({ topico, index }))
-        .filter(({ topico }) => {
-            const termo = normalizarRevisaoTexto(`${topico.nome || ''} ${topico.notas || ''}`);
-            return correspondeFiltro(topico) && (!buscaAssuntosAtual || termo.includes(normalizarRevisaoTexto(buscaAssuntosAtual)));
-        }).sort(comparar);
-    document.getElementById('assuntosBuscaResultado').textContent = `${visiveis.length} de ${topicos.length}`;
-    if (!topicos.length) {
-        assuntoSelecionadoIndice = null;
-        lista.innerHTML = '<li class="topics-empty"><strong>Nenhum conteúdo cadastrado</strong><small>Adicione o primeiro tópico acima para começar seu mapa de estudos.</small></li>';
-        renderizarPainelControleTopico(id, null);
-        return;
-    }
-    if (!visiveis.length) {
-        assuntoSelecionadoIndice = null;
-        lista.innerHTML = '<li class="topics-empty"><strong>Nenhum tópico neste filtro</strong><small>Troque o filtro, limpe a busca ou adicione um novo conteúdo.</small></li>';
-        renderizarPainelControleTopico(id, null);
-        return;
-    }
-    if (!visiveis.some(item => item.index === assuntoSelecionadoIndice)) assuntoSelecionadoIndice = visiveis[0].index;
-    lista.innerHTML = visiveis.map(({ topico: t, index: i }) => {
-        const nome = escaparRevisaoHtml(t.nome || 'Tópico');
-        const vezes = Number(t.vezesEstudado) || 0;
-        const nivel = obterNivelDominioTopico(t);
-        const estado = obterEstadoTopicoControle(mat, t);
-        const revisao = obterRevisaoAtivaTopico(mat, t);
-        const ultimaData = t.ultimoEstudoEm ? new Date(t.ultimoEstudoEm).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '') : '';
-        const meta = rotuloDataRevisao(revisao?.dataAlvo) || (vezes ? `${vezes} ${vezes === 1 ? 'estudo' : 'estudos'}${ultimaData ? ` • último ${ultimaData}` : ''}` : 'Ainda não iniciado');
-        const prioridade = t.prioridade || 'media';
-        const icone = estado === 'revisar' ? '↻' : (nivel === 3 ? '✓' : String(nivel));
-        return `<li class="topic-organizer-item state-${estado} ${i === assuntoSelecionadoIndice ? 'selected' : ''}"><button type="button" class="topic-select-button" onclick="selecionarTopicoControle(${id},${i})" aria-pressed="${i === assuntoSelecionadoIndice}"><span class="topic-state-mark">${icone}</span><span class="topic-organizer-copy"><span class="topic-organizer-title"><strong>${nome}</strong>${prioridade !== 'media' ? `<em class="topic-priority-badge ${prioridade}">${prioridade}</em>` : ''}</span><small>${meta}</small><span class="topic-mini-progress" aria-label="Nível ${nivel} de 3"><i class="${nivel >= 1 ? 'done' : ''}"></i><i class="${nivel >= 2 ? 'done' : ''}"></i><i class="${nivel >= 3 ? 'done' : ''}"></i></span></span></button><button type="button" class="topic-quick-study" onclick="solicitarRegistroTopico(${id},${i})" aria-label="Registrar estudo rápido em ${nome}" title="Estudei hoje">+</button></li>`;
-    }).join('');
-    renderizarPainelControleTopico(id, assuntoSelecionadoIndice);
-}
-
-function selecionarTopicoControle(id, indice) {
-    assuntoSelecionadoIndice = indice;
-    abaDetalheTopicoAtual = 'visao';
-    renderizarListaAssuntos(id);
-}
-
-function alternarAbaTopicoDetalhe(aba = 'visao') {
-    abaDetalheTopicoAtual = ['visao', 'controle', 'registros'].includes(aba) ? aba : 'visao';
-    document.querySelectorAll('#topicControlPanel [data-topic-detail-tab]').forEach(botao => {
-        const ativo = botao.dataset.topicDetailTab === abaDetalheTopicoAtual;
-        botao.classList.toggle('active', ativo); botao.setAttribute('aria-selected', String(ativo));
-    });
-    document.querySelectorAll('#topicControlPanel [data-topic-pane]').forEach(painel => painel.hidden = painel.dataset.topicPane !== abaDetalheTopicoAtual);
-}
-
-function renderizarPainelControleTopico(id, indice) {
-    const painel = document.getElementById('topicControlPanel');
-    const materia = appData.cycleItems.find(item => item.id === id);
-    const topico = Number.isInteger(indice) ? materia?.topicos?.[indice] : null;
-    if (!painel) return;
-    if (!materia || !topico) {
-        painel.innerHTML = '<div class="topics-empty"><strong>Escolha um tópico</strong><small>Os controles de domínio e revisão aparecerão aqui.</small></div>';
-        return;
-    }
-    const nivel = obterNivelDominioTopico(topico);
-    const estado = obterEstadoTopicoControle(materia, topico);
-    const revisao = obterRevisaoAtivaTopico(materia, topico);
-    const rotulosEstado = { novo: 'Não iniciado', aprendendo: 'Aprendendo', consolidando: 'Consolidando', revisar: 'Revisar agora', dominado: 'Dominado' };
-    const ultimaData = topico.ultimoEstudoEm ? new Date(topico.ultimoEstudoEm).toLocaleDateString('pt-BR') : 'nenhum registro ainda';
-    const hoje = dataLocalISO(new Date());
-    const analise = obterAnaliseTopico(materia, topico);
-    const revisaoStatus = revisao ? `<div class="topic-review-status"><span><strong>Revisão ativa</strong><small>${rotuloDataRevisao(revisao.dataAlvo) || 'Escolha uma data'}</small></span><button type="button" class="topic-review-remove" onclick="solicitarRemocaoRevisaoTopico(${id},${indice})">Remover revisão</button></div>` : '';
-    painel.innerHTML = `<div class="topic-control-header"><div><span class="workspace-kicker">DOSSIÊ DO ASSUNTO</span><h4>${escaparRevisaoHtml(topico.nome || 'Tópico')}</h4><p>${Number(topico.vezesEstudado) || 0} estudos • último: ${ultimaData}</p></div><span class="topic-state-pill">${rotulosEstado[estado]}</span></div>
-        <div class="topic-detail-tabs" role="tablist" aria-label="Detalhes do assunto"><button type="button" role="tab" data-topic-detail-tab="visao" onclick="alternarAbaTopicoDetalhe('visao')">Visão geral</button><button type="button" role="tab" data-topic-detail-tab="controle" onclick="alternarAbaTopicoDetalhe('controle')">Controle e revisão</button><button type="button" role="tab" data-topic-detail-tab="registros" onclick="alternarAbaTopicoDetalhe('registros')">Registros</button></div>
-        <div class="topic-detail-pane" data-topic-pane="visao">${htmlAnaliseTopico(analise)}</div>
-        <div class="topic-detail-pane" data-topic-pane="controle">
-        <section class="topic-control-section"><span class="topic-control-label">Nível de domínio</span><div class="topic-mastery-control" role="group" aria-label="Nível de domínio"><button type="button" class="${nivel === 0 ? 'active' : ''}" onclick="definirNivelDominioTopico(${id},${indice},0)"><b>0</b><span>Não iniciado</span></button><button type="button" class="${nivel === 1 ? 'active' : ''}" onclick="definirNivelDominioTopico(${id},${indice},1)"><b>1</b><span>Aprendendo</span></button><button type="button" class="${nivel === 2 ? 'active' : ''}" onclick="definirNivelDominioTopico(${id},${indice},2)"><b>2</b><span>Consolidando</span></button><button type="button" class="${nivel === 3 ? 'active' : ''}" onclick="definirNivelDominioTopico(${id},${indice},3)"><b>✓</b><span>Dominado</span></button></div></section>
-        <form class="topic-control-section" onsubmit="salvarDetalhesTopico(event,${id},${indice})"><div class="topic-control-form-grid"><label><span class="topic-control-label">Nome do tópico</span><input class="cycle-input" id="topicControlName" maxlength="100" required value="${escaparRevisaoHtml(topico.nome || '')}"></label><label><span class="topic-control-label">Prioridade</span><select class="cycle-input" id="topicControlPriority"><option value="alta" ${topico.prioridade === 'alta' ? 'selected' : ''}>Alta</option><option value="media" ${!topico.prioridade || topico.prioridade === 'media' ? 'selected' : ''}>Média</option><option value="baixa" ${topico.prioridade === 'baixa' ? 'selected' : ''}>Baixa</option></select></label></div><label><span class="topic-control-label">Anotação de controle</span><textarea class="cycle-input" id="topicControlNotes" maxlength="500" placeholder="Ex.: erro comum, fórmula que falta fixar ou próximo exercício">${escaparRevisaoHtml(topico.notas || '')}</textarea></label><button type="submit" class="cycle-btn">Salvar ajustes</button></form>
-        <section class="topic-control-section"><span class="topic-control-label">Próxima revisão</span><div class="topic-review-row"><input type="date" class="cycle-input" id="topicControlReviewDate" min="${hoje}" value="${escaparRevisaoHtml(revisao?.dataAlvo || '')}" onchange="agendarRevisaoTopico(${id},${indice},this.value)"><div class="topic-review-presets"><button type="button" onclick="definirRevisaoTopicoDias(${id},${indice},1)">+1 dia</button><button type="button" onclick="definirRevisaoTopicoDias(${id},${indice},3)">+3</button><button type="button" onclick="definirRevisaoTopicoDias(${id},${indice},7)">+7</button></div></div>${revisaoStatus}</section>
-        <section class="topic-recall-box"><header><b>↻</b><span><strong>Depois de tentar lembrar sem olhar</strong><small>Registre o resultado e a próxima revisão será ajustada.</small></span></header><div class="topic-recall-actions"><button type="button" onclick="registrarDesempenhoTopico(${id},${indice},'dificil')">Difícil<small>revisar amanhã</small></button><button type="button" onclick="registrarDesempenhoTopico(${id},${indice},'parcial')">Parcial<small>revisar em 3 dias</small></button><button type="button" onclick="registrarDesempenhoTopico(${id},${indice},'seguro')">Seguro<small>revisar em 7 dias</small></button></div></section>
-        <footer class="topic-control-footer"><button type="button" class="cycle-btn topic-delete-button" onclick="solicitarExclusaoTopico(${id},${indice})">Excluir tópico</button><button type="button" class="cycle-btn primary" onclick="solicitarRegistroTopico(${id},${indice})">Estudei hoje</button></footer></div>
-        <div class="topic-detail-pane" data-topic-pane="registros">${htmlHistoricoTopico(analise)}</div>`;
-    alternarAbaTopicoDetalhe(abaDetalheTopicoAtual);
-}
-
-function adicionarTopico(e) {
-    e.preventDefault();
-    const id = parseInt(document.getElementById('assuntosMateriaId').value), nm = document.getElementById('novoTopicoInput').value.trim().slice(0, 100), idx = appData.cycleItems.findIndex(m => m.id === id);
-    if (idx < 0 || !nm) return;
-    if (!appData.cycleItems[idx].topicos) appData.cycleItems[idx].topicos = [];
-    if (appData.cycleItems[idx].topicos.some(topico => normalizarRevisaoTexto(topico.nome) === normalizarRevisaoTexto(nm))) {
-        showToast('Este tópico já está cadastrado.', true); return;
-    }
-    appData.cycleItems[idx].topicos.push({ id: window.KingTopicCore.makeId('assunto'), nome: nm, concluido: false, prioridade: 'media', nivelDominio: 0, notas: '' });
-    assuntoSelecionadoIndice = appData.cycleItems[idx].topicos.length - 1;
-    saveAppData(); document.getElementById('novoTopicoInput').value = ''; renderizarListaAssuntos(id); renderizarCiclo();
-    showToast('Tópico adicionado à sua rota.');
-}
-
-function toggleTopico(id, tIdx) { 
-    const materia = appData.cycleItems.find(m => m.id === id), topico = materia?.topicos?.[tIdx];
-    if (!topico) return;
-    definirNivelDominioTopico(id, tIdx, obterNivelDominioTopico(topico) === 3 ? 0 : 3);
-}
-
-function definirNivelDominioTopico(id, tIdx, nivel) {
-    const materia = appData.cycleItems.find(item => item.id === id), topico = materia?.topicos?.[tIdx];
-    if (!topico) return;
-    const valor = Math.max(0, Math.min(3, Number(nivel) || 0));
-    // Portão dos 70%: só vira Dominado depois de uma verificação aprovada.
-    if (valor === 3 && window.KingChecklistCore && !window.KingChecklistCore.canMaster(topico)) return showToast('Para dominar, faça uma verificação com 70% ou mais.', true);
-    topico.nivelDominio = valor;
-    delete topico.dominio;
-    topico.concluido = valor >= 3;
-    saveAppData(); renderizarListaAssuntos(id); renderizarCiclo(); renderizarMapaDominio();
-}
-
-function salvarDetalhesTopico(event, id, tIdx) {
-    event.preventDefault();
-    const materia = appData.cycleItems.find(item => item.id === id), topico = materia?.topicos?.[tIdx];
-    if (!topico) return;
-    const nomeAnterior = topico.nome;
-    const novoNome = document.getElementById('topicControlName').value.trim().slice(0, 100);
-    const duplicado = materia.topicos.some((item, indice) => indice !== tIdx && normalizarRevisaoTexto(item.nome) === normalizarRevisaoTexto(novoNome));
-    if (!novoNome || duplicado) { showToast(duplicado ? 'Já existe outro tópico com esse nome.' : 'Informe o nome do tópico.', true); return; }
-    topico.nome = novoNome;
-    topico.prioridade = document.getElementById('topicControlPriority').value;
-    topico.notas = document.getElementById('topicControlNotes').value.trim().slice(0, 500);
-    if (normalizarRevisaoTexto(nomeAnterior) !== normalizarRevisaoTexto(novoNome)) {
-        window.KingTopicCore.renameLinked(appData, materia, topico, nomeAnterior, novoNome);
-        if (String(espacoTopicoAtual.materiaId) === String(id) && espacoTopicoAtual.topicoIndice === tIdx) {
-            espacoTopicoAtual.nome = novoNome;
-            document.getElementById('topicNavTitle').textContent = novoNome;
-            sessionStorage.setItem('kingMasterOpenTopic', JSON.stringify({ materiaId: id, nome: novoNome, aba: espacoTopicoAtual.aba }));
-        }
-    }
-    saveAppData(); renderizarListaAssuntos(id); renderizarCiclo(); renderizarRevisoes(); showToast('Controle do tópico atualizado.');
-}
-
-function agendarRevisaoTopico(id, tIdx, dataAlvo) {
-    const materia = appData.cycleItems.find(item => item.id === id), topico = materia?.topicos?.[tIdx];
-    if (!materia || !topico) return;
-    let revisao = obterRevisaoAtivaTopico(materia, topico);
-    if (!revisao) {
-        revisao = normalizarItemRevisao({ id: Date.now() + Math.floor(Math.random() * 1000), materia: materia.subject, assunto: topico.nome, motivos: ['reforcar'], dataEstudo: dataLocalISO(new Date()), dataAlvo: dataAlvo || '', origem: 'controle-topico', tags: [], atualizadoEm: Date.now(), status: 'pendente', criadoEm: Date.now() });
-        appData.revisoesItems.push(revisao);
-    } else {
-        revisao.dataAlvo = dataAlvo || '';
-        revisao.status = 'pendente';
-        revisao.atualizadoEm = Date.now();
-    }
-    topico.proximaRevisaoEm = dataAlvo || '';
-    saveAppData(); renderizarListaAssuntos(id); renderizarRevisoes();
-}
-
-function definirRevisaoTopicoDias(id, tIdx, dias) {
-    const data = new Date(); data.setHours(12, 0, 0, 0); data.setDate(data.getDate() + Math.max(1, Number(dias) || 1));
-    agendarRevisaoTopico(id, tIdx, dataLocalISO(data));
-    showToast(`Revisão agendada para ${data.toLocaleDateString('pt-BR')}.`);
-}
-
-function solicitarRegistroTopico(id, tIdx) {
-    const materia = appData.cycleItems.find(item => item.id === id), topico = materia?.topicos?.[tIdx];
-    if (!materia || !topico) return;
-    const revisao = obterRevisaoAtivaTopico(materia, topico);
-    if (!revisao) { registrarTopicoEstudado(id, tIdx); return; }
-    const data = rotuloDataRevisao(revisao.dataAlvo).toLocaleLowerCase('pt-BR') || 'já agendada';
-    abrirModalDeletar('repeatTopicStudy', `${id}:${tIdx}`, 'Registrar novamente?', `“${topico.nome}” já tem uma revisão ativa (${data}). Se continuar, o estudo será registrado outra vez e a revisão será reagendada.`, 'Registrar novamente', false);
-}
-
-function solicitarRemocaoRevisaoTopico(id, tIdx) {
-    const materia = appData.cycleItems.find(item => item.id === id), topico = materia?.topicos?.[tIdx];
-    if (!materia || !topico || !obterRevisaoAtivaTopico(materia, topico)) return;
-    abrirModalDeletar('topicReview', `${id}:${tIdx}`, 'Remover esta revisão?', `A revisão ativa de “${topico.nome}” será retirada da agenda. O histórico de estudos continuará preservado.`, 'Remover revisão', true);
-}
-
-function removerRevisaoTopico(id, tIdx) {
-    const materia = appData.cycleItems.find(item => item.id === id), topico = materia?.topicos?.[tIdx];
-    if (!materia || !topico) return;
-    const materiaChave = normalizarRevisaoTexto(materia.subject), topicoChave = normalizarRevisaoTexto(topico.nome);
-    const quantidadeAnterior = appData.revisoesItems.length;
-    appData.revisoesItems = appData.revisoesItems.filter(item => item.status === 'revisado'
-        || normalizarRevisaoTexto(item.materia) !== materiaChave
-        || normalizarRevisaoTexto(item.assunto) !== topicoChave);
-    topico.proximaRevisaoEm = '';
-    saveAppData(); renderizarListaAssuntos(id); renderizarRevisoes();
-    if (document.getElementById('topic-workspace')?.classList.contains('active')) renderizarEspacoTopico();
-    showToast(quantidadeAnterior === appData.revisoesItems.length ? 'Não havia revisão ativa para remover.' : 'Revisão removida da agenda.');
-}
-
-function solicitarExclusaoTopico(id, tIdx) {
-    const materia = appData.cycleItems.find(item => item.id === id);
-    const topico = materia?.topicos?.[tIdx];
-    if (!topico) return;
-    const pendentes = appData.revisoesItems.filter(item => item.status !== 'revisado' && (item.topicId
-        ? String(item.topicId) === String(topico.id)
-        : normalizarRevisaoTexto(item.materia) === normalizarRevisaoTexto(materia.subject) && normalizarRevisaoTexto(item.assunto) === normalizarRevisaoTexto(topico.nome))).length;
-    abrirModalDeletar('topico', `${id}:${tIdx}`, 'Excluir este tópico?', `“${topico.nome}” sairá da matéria. Seu histórico será preservado. ${pendentes} ${pendentes === 1 ? 'revisão pendente será removida' : 'revisões pendentes serão removidas'}.`);
-}
-
-function deletarTopico(id, tIdx) {
-    const idx = appData.cycleItems.findIndex(m => m.id === id);
-    if (idx < 0 || !appData.cycleItems[idx].topicos?.[tIdx]) return;
-    const materia = appData.cycleItems[idx], topico = materia.topicos[tIdx];
-    const removidas = appData.revisoesItems.filter(item => item.status !== 'revisado' && (item.topicId
-        ? String(item.topicId) === String(topico.id)
-        : normalizarRevisaoTexto(item.materia) === normalizarRevisaoTexto(materia.subject) && normalizarRevisaoTexto(item.assunto) === normalizarRevisaoTexto(topico.nome)));
-    appData.revisoesItems = appData.revisoesItems.filter(item => !removidas.includes(item));
-    appData.cycleItems[idx].topicos.splice(tIdx, 1);
-    assuntoSelecionadoIndice = null;
-    saveAppData(); renderizarListaAssuntos(id); renderizarCiclo(); renderizarMapaDominio(); renderizarRevisoes();
-    removidas.forEach(item => { if (item.imagem?.id) window.kingCloud?.deleteReviewImage?.(item.imagem.id).catch(() => {}); });
-    showToast('Tópico e revisões pendentes removidos. Histórico preservado.');
-}
-
-function concluirRevisaoAtivaTopico(materia, topico) {
-    const revisao = obterRevisaoAtivaTopico(materia, topico);
-    if (!revisao) return;
-    revisao.status = 'revisado';
-    revisao.revisadoEm = Date.now();
-    revisao.atualizadoEm = Date.now();
-}
-
-function registrarTopicoEstudado(id, tIdx, diasRevisao = null, desempenho = '') {
-    const materia = appData.cycleItems.find(item => item.id === id);
-    const topico = materia?.topicos?.[tIdx];
-    if (!materia || !topico) return;
-    concluirRevisaoAtivaTopico(materia, topico);
-    atualizarTopicoAposEstudo(materia, topico.nome);
-    appData.historyItems.push(criarItemHistoricoRegistro({ materia: materia.subject, assunto: topico.nome, cor: materia.color, tipo: 'Estudo',
-        comentario: desempenho ? `Recuperação ativa: ${desempenho}.` : 'Registro rápido pelo organizador de tópicos.', atividade: 'estudo', registroRapido: true }));
-    const intervalo = diasRevisao || appData.studyLogging.reviewDelayDays;
-    const revisaoCriada = (diasRevisao !== null || appData.studyLogging.autoReview !== false)
-        ? criarRevisaoAutomaticaRegistro(materia.subject, topico.nome, intervalo, desempenho ? 'recuperacao-ativa' : 'topico-rapido') : false;
-    const revisao = obterRevisaoAtivaTopico(materia, topico);
-    topico.proximaRevisaoEm = revisao?.dataAlvo || '';
-    saveAppData(); renderizarListaAssuntos(id); renderizarCiclo(); renderizarRevisoes();
-    showToast(revisaoCriada ? '✓ Estudo registrado e revisão agendada.' : '✓ Estudo registrado para hoje.');
-}
-
-function registrarDesempenhoTopico(id, tIdx, desempenho) {
-    const configuracao = { dificil: { dias: 1, prioridade: 'alta' }, parcial: { dias: 3, prioridade: 'media' }, seguro: { dias: 7, prioridade: 'baixa' } }[desempenho];
-    const topico = appData.cycleItems.find(item => item.id === id)?.topicos?.[tIdx];
-    if (!configuracao || !topico) return;
-    topico.prioridade = configuracao.prioridade;
-    registrarTopicoEstudado(id, tIdx, configuracao.dias, desempenho);
 }
 
 function abrirModalEditarHistorico(id) { const h = appData.historyItems.find(i => i.id === id); if(h) { document.getElementById('histEditId').value = h.id; document.getElementById('histSubject').value = h.materia; document.getElementById('histComment').value = h.comentario || ''; document.getElementById('editHistoryModal').classList.add('active'); } }
@@ -4078,13 +2990,6 @@ function renderizarRaioX() {
     legendElement.innerHTML = legendHtml;
 }
 
-function abrirModalAgenda() {
-    document.getElementById('formAddAgenda').reset();
-    document.getElementById('agendaEditId').value = "";
-    document.getElementById('agendaModalTitle').textContent = "Novo Agendamento";
-    document.getElementById('agendaModal').classList.add('active');
-}
-
 function editarAgenda(id) {
     const item = appData.agendaItems.find(i => i.id === id);
     if(item) {
@@ -4097,24 +3002,6 @@ function editarAgenda(id) {
         document.getElementById('agendaModalTitle').textContent = "Editar Agendamento";
         document.getElementById('agendaModal').classList.add('active');
     }
-}
-
-function salvarAgendamento(e) {
-    e.preventDefault();
-    const idEdit = document.getElementById('agendaEditId').value;
-    const title = document.getElementById('agendaTitle').value;
-    const subject = document.getElementById('agendaSubject').value;
-    const type = document.getElementById('agendaType').value;
-    const date = document.getElementById('agendaDate').value;
-    const description = document.getElementById('agendaDescription').value;
-
-    if (idEdit) {
-        const idx = appData.agendaItems.findIndex(i => i.id == idEdit);
-        if (idx > -1) appData.agendaItems[idx] = { ...appData.agendaItems[idx], title, subject, type, date, description };
-    } else {
-        appData.agendaItems.push({ id: Date.now(), title, subject, type, date, description, completed: false });
-    }
-    saveAppData(); renderizarAgenda(); fecharModal('agendaModal'); showToast('📅 Guardado no Radar!');
 }
 
 function toggleAgenda(id) {
@@ -4426,8 +3313,8 @@ function localizarCadernoDaRevisao(revisao) {
 function abrirCadernoDaRevisao(id) {
     const revisao = appData.revisoesItems.find(item => Number(item.id) === Number(id));
     const vinculo = localizarCadernoDaRevisao(revisao);
-    if (!vinculo) return showToast('Este assunto ainda não está cadastrado na matéria. Você pode adicioná-lo em Matérias.', true);
-    abrirEspacoTopico(vinculo.materia.id, vinculo.indice, 'caderno');
+    if (!vinculo) return showToast('Este assunto ainda não está cadastrado na matéria.', true);
+    window.KingMaterias?.open(vinculo.materia.id, vinculo.topico.id);
 }
 
 function escaparRevisaoHtml(valor) {
@@ -4509,18 +3396,14 @@ function obterBlocoCronogramaRevisao() {
 function obterContextoRevisaoRapida() {
     const agora = new Date();
     const bloco = obterBlocoCronogramaRevisao();
-    const seletorSessao = document.getElementById('sessionCompleteModal')?.classList.contains('active') ? document.getElementById('sessionSubject')?.value : '';
-    const materiaId = bloco?.subjectId || seletorSessao || document.getElementById('activeSubjectSelect')?.value || '';
+    const materiaId = bloco?.subjectId || document.getElementById('activeSubjectSelect')?.value || '';
     const materia = appData.cycleItems.find(item => String(item.id) === String(materiaId)) || null;
-    const assuntoSessao = document.getElementById('sessionCompleteModal')?.classList.contains('active') ? document.getElementById('sessionTopic')?.value?.trim() : '';
     return {
         materia,
-        assunto: assuntoSessao || bloco?.topic || '',
+        assunto: bloco?.topic || '',
         dataEstudo: dataLocalISO(agora),
         horaEstudo: agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-        scheduleBlockId: bloco?.id || '',
-        scheduleWeekKey: appData.activeScheduleBlock?.weekKey || '',
-        blocoTitulo: bloco ? `${bloco.start || ''}${bloco.start ? ' · ' : ''}${bloco.topic || bloco.kind || 'Bloco de estudo'}` : ''
+        scheduleBlockId: bloco?.id || '', scheduleWeekKey: appData.activeScheduleBlock?.weekKey || '', blocoTitulo: bloco?.topic || ''
     };
 }
 
@@ -4835,7 +3718,6 @@ function marcarRevisaoDominada(id) {
     item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: 'dominado', em: agora }].slice(-20);
     saveAppData();
     renderizarRevisoes();
-    if (document.getElementById('topic-workspace')?.classList.contains('active')) renderizarEspacoTopico();
     showToast('Assunto dominado. Ele não será agendado para novas revisões.');
 }
 
@@ -4985,56 +3867,6 @@ function salvarTagRevisao(e) {
     renderTagsRevisaoSelecionaveis(selecionadas.map(item => editada && item === tagAntiga ? tag : item));
     renderizarRevisoes();
     showToast(editada ? 'Tag alterada em todas as revisões.' : 'Tag criada e pronta para usar.');
-}
-
-function obterDesempenhoPorArea() {
-    const areas = {};
-    appData.simuladosItems.forEach(simulado => {
-        const area = simulado.area || 'Geral';
-        const total = simulado.total || ((simulado.acertos || 0) + (simulado.erros || 0));
-        if (total <= 0) return;
-        if (!areas[area]) areas[area] = { acertos: 0, total: 0 };
-        areas[area].acertos += simulado.acertos || 0;
-        areas[area].total += total;
-    });
-    return areas;
-}
-
-function obterPiorAreaSimulados() {
-    const areas = obterDesempenhoPorArea();
-    let piorArea = null;
-    let piorTaxa = Infinity;
-    Object.entries(areas).forEach(([area, dados]) => {
-        const taxa = dados.total > 0 ? dados.acertos / dados.total : 1;
-        if (taxa < piorTaxa) {
-            piorTaxa = taxa;
-            piorArea = area;
-        }
-    });
-    return piorArea;
-}
-
-function criarRevisaoDoPiorSimulado() {
-    const piorArea = obterPiorAreaSimulados();
-    if (!piorArea) return false;
-    const jaExiste = appData.revisoesItems.some(item =>
-        ['pendente', 'fraco'].includes(item.status) && normalizarRevisaoTexto(item.materia) === normalizarRevisaoTexto(piorArea)
-    );
-    if (jaExiste) return false;
-    appData.revisoesItems.push(normalizarItemRevisao({
-        id: Date.now() + 1,
-        materia: piorArea,
-        assunto: 'Rever a área com pior desempenho nos simulados',
-        motivos: ['reforcar'],
-        dataEstudo: '',
-        dataAlvo: '',
-        origem: 'simulado',
-        status: 'pendente',
-        tags: [],
-        criadoEm: Date.now(),
-        atualizadoEm: Date.now()
-    }));
-    return true;
 }
 
 function renderDashboardRevisoes() {
@@ -5321,7 +4153,7 @@ function abrirDetalheRevisao(id) {
         <dl class="review-detail-grid">${campos.map(([rotulo, valor]) => `<div><dt>${rotulo}</dt><dd>${escaparRevisaoHtml(valor)}</dd></div>`).join('')}</dl>
         <section><h3>Tudo o que você anotou</h3>${anotacoes.length ? `<ul class="review-detail-notes">${anotacoes.map(valor => `<li>${escaparRevisaoHtml(valor)}</li>`).join('')}</ul>` : '<p>Sem anotações ainda. Você pode adicionar no caderno deste assunto.</p>'}</section>
         <section><h3>Como revisar (5 a 10 min)</h3><ol><li>Sem olhar nada, escreva ou fale o que lembra.</li><li>Abra o caderno e compare.</li><li>Resolva 3 a 5 questões.</li><li>Volte aqui e dê baixa com sinceridade.</li></ol></section>
-        <div class="review-detail-actions">${vinculo ? `<button type="button" class="cycle-btn primary" onclick="fecharModal('reviewDetailModal');KingNotebook.openRecall(${item.id})">Revisar com o caderno</button><button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal');abrirCadernoDaRevisao(${item.id})">Abrir caderno do assunto</button><button type="button" class="cycle-btn" onclick="abrirTreinoDaRevisao(${item.id})">Treinar 10 questões</button>` : ''}<button type="button" class="cycle-btn" onclick="abrirErrosDaRevisao(${item.id})">Erros deste assunto (${erros.length})</button><button type="button" class="cycle-btn" onclick="abrirFlashcardsDaRevisao(${item.id})">Flashcards deste assunto (${totalCartoes})</button></div>
+        <div class="review-detail-actions">${vinculo ? `<button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal');abrirCadernoDaRevisao(${item.id})">Abrir caderno do assunto</button><button type="button" class="cycle-btn" onclick="abrirTreinoDaRevisao(${item.id})">Treinar 10 questões</button>` : ''}<button type="button" class="cycle-btn" onclick="abrirErrosDaRevisao(${item.id})">Erros deste assunto (${erros.length})</button><button type="button" class="cycle-btn" onclick="abrirFlashcardsDaRevisao(${item.id})">Flashcards deste assunto (${totalCartoes})</button></div>
         <div class="cycle-modal-actions">${item.dominadoEm ? `<button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal');revisarNovamenteRevisao(${item.id})">Voltar a revisar</button>` : item.status === 'revisado' ? '' : `<button type="button" class="cycle-btn primary" onclick="fecharModal('reviewDetailModal');marcarRevisao(${item.id},'revisado')">Lembrei bem</button><button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal');marcarRevisao(${item.id},'fraco')">Ainda fraco</button><button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal');marcarRevisaoDominada(${item.id})">Dominei · não revisar mais</button><button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal');adiarRevisao(${item.id},1)">Adiar 1 dia</button>`}<button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal')">Fechar</button></div>`;
     document.getElementById('reviewDetailModal').classList.add('active');
 }
@@ -6464,703 +5296,6 @@ async function handleFileSelect(e, labelId, hiddenDataId) {
     reader.readAsDataURL(file);
 }
 
-function alternarAbasHub(aba) {
-    if (!['checklist', 'ciclo', 'dominio'].includes(aba)) return;
-    if (aba !== 'dominio') salvarCadernoPendente();
-    for (const nome of ['checklist', 'ciclo', 'dominio']) {
-        const painel = document.getElementById(`aba-${nome}-content`);
-        const tab = document.getElementById(`tab-${nome}`);
-        if (!painel || !tab) continue;
-        const ativa = nome === aba;
-        painel.hidden = !ativa;
-        tab.setAttribute('aria-selected', String(ativa));
-        tab.tabIndex = ativa ? 0 : -1;
-    }
-    if (aba === 'dominio') renderizarMapaDominio();
-    if (aba === 'checklist') window.KingChecklist?.render();
-}
-
-function navegarAbasHub(event) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    const abas = [...event.currentTarget.querySelectorAll('[role="tab"]')];
-    const atual = Math.max(0, abas.indexOf(document.activeElement));
-    let proxima = event.key === 'Home' ? 0 : (event.key === 'End' ? abas.length - 1 : (atual + (event.key === 'ArrowRight' ? 1 : -1) + abas.length) % abas.length);
-    event.preventDefault();
-    abas[proxima].focus();
-    alternarAbasHub(abas[proxima].id.replace('tab-', ''));
-}
-
-const cadernoCapituloAtual = { materiaId: null, topicoIndice: null, paginaId: null, busca: '', filtro: 'todos', limite: 12 };
-let temporizadorCadernoCapitulo = null;
-let cadernoModoLeitura = false;
-let destaqueCadernoSelecao = null;
-const espacoTopicoAtual = { materiaId: null, topicoIndice: null, nome: '', aba: 'visao' };
-let temporizadorContextoTopico = null;
-
-function localizarEspacoTopico() {
-    const materia = appData.cycleItems.find(item => String(item.id) === String(espacoTopicoAtual.materiaId));
-    const topico = materia?.topicos?.[espacoTopicoAtual.topicoIndice];
-    if (!topico || topico.nome !== espacoTopicoAtual.nome) return { materia, topico: null };
-    return { materia, topico };
-}
-
-function iniciarTreinoEspacoTopico() {
-    const { materia, topico } = localizarEspacoTopico();
-    if (!materia || !topico) return showToast('Abra um assunto válido para iniciar o treino.', true);
-    window.KingPractice?.open({ subjectId: materia.id, topic: topico.nome });
-}
-
-function abrirEspacoTopico(materiaId, topicoIndice, aba = 'visao') {
-    const materia = appData.cycleItems.find(item => String(item.id) === String(materiaId));
-    const topico = materia?.topicos?.[topicoIndice];
-    if (!topico) return;
-    salvarCadernoPendente();
-    salvarContextoEspacoTopico();
-    espacoTopicoAtual.materiaId = materia.id;
-    espacoTopicoAtual.topicoIndice = topicoIndice;
-    espacoTopicoAtual.nome = topico.nome;
-    espacoTopicoAtual.aba = ['visao', 'caderno', 'historico'].includes(aba) ? aba : 'visao';
-    const slot = document.getElementById('topicNavSlot');
-    slot.hidden = false;
-    document.getElementById('topicNavTitle').textContent = topico.nome;
-    document.getElementById('topicNavSubject').textContent = materia.subject;
-    sessionStorage.setItem('kingMasterOpenTopic', JSON.stringify({ materiaId: materia.id, nome: topico.nome, aba: espacoTopicoAtual.aba }));
-    showSection('topic-workspace');
-}
-
-function renderizarEspacoTopico() {
-    const { materia, topico } = localizarEspacoTopico();
-    if (!topico) { fecharEspacoTopico(); return; }
-    document.getElementById('topicWorkspaceSubject').textContent = materia.subject;
-    document.getElementById('topicWorkspaceTitle').textContent = topico.nome;
-    document.getElementById('topicNavTitle').textContent = topico.nome;
-    document.getElementById('topicNavSubject').textContent = materia.subject;
-    document.getElementById('topicWorkspaceContext').value = topico.contexto || '';
-    const themeSelect = document.getElementById('topicWorkspaceTheme');
-    themeSelect.innerHTML = '<option value="">Conteúdo geral</option>' + (materia.temas || []).sort((a, b) => a.ordem - b.ordem)
-        .map(theme => `<option value="${escaparRevisaoHtml(theme.id)}">${escaparRevisaoHtml(theme.nome)}</option>`).join('');
-    themeSelect.value = topico.temaId || '';
-    const analise = obterAnaliseTopico(materia, topico);
-    document.getElementById('topicWorkspaceAnalytics').innerHTML = htmlAnaliseTopico(analise);
-    document.getElementById('topicWorkspaceHistoryList').innerHTML = htmlHistoricoTopico(analise);
-    const trilha = topico.trilha;
-    const etapaAtiva = window.KingReviewTrailCore?.active(topico);
-    const estado = document.getElementById('topicWorkspaceReviewState');
-    const botao = document.getElementById('topicWorkspaceReviewButton');
-    if (trilha?.etapas?.length) {
-        estado.innerHTML = `<ol class="topic-review-timeline">${trilha.etapas.map(etapa => {
-            const data = etapa.concluidaEm || etapa.dataPrevista;
-            const atrasada = etapa.status === 'pendente' && data && data < dataLocalISO();
-            const texto = etapa.status === 'concluida' ? `Concluída ${etapa.concluidaEm.split('-').reverse().join('/')}`
-                : data ? `${atrasada ? 'Atrasada · ' : 'Prevista '}${data.split('-').reverse().join('/')}` : `Após ${trilha.intervalos[etapa.numero - 1]} dias`;
-            return `<li class="${etapa.status === 'concluida' ? 'done' : (atrasada ? 'late' : '')}"><b>R${etapa.numero}</b><span>${escaparRevisaoHtml(texto)}</span>${etapa.status === 'concluida' ? '<span aria-label="Concluída">✓</span>' : ''}</li>`;
-        }).join('')}</ol>${etapaAtiva ? `<label class="topic-review-note">Nota desta revisão (opcional)<input class="cycle-input" id="topicReviewNote" maxlength="300" value="${escaparRevisaoHtml(etapaAtiva.notas || '')}" placeholder="Uma frase sobre o que ainda confunde"></label><div class="topic-review-grade"><button type="button" class="cycle-btn primary" onclick="avaliarTrilhaEspacoTopico('bom')">Lembrei bem</button><button type="button" class="cycle-btn" onclick="avaliarTrilhaEspacoTopico('fraco')">Ainda fraco</button></div>` : '<p>Trilha concluída. O histórico das etapas permanece aqui.</p>'}
-            ${etapaAtiva ? `<button type="button" class="cycle-btn" onclick="revisarCadernoEspacoTopico()">Revisar com o caderno</button>` : ''}<details class="topic-review-intervals"><summary>Ajustar intervalos deste assunto</summary><div>${trilha.intervalos.map((dias, index) => `<label>R${index + 1} após <input type="number" min="1" max="120" value="${dias}" data-trail-interval="${index}"> dias</label>`).join('')}</div><button type="button" class="cycle-btn" onclick="salvarIntervalosTrilhaEspacoTopico()">Salvar intervalos</button></details>`;
-        botao.hidden = true;
-    } else {
-        estado.innerHTML = '<div class="topic-workspace-review-status"><strong>Revisões ainda não iniciadas</strong><small>Uma etapa por vez. A próxima data é calculada quando você dá baixa.</small></div>';
-        botao.hidden = false;
-        botao.textContent = 'Iniciar revisões';
-    }
-    alternarAbaEspacoTopico(espacoTopicoAtual.aba, false);
-}
-
-function alternarAbaEspacoTopico(aba, atualizarSessao = true) {
-    if (!['visao', 'caderno', 'historico'].includes(aba) || !localizarEspacoTopico().topico) return;
-    if (espacoTopicoAtual.aba === 'caderno' && aba !== 'caderno') salvarCadernoPendente();
-    if (espacoTopicoAtual.aba === 'visao' && aba !== 'visao') salvarContextoEspacoTopico();
-    espacoTopicoAtual.aba = aba;
-    for (const [chave, painelId, tabId] of [['visao', 'topicWorkspaceOverview', 'topicWorkspaceTabOverview'], ['caderno', 'topicWorkspaceNotebook', 'topicWorkspaceTabNotebook'], ['historico', 'topicWorkspaceHistory', 'topicWorkspaceTabHistory']]) {
-        const ativo = chave === aba;
-        document.getElementById(painelId).hidden = !ativo;
-        const botao = document.getElementById(tabId);
-        botao.setAttribute('aria-selected', String(ativo));
-        botao.tabIndex = ativo ? 0 : -1;
-    }
-    if (aba === 'caderno') inicializarCadernoCapitulo(espacoTopicoAtual.materiaId, espacoTopicoAtual.topicoIndice);
-    if (atualizarSessao) sessionStorage.setItem('kingMasterOpenTopic', JSON.stringify({ materiaId: espacoTopicoAtual.materiaId, nome: espacoTopicoAtual.nome, aba }));
-}
-
-function atualizarContextoEspacoTopico(valor) {
-    const { topico } = localizarEspacoTopico();
-    if (!topico) return;
-    topico.contexto = String(valor).slice(0, 1500);
-    document.getElementById('topicWorkspaceContextStatus').textContent = 'Salvando…';
-    clearTimeout(temporizadorContextoTopico);
-    temporizadorContextoTopico = setTimeout(salvarContextoEspacoTopico, 650);
-}
-
-function salvarContextoEspacoTopico() {
-    if (!temporizadorContextoTopico) return;
-    clearTimeout(temporizadorContextoTopico);
-    temporizadorContextoTopico = null;
-    try {
-        saveAppData();
-        document.getElementById('topicWorkspaceContextStatus').textContent = 'Salvo automaticamente';
-    } catch {
-        document.getElementById('topicWorkspaceContextStatus').textContent = 'Não foi possível salvar';
-        showToast('Não foi possível salvar o contexto deste assunto.', true);
-    }
-}
-
-function agendarRevisaoEspacoTopico() {
-    const { materia, topico } = localizarEspacoTopico();
-    if (!topico) return;
-    iniciarTrilhaAssunto(materia, topico);
-    saveAppData(); renderizarRevisoes();
-    renderizarEspacoTopico();
-}
-
-function avaliarTrilhaEspacoTopico(resultado) {
-    const { topico } = localizarEspacoTopico();
-    const etapa = window.KingReviewTrailCore?.active(topico);
-    const revisao = appData.revisoesItems.find(item => item.origem === 'trilha' && String(item.topicId) === String(topico?.id) && Number(item.trilhaEtapa) === etapa?.numero);
-    if (revisao) darBaixaTrilha(revisao, resultado, document.getElementById('topicReviewNote')?.value || '');
-}
-
-function revisarCadernoEspacoTopico() {
-    const { topico } = localizarEspacoTopico();
-    const etapa = window.KingReviewTrailCore?.active(topico);
-    const revisao = appData.revisoesItems.find(item => item.origem === 'trilha' && String(item.topicId) === String(topico?.id) && Number(item.trilhaEtapa) === etapa?.numero);
-    if (revisao) window.KingNotebook?.openRecall(revisao.id);
-}
-
-function salvarIntervalosTrilhaEspacoTopico() {
-    const { topico } = localizarEspacoTopico();
-    if (!topico?.trilha) return;
-    const dias = [...document.querySelectorAll('#topicWorkspaceReviewState [data-trail-interval]')].map(input => Number(input.value));
-    if (dias.length !== topico.trilha.intervalos.length || dias.some(valor => !Number.isInteger(valor) || valor < 1 || valor > 120)) return showToast('Use de 1 a 120 dias em cada etapa.', true);
-    window.KingReviewTrailCore.setIntervals(topico, dias, dataLocalISO(), dataProvaParaTrilha());
-    const vinculo = localizarEspacoTopico();
-    sincronizarEspelhoTrilha(vinculo.materia, topico);
-    saveAppData(); renderizarEspacoTopico(); renderizarRevisoes();
-    showToast('Intervalos atualizados só neste assunto.');
-}
-
-function fecharEspacoTopico() {
-    salvarCadernoPendente();
-    salvarContextoEspacoTopico();
-    document.getElementById('topicNavSlot').hidden = true;
-    sessionStorage.removeItem('kingMasterOpenTopic');
-    espacoTopicoAtual.materiaId = null;
-    espacoTopicoAtual.topicoIndice = null;
-    espacoTopicoAtual.nome = '';
-    espacoTopicoAtual.aba = 'visao';
-    fecharCadernosDominio();
-    showSection('planejamento');
-}
-
-function localizarCadernoCapitulo() {
-    const materia = appData.cycleItems.find(item => String(item.id) === String(cadernoCapituloAtual.materiaId));
-    const topico = materia?.topicos?.[cadernoCapituloAtual.topicoIndice];
-    return { materia, topico };
-}
-
-function salvarAlteracoesCadernoCapitulo() {
-    if (temporizadorCadernoCapitulo) clearTimeout(temporizadorCadernoCapitulo);
-    temporizadorCadernoCapitulo = null;
-    const status = document.getElementById('chapterSaveState');
-    try {
-        saveAppData();
-        if (status) { status.textContent = 'Salvo'; status.classList.remove('is-saving'); }
-        renderizarListaPaginasCaderno();
-        renderizarMapaDominio();
-        return true;
-    } catch {
-        if (status) { status.textContent = 'Não foi possível salvar'; status.classList.remove('is-saving'); }
-        showToast('Não foi possível salvar o caderno. Tente novamente.', true);
-        return false;
-    }
-}
-
-function abrirCadernosMateria(materiaId, opcoes = {}) {
-    salvarCadernoPendente();
-    const materia = appData.cycleItems.find(item => String(item.id) === String(materiaId));
-    if (!materia) return;
-    cadernoCapituloAtual.materiaId = materia.id;
-    cadernoCapituloAtual.topicoIndice = null;
-    cadernoCapituloAtual.paginaId = null;
-    cadernoCapituloAtual.busca = opcoes.busca || '';
-    cadernoCapituloAtual.filtro = opcoes.filtro || 'todos';
-    cadernoCapituloAtual.limite = opcoes.limite || 12;
-    document.getElementById('chapterSearchInput').value = cadernoCapituloAtual.busca;
-    document.querySelector('.domain-center-subjects').hidden = true;
-    document.querySelectorAll('[data-chapter-filter]').forEach(botao => botao.setAttribute('aria-pressed', String(botao.dataset.chapterFilter === cadernoCapituloAtual.filtro)));
-    document.getElementById('chapterNotebook').hidden = true;
-    document.getElementById('chapterBrowser').hidden = false;
-    renderizarListaCapitulosCaderno();
-    document.getElementById('chapterBrowser').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function salvarCadernoPendente() {
-    if (temporizadorCadernoCapitulo) salvarAlteracoesCadernoCapitulo();
-}
-
-function filtrarCadernosCapitulos(valor = '') {
-    cadernoCapituloAtual.busca = normalizarRevisaoTexto(valor);
-    cadernoCapituloAtual.limite = 12;
-    renderizarListaCapitulosCaderno();
-}
-
-function definirFiltroCadernosCapitulos(filtro) {
-    if (!['todos', 'novo', 'andamento', 'revisar', 'dominado'].includes(filtro)) return;
-    cadernoCapituloAtual.filtro = filtro;
-    cadernoCapituloAtual.limite = 12;
-    document.querySelectorAll('[data-chapter-filter]').forEach(botao => botao.setAttribute('aria-pressed', String(botao.dataset.chapterFilter === filtro)));
-    renderizarListaCapitulosCaderno();
-}
-
-function mostrarMaisCadernosCapitulos() {
-    cadernoCapituloAtual.limite += 12;
-    renderizarListaCapitulosCaderno();
-}
-
-function abrirModalTema(themeId = '') {
-    const materia = appData.cycleItems.find(item => String(item.id) === String(cadernoCapituloAtual.materiaId));
-    if (!materia) return;
-    const theme = (materia.temas || []).find(item => item.id === themeId);
-    document.getElementById('themeModalTitle').textContent = theme ? 'Renomear tema' : 'Novo tema';
-    document.getElementById('themeEditId').value = theme?.id || '';
-    document.getElementById('themeName').value = theme?.nome || '';
-    document.getElementById('themeModal').classList.add('active');
-    document.getElementById('themeName').focus();
-}
-
-function salvarTema(event) {
-    event.preventDefault();
-    const materia = appData.cycleItems.find(item => String(item.id) === String(cadernoCapituloAtual.materiaId));
-    const nome = document.getElementById('themeName').value.trim().slice(0, 60);
-    const id = document.getElementById('themeEditId').value;
-    if (!materia || !nome) return;
-    if ((materia.temas || []).some(theme => theme.id !== id && window.KingTopicCore.key(theme.nome) === window.KingTopicCore.key(nome))) return showToast('Já existe um tema com esse nome.', true);
-    if (id) {
-        const theme = materia.temas.find(item => item.id === id);
-        if (!theme) return;
-        theme.nome = nome;
-    } else window.KingTopicCore.createTheme(materia, nome);
-    saveAppData(); fecharModal('themeModal'); renderizarListaCapitulosCaderno();
-    showToast('Tema salvo.');
-}
-
-function moverTema(themeId, direcao) {
-    const materia = appData.cycleItems.find(item => String(item.id) === String(cadernoCapituloAtual.materiaId));
-    const temas = (materia?.temas || []).sort((a, b) => a.ordem - b.ordem);
-    const indice = temas.findIndex(item => item.id === themeId);
-    const destino = indice + (direcao < 0 ? -1 : 1);
-    if (indice < 0 || destino < 0 || destino >= temas.length) return;
-    [temas[indice], temas[destino]] = [temas[destino], temas[indice]];
-    temas.forEach((theme, posicao) => { theme.ordem = posicao; });
-    saveAppData(); renderizarListaCapitulosCaderno();
-}
-
-function solicitarExclusaoTema(themeId) {
-    const materia = appData.cycleItems.find(item => String(item.id) === String(cadernoCapituloAtual.materiaId));
-    const theme = (materia?.temas || []).find(item => item.id === themeId);
-    if (!theme) return;
-    const quantidade = (materia.topicos || []).filter(item => item.temaId === themeId).length;
-    abrirModalDeletar('theme', `${materia.id}:${theme.id}`, 'Excluir este tema?', `${quantidade} ${quantidade === 1 ? 'assunto será movido' : 'assuntos serão movidos'} para Conteúdo geral. Nenhum assunto ou registro será apagado.`, 'Excluir tema');
-}
-
-function excluirTema(materiaId, themeId) {
-    const materia = appData.cycleItems.find(item => String(item.id) === String(materiaId));
-    if (!materia?.temas?.some(item => item.id === themeId)) return;
-    materia.topicos?.forEach(topico => { if (topico.temaId === themeId) topico.temaId = ''; });
-    materia.temas = materia.temas.filter(item => item.id !== themeId);
-    materia.temas.forEach((theme, ordem) => { theme.ordem = ordem; });
-    saveAppData(); renderizarListaCapitulosCaderno(); showToast('Tema excluído. Assuntos preservados em Conteúdo geral.');
-}
-
-function moverTopicoParaTema(themeId) {
-    const { materia, topico } = localizarEspacoTopico();
-    if (!materia || !topico || (themeId && !materia.temas?.some(theme => theme.id === themeId))) return;
-    topico.temaId = themeId || '';
-    saveAppData(); showToast('Assunto movido para o tema escolhido.');
-}
-
-function renderizarListaCapitulosCaderno() {
-    const materia = appData.cycleItems.find(item => String(item.id) === String(cadernoCapituloAtual.materiaId));
-    const lista = document.getElementById('chapterList');
-    if (!materia || !lista) return;
-    document.getElementById('chapterBrowserTitle').textContent = materia.subject || 'Capítulos';
-    const todos = materia.topicos || [];
-    const emAndamento = todos.filter(topico => [1, 2].includes(obterNivelDominioTopico(topico))).length;
-    const paraRevisar = todos.filter(topico => obterEstadoTopicoControle(materia, topico) === 'revisar').length;
-    document.getElementById('chapterBrowserSummary').textContent = `${todos.length} assuntos · ${emAndamento} em andamento · ${paraRevisar} para revisar`;
-    const topicos = (materia.topicos || []).map((topico, indice) => ({ topico, indice }))
-        .filter(({ topico }) => {
-            const estado = obterEstadoTopicoControle(materia, topico);
-            const nivel = obterNivelDominioTopico(topico);
-            const filtro = cadernoCapituloAtual.filtro;
-            return (!cadernoCapituloAtual.busca || normalizarRevisaoTexto(topico.nome).includes(cadernoCapituloAtual.busca))
-                && (filtro === 'todos' || (filtro === 'revisar' && estado === 'revisar') || (filtro === 'novo' && nivel === 0 && estado !== 'revisar') || (filtro === 'andamento' && [1, 2].includes(nivel) && estado !== 'revisar') || (filtro === 'dominado' && nivel === 3 && estado !== 'revisar'));
-        });
-    document.getElementById('chapterResultCount').textContent = `${topicos.length} ${topicos.length === 1 ? 'assunto' : 'assuntos'}`;
-    document.getElementById('chapterLoadMore').hidden = topicos.length <= cadernoCapituloAtual.limite;
-    const renderCard = ({ topico, indice }) => {
-        const paginas = Array.isArray(topico.caderno?.paginas) ? topico.caderno.paginas.length : 0;
-        const total = paginas + (topico.notas && !topico.cadernoMigrado ? 1 : 0);
-        const estado = obterEstadoTopicoControle(materia, topico);
-        const nivel = obterNivelDominioTopico(topico);
-        const rotulo = estado === 'revisar' ? 'Para revisar' : ['Não iniciado', 'Em estudo', 'Consolidando', 'Dominado'][nivel];
-        return `<button type="button" class="chapter-item" onclick="abrirEspacoTopico(${materia.id},${indice})"><span class="chapter-item-number">${String(indice + 1).padStart(2, '0')}</span><span class="chapter-item-copy"><strong>${escaparRevisaoHtml(topico.nome || 'Capítulo')}</strong><small>${total ? `${total} ${total === 1 ? 'página' : 'páginas'} no caderno` : 'Abrir espaço do assunto'}</small></span><span class="chapter-item-status is-${estado === 'revisar' ? 'revisar' : nivel}">${rotulo}</span><span class="chapter-item-arrow" aria-hidden="true">↗</span></button>`;
-    };
-    const pagina = topicos.slice(0, cadernoCapituloAtual.limite);
-    const themes = [{ id: '', nome: 'Conteúdo geral', ordem: -1 }, ...(materia.temas || []).sort((a, b) => a.ordem - b.ordem)];
-    lista.innerHTML = pagina.length ? themes.map((theme, themeIndex) => {
-        const itens = pagina.filter(({ topico }) => String(topico.temaId || '') === String(theme.id));
-        if (!itens.length) return '';
-        const todosDoTema = todos.filter(topico => String(topico.temaId || '') === String(theme.id));
-        const dominados = todosDoTema.filter(topico => obterNivelDominioTopico(topico) === 3).length;
-        const safeId = encodeURIComponent(String(theme.id)).replace(/'/g, '%27');
-        const actions = theme.id ? `<div class="chapter-theme-actions"><button type="button" onclick="abrirModalTema(decodeURIComponent('${safeId}'))">Renomear</button><button type="button" onclick="moverTema(decodeURIComponent('${safeId}'),-1)" ${themeIndex === 1 ? 'disabled' : ''}>Subir</button><button type="button" onclick="moverTema(decodeURIComponent('${safeId}'),1)" ${themeIndex === themes.length - 1 ? 'disabled' : ''}>Descer</button><button type="button" onclick="solicitarExclusaoTema(decodeURIComponent('${safeId}'))">Excluir tema</button></div>` : '';
-        return `<details class="chapter-theme-group" open><summary><strong>${escaparRevisaoHtml(theme.nome)}</strong><span>${dominados} de ${todosDoTema.length} dominados</span></summary>${actions}<div class="chapter-theme-items">${itens.map(renderCard).join('')}</div></details>`;
-    }).join('') : `<p class="chapter-page-empty">${materia.topicos?.length ? 'Nenhum capítulo encontrado. Tente outra busca.' : 'Esta matéria ainda não tem capítulos. Adicione-os ao editar a matéria.'}</p>`;
-}
-
-function abrirCadernoCapitulo(materiaId, topicoIndice) {
-    abrirEspacoTopico(materiaId, topicoIndice, 'caderno');
-}
-
-function inicializarCadernoCapitulo(materiaId, topicoIndice) {
-    salvarCadernoPendente();
-    const materia = appData.cycleItems.find(item => String(item.id) === String(materiaId));
-    const topico = materia?.topicos?.[topicoIndice];
-    if (!topico) return;
-    cadernoCapituloAtual.materiaId = materia.id;
-    cadernoCapituloAtual.topicoIndice = topicoIndice;
-    if (!topico.caderno || typeof topico.caderno !== 'object') topico.caderno = { paginas: [] };
-    if (!Array.isArray(topico.caderno.paginas)) topico.caderno.paginas = [];
-    if (String(topico.notas || '').trim() && !topico.cadernoMigrado) {
-        topico.caderno.paginas.push({ id: `legado-${Date.now()}`, titulo: 'Anotação anterior', texto: String(topico.notas).slice(0, 12000), criadoEm: Date.now(), atualizadoEm: Date.now() });
-        topico.cadernoMigrado = true;
-        salvarAlteracoesCadernoCapitulo();
-    }
-    if (!topico.caderno.paginas.some(pagina => pagina.id === cadernoCapituloAtual.paginaId)) cadernoCapituloAtual.paginaId = topico.caderno.paginas[0]?.id || null;
-    document.getElementById('chapterBrowser').hidden = true;
-    document.getElementById('topicWorkspaceNotebook').append(document.getElementById('chapterNotebook'));
-    document.getElementById('chapterNotebook').hidden = false;
-    document.getElementById('chapterNotebookSubject').textContent = 'ANOTAÇÕES DO ASSUNTO';
-    document.getElementById('chapterNotebookTitle').textContent = 'Meu caderno';
-    renderizarCadernoCapitulo();
-}
-
-function abrirModalRevisaoDoTopico() {
-    const { materia, topico } = localizarCadernoCapitulo();
-    if (!materia || !topico) return;
-    abrirModalRevisao();
-    const select = document.getElementById('revisaoMateria');
-    select.value = materia.subject;
-    obterSeletorMateriasRevisao().set([materia.id]);
-    atualizarAssuntosRevisao();
-    document.getElementById('revisaoAssunto').value = topico.nome;
-    document.getElementById('revisaoContextoTitulo').textContent = `${materia.subject} · ${topico.nome}`;
-}
-
-function renderizarRevisoesDoCaderno() {
-    const lista = document.getElementById('topicNotebookReviewsList');
-    const { materia, topico } = localizarCadernoCapitulo();
-    if (!lista || !materia || !topico) return;
-    const vinculadas = (appData.revisoesItems || []).filter(revisao => {
-        const vinculo = localizarCadernoDaRevisao(revisao);
-        return vinculo && String(vinculo.materia.id) === String(materia.id) && vinculo.indice === cadernoCapituloAtual.topicoIndice;
-    }).sort((a, b) => Number(b.criadoEm || b.id) - Number(a.criadoEm || a.id));
-    lista.innerHTML = vinculadas.length ? vinculadas.slice(0, 6).map(revisao => {
-        const data = revisao.dataAlvo ? revisao.dataAlvo.split('-').reverse().join('/') : 'Sem data';
-        const estado = revisao.dominadoEm ? 'Dominado' : revisao.status === 'revisado' ? 'Concluída' : revisao.status === 'fraco' ? 'Precisa reforçar' : 'Pendente';
-        return `<article class="topic-notebook-review-item"><div><strong>${escaparRevisaoHtml(estado)}</strong><span>${escaparRevisaoHtml(data)}${revisao.observacao ? ` · ${escaparRevisaoHtml(revisao.observacao)}` : ''}</span></div><button type="button" class="cycle-btn" onclick="abrirModalRevisao(${Number(revisao.id)})">Abrir revisão</button></article>`;
-    }).join('') + (vinculadas.length > 6 ? `<button type="button" class="cycle-btn" onclick="showSection('revisoes')">Ver todas as ${vinculadas.length} revisões</button>` : '')
-        : '<p class="topic-notebook-review-empty">Ainda não há revisão deste assunto. Se algo merecer retorno, marque em segundos e continue estudando.</p>';
-}
-
-function renderizarListaPaginasCaderno() {
-    const { topico } = localizarCadernoCapitulo();
-    const lista = document.getElementById('chapterPageList');
-    if (!lista) return;
-    const paginas = topico?.caderno?.paginas || [];
-    const contador = document.getElementById('chapterPageCount');
-    if (contador) contador.textContent = `${paginas.length} ${paginas.length === 1 ? 'página' : 'páginas'}`;
-    lista.innerHTML = paginas.length ? paginas.map(pagina => `<button type="button" class="chapter-page-button ${pagina.id === cadernoCapituloAtual.paginaId ? 'active' : ''}" data-chapter-page="${escaparRevisaoHtml(pagina.id)}" aria-current="${pagina.id === cadernoCapituloAtual.paginaId ? 'page' : 'false'}"><span>${escaparRevisaoHtml(pagina.titulo || 'Sem título')}</span><small>↗</small></button>`).join('') : '<p class="chapter-page-empty">Nenhuma página ainda. Crie a primeira para começar.</p>';
-}
-document.getElementById('chapterPageList')?.addEventListener('click', event => {
-    const button = event.target.closest('[data-chapter-page]');
-    if (button) selecionarPaginaCaderno(button.dataset.chapterPage);
-});
-
-function renderizarCadernoCapitulo() {
-    const { topico } = localizarCadernoCapitulo();
-    const editor = document.getElementById('chapterEditor');
-    renderizarListaPaginasCaderno();
-    renderizarRevisoesDoCaderno();
-    if (!editor) return;
-    const pagina = topico?.caderno?.paginas?.find(item => item.id === cadernoCapituloAtual.paginaId);
-    if (!pagina) { editor.innerHTML = '<div class="chapter-editor-empty"><span class="chapter-empty-mark" aria-hidden="true">✎</span><strong>Comece por uma ideia</strong><p>Escreva com suas palavras, guarde um exemplo ou transforme um texto em resumo com o Gemini.</p><div class="chapter-empty-actions"><button type="button" class="cycle-btn primary" onclick="criarPaginaCaderno()">Criar página</button><button type="button" class="cycle-btn" onclick="abrirResumoCaderno()">✦ Resumir texto</button></div></div>'; return; }
-    const data = new Date(pagina.atualizadoEm || pagina.criadoEm || Date.now()).toLocaleDateString('pt-BR');
-    editor.innerHTML = `<div class="chapter-editor-top"><span>Atualizada em ${data}</span><div><button type="button" onclick="alternarLeituraCaderno()">${cadernoModoLeitura ? 'Editar texto' : 'Modo leitura'}</button><button type="button" onclick="solicitarExclusaoPaginaCaderno()">Excluir página</button></div></div><label>TÍTULO<input id="chapterPageTitle" maxlength="90" value="${escaparRevisaoHtml(pagina.titulo || '')}" placeholder="Ex.: Resumo e exemplos" oninput="atualizarPaginaCaderno('titulo',this.value)"></label>${cadernoModoLeitura ? `<div class="chapter-reading" aria-label="Leitura com destaques">${htmlLeituraCaderno(pagina)}</div>` : `<label>ANOTAÇÕES<textarea id="chapterPageText" maxlength="12000" placeholder="Escreva com suas palavras: o que é importante lembrar? Como resolver? Qual foi sua dúvida?" oninput="atualizarPaginaCaderno('texto',this.value)" onmouseup="prepararDestaqueCaderno()" onkeyup="prepararDestaqueCaderno()">${escaparRevisaoHtml(pagina.texto || '')}</textarea></label><div id="chapterHighlightTools" class="chapter-highlight-tools" hidden><span>Marcar trecho selecionado</span><div>${['amarelo','verde','azul','rosa'].map(cor => `<button type="button" class="highlight-color ${cor}" onclick="salvarDestaqueCaderno('${cor}')" aria-label="Destacar em ${cor}" title="${cor}"></button>`).join('')}</div><label>Comentário <input id="chapterHighlightComment" class="cycle-input" maxlength="300" placeholder="Opcional"></label><button type="button" class="cycle-btn" onclick="abrirFlashcardDoDestaque()">Virar flashcard</button></div><div id="chapterHighlightFlashcard" class="chapter-highlight-flashcard" hidden><label>Pergunta<input id="chapterHighlightFront" class="cycle-input" maxlength="400"></label><label>Resposta<textarea id="chapterHighlightBack" class="cycle-input" maxlength="800"></textarea></label><button type="button" class="cycle-btn primary" onclick="salvarFlashcardDoDestaque()">Salvar flashcard</button></div>`}<p class="chapter-editor-hint">O texto é salvo automaticamente. Selecione um trecho para destacá-lo ou transformá-lo em flashcard.</p>`;
-}
-
-function htmlLeituraCaderno(pagina) {
-    const texto = String(pagina.texto || '');
-    const highlights = window.KingNotebookCore?.reanchorHighlights(texto, pagina.destaques || []).filter(item => !item.stale).sort((a, b) => a.inicio - b.inicio) || [];
-    let cursor = 0, html = '';
-    for (const item of highlights) {
-        if (item.inicio < cursor) continue;
-        html += escaparRevisaoHtml(texto.slice(cursor, item.inicio));
-        html += `<mark class="highlight-${['amarelo','verde','azul','rosa'].includes(item.cor) ? item.cor : 'amarelo'}" title="${escaparRevisaoHtml(item.comentario || '')}">${escaparRevisaoHtml(texto.slice(item.inicio, item.fim))}</mark>`;
-        cursor = item.fim;
-    }
-    return (html + escaparRevisaoHtml(texto.slice(cursor))).replace(/\n/g, '<br>') || '<p>Esta página ainda não tem texto.</p>';
-}
-
-function alternarLeituraCaderno() {
-    salvarCadernoPendente();
-    cadernoModoLeitura = !cadernoModoLeitura;
-    renderizarCadernoCapitulo();
-}
-
-function prepararDestaqueCaderno() {
-    const textarea = document.getElementById('chapterPageText');
-    const tools = document.getElementById('chapterHighlightTools');
-    if (!textarea || !tools) return;
-    const inicio = textarea.selectionStart, fim = textarea.selectionEnd;
-    const raw = textarea.value.slice(inicio, fim);
-    const leading = raw.length - raw.trimStart().length;
-    const trecho = raw.trim().slice(0, 600);
-    destaqueCadernoSelecao = trecho ? { inicio: inicio + leading, fim: inicio + leading + trecho.length, trecho } : null;
-    tools.hidden = !destaqueCadernoSelecao;
-}
-
-function salvarDestaqueCaderno(cor) {
-    const { topico } = localizarCadernoCapitulo();
-    const pagina = topico?.caderno?.paginas?.find(item => item.id === cadernoCapituloAtual.paginaId);
-    if (!pagina || !destaqueCadernoSelecao || !['amarelo','verde','azul','rosa'].includes(cor)) return;
-    if (!Array.isArray(pagina.destaques)) pagina.destaques = [];
-    pagina.destaques.push({ id: window.KingTopicCore.makeId('destaque'), ...destaqueCadernoSelecao, cor,
-        comentario: document.getElementById('chapterHighlightComment')?.value.trim().slice(0, 300) || '', criadoEm: Date.now() });
-    salvarAlteracoesCadernoCapitulo();
-    destaqueCadernoSelecao = null;
-    renderizarCadernoCapitulo();
-    showToast('Trecho destacado no caderno.');
-}
-
-function abrirFlashcardDoDestaque() {
-    if (!destaqueCadernoSelecao) return;
-    document.getElementById('chapterHighlightFlashcard').hidden = false;
-    document.getElementById('chapterHighlightFront').value = `O que é: ${destaqueCadernoSelecao.trecho.slice(0, 80)}?`;
-    document.getElementById('chapterHighlightBack').value = destaqueCadernoSelecao.trecho;
-}
-
-function salvarFlashcardDoDestaque() {
-    const { materia, topico } = localizarCadernoCapitulo();
-    if (!materia || !topico || !destaqueCadernoSelecao) return;
-    const candidate = window.KingFlashcardsCore?.normalizeCandidate({ front: document.getElementById('chapterHighlightFront').value, back: document.getElementById('chapterHighlightBack').value });
-    if (!candidate) return showToast('Escreva uma pergunta e uma resposta diferentes.', true);
-    const decks = appData.flashcards.decks;
-    let deck = decks.find(item => String(item.subjectId) === String(materia.id) && String(item.topicId) === String(topico.id));
-    if (!deck) {
-        deck = { id: window.KingTopicCore.makeId('deck'), name: `${materia.subject} · ${topico.nome}`.slice(0, 80), subjectId: String(materia.id), subjectIds: [String(materia.id)], topic: topico.nome, topicId: topico.id, createdAt: Date.now(), updatedAt: Date.now() };
-        decks.push(deck);
-    }
-    if (appData.flashcards.cards.some(item => item.deckId === deck.id && window.KingFlashcardsCore.key(item.front) === window.KingFlashcardsCore.key(candidate.front))) return showToast('Este flashcard já existe no deck.', true);
-    appData.flashcards.cards.push({ id: window.KingTopicCore.makeId('card'), deckId: deck.id, ...candidate, sourceLabel: 'Destaque do caderno', sourceNoteId: cadernoCapituloAtual.paginaId, createdAt: Date.now(), updatedAt: Date.now() });
-    saveAppData();
-    document.getElementById('chapterHighlightFlashcard').hidden = true;
-    showToast('Flashcard criado no deck deste assunto.');
-}
-
-function criarPaginaCaderno() {
-    salvarCadernoPendente();
-    const { topico } = localizarCadernoCapitulo();
-    if (!topico) return;
-    if (!topico.caderno || !Array.isArray(topico.caderno.paginas)) topico.caderno = { paginas: [] };
-    const pagina = { id: `pagina-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, titulo: 'Nova página', texto: '', criadoEm: Date.now(), atualizadoEm: Date.now() };
-    topico.caderno.paginas.push(pagina);
-    cadernoCapituloAtual.paginaId = pagina.id;
-    salvarAlteracoesCadernoCapitulo();
-    renderizarCadernoCapitulo();
-    document.getElementById('chapterPageTitle')?.select();
-}
-
-let resumoCadernoRequisicao = 0;
-function abrirResumoCaderno() {
-    const { topico } = localizarCadernoCapitulo();
-    if (!topico) return;
-    resumoCadernoRequisicao++;
-    document.getElementById('chapterSummarySource').value = '';
-    document.getElementById('chapterSummaryResult').value = '';
-    document.getElementById('chapterSummaryPreview').hidden = true;
-    document.getElementById('chapterSummaryStatus').textContent = '';
-    document.getElementById('chapterSummaryGenerate').disabled = false;
-    document.getElementById('chapterSummaryModal').classList.add('active');
-    document.getElementById('chapterSummarySource').focus();
-}
-
-function fecharResumoCaderno() {
-    resumoCadernoRequisicao++;
-    fecharModal('chapterSummaryModal');
-}
-
-async function gerarResumoCaderno() {
-    const fonte = document.getElementById('chapterSummarySource').value.trim();
-    const status = document.getElementById('chapterSummaryStatus');
-    if (fonte.length < 40) { status.textContent = 'Cole um texto com pelo menos 40 caracteres.'; return; }
-    const { materia, topico } = localizarCadernoCapitulo();
-    if (!topico) return;
-    const idRequisicao = ++resumoCadernoRequisicao;
-    const botao = document.getElementById('chapterSummaryGenerate');
-    botao.disabled = true;
-    document.getElementById('chapterSummaryPreview').hidden = true;
-    status.textContent = 'Gemini está preparando o resumo…';
-    try {
-        await window.kingGeminiReady;
-        if (!window.kingGemini?.summarizeText) throw new Error('Gemini indisponível. Verifique sua conexão e tente novamente.');
-        const resultado = await window.kingGemini.summarizeText({ text: fonte, subject: materia.subject, topic: topico.nome });
-        if (idRequisicao !== resumoCadernoRequisicao) return;
-        document.getElementById('chapterSummaryResult').value = resultado;
-        document.getElementById('chapterSummaryPreview').hidden = false;
-        status.textContent = 'Confira o resumo antes de adicionar.';
-    } catch (erro) {
-        if (idRequisicao === resumoCadernoRequisicao) status.textContent = erro?.message || 'Não foi possível gerar o resumo. Tente novamente.';
-    } finally {
-        if (idRequisicao === resumoCadernoRequisicao) botao.disabled = false;
-    }
-}
-
-function salvarResumoNoCaderno() {
-    const texto = document.getElementById('chapterSummaryResult').value.trim();
-    const status = document.getElementById('chapterSummaryStatus');
-    if (!texto) { status.textContent = 'O resumo está vazio.'; return; }
-    const { topico } = localizarCadernoCapitulo();
-    if (!topico || !document.getElementById('chapterSummaryModal').classList.contains('active')) return;
-    salvarCadernoPendente();
-    if (!topico.caderno || !Array.isArray(topico.caderno.paginas)) topico.caderno = { paginas: [] };
-    const agora = Date.now();
-    const pagina = { id: `resumo-${agora}-${Math.random().toString(36).slice(2, 8)}`, titulo: 'Resumo com Gemini', texto: texto.slice(0, 12000), criadoEm: agora, atualizadoEm: agora };
-    topico.caderno.paginas.push(pagina);
-    cadernoCapituloAtual.paginaId = pagina.id;
-    try {
-        if (!salvarAlteracoesCadernoCapitulo()) throw new Error('Falha ao salvar');
-        renderizarCadernoCapitulo();
-        fecharResumoCaderno();
-        showToast('Resumo adicionado ao caderno.');
-    } catch {
-        topico.caderno.paginas = topico.caderno.paginas.filter(item => item.id !== pagina.id);
-        status.textContent = 'Não foi possível salvar o resumo. Tente novamente.';
-    }
-}
-
-function selecionarPaginaCaderno(paginaId) {
-    salvarCadernoPendente();
-    const { topico } = localizarCadernoCapitulo();
-    if (!topico?.caderno?.paginas?.some(pagina => pagina.id === paginaId)) return;
-    cadernoCapituloAtual.paginaId = paginaId;
-    renderizarCadernoCapitulo();
-}
-
-function atualizarPaginaCaderno(campo, valor) {
-    if (!['titulo', 'texto'].includes(campo)) return;
-    const { topico } = localizarCadernoCapitulo();
-    const pagina = topico?.caderno?.paginas?.find(item => item.id === cadernoCapituloAtual.paginaId);
-    if (!pagina) return;
-    pagina[campo] = String(valor).slice(0, campo === 'titulo' ? 90 : 12000);
-    pagina.atualizadoEm = Date.now();
-    const status = document.getElementById('chapterSaveState');
-    if (status) { status.textContent = 'Salvando…'; status.classList.add('is-saving'); }
-    if (temporizadorCadernoCapitulo) clearTimeout(temporizadorCadernoCapitulo);
-    temporizadorCadernoCapitulo = setTimeout(salvarAlteracoesCadernoCapitulo, 650);
-}
-
-function solicitarExclusaoPaginaCaderno() {
-    const { topico } = localizarCadernoCapitulo();
-    if (!topico?.caderno?.paginas?.some(pagina => pagina.id === cadernoCapituloAtual.paginaId)) return;
-    const id = `${cadernoCapituloAtual.materiaId}:${cadernoCapituloAtual.topicoIndice}:${cadernoCapituloAtual.paginaId}`;
-    abrirModalDeletar('chapterPage', id, 'Excluir esta página?', 'A anotação desta página será apagada. As outras páginas do capítulo continuarão intactas.', 'Excluir página');
-}
-
-function excluirPaginaCaderno(id) {
-    const [materiaId, indiceTexto, ...partesId] = String(id).split(':');
-    const topico = appData.cycleItems.find(item => String(item.id) === materiaId)?.topicos?.[Number(indiceTexto)];
-    if (!topico?.caderno?.paginas) return;
-    const paginaId = partesId.join(':');
-    topico.caderno.paginas = topico.caderno.paginas.filter(pagina => pagina.id !== paginaId);
-    if (cadernoCapituloAtual.paginaId === paginaId) cadernoCapituloAtual.paginaId = topico.caderno.paginas[0]?.id || null;
-    salvarAlteracoesCadernoCapitulo();
-    renderizarCadernoCapitulo();
-    window.KingLibrary?.render?.();
-    showToast('Página excluída do caderno.');
-}
-
-function voltarAosCapitulos() {
-    salvarCadernoPendente();
-    document.getElementById('chapterNotebook').hidden = true;
-    const materiaId = espacoTopicoAtual.materiaId;
-    const opcoes = { busca: cadernoCapituloAtual.busca, filtro: cadernoCapituloAtual.filtro, limite: cadernoCapituloAtual.limite };
-    fecharEspacoTopico();
-    alternarAbasHub('dominio');
-    if (materiaId != null) abrirCadernosMateria(materiaId, opcoes);
-}
-
-function fecharCadernosDominio() {
-    salvarCadernoPendente();
-    document.getElementById('chapterBrowser').hidden = true;
-    document.getElementById('chapterNotebook').hidden = true;
-    document.querySelector('.domain-center-subjects').hidden = false;
-    cadernoCapituloAtual.materiaId = null;
-    cadernoCapituloAtual.topicoIndice = null;
-    cadernoCapituloAtual.paginaId = null;
-}
-
-window.addEventListener('pagehide', () => { salvarCadernoPendente(); salvarContextoEspacoTopico(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { salvarCadernoPendente(); salvarContextoEspacoTopico(); } });
-
-function renderizarMapaDominio() {
-    const container = document.getElementById('mapaContainer');
-    if (!container) return;
-    const estatisticas = document.getElementById('domainCenterStats');
-    const itens = appData.cycleItems.flatMap(materia => (materia.topicos || []).map(topico => ({ estado: obterEstadoTopicoControle(materia, topico), nivel: obterNivelDominioTopico(topico) })));
-    const totais = { novo: 0, aprendendo: 0, consolidando: 0, dominado: 0, revisar: 0 };
-    itens.forEach(item => { totais[['novo', 'aprendendo', 'consolidando', 'dominado'][item.nivel]]++; if (item.estado === 'revisar') totais.revisar++; });
-    const total = itens.length;
-    const pctGeral = total ? Math.round(totais.dominado / total * 100) : 0;
-    document.getElementById('global-mapa-pct').textContent = `${pctGeral}%`;
-    estatisticas.innerHTML = [
-        ['revisar', 'Revisar agora', 'Pendências de revisão'],
-        ['novo', 'Não iniciados', 'Prontos para começar'],
-        ['aprendendo', 'Em estudo', 'Construindo a base'],
-        ['consolidando', 'Consolidando', 'Falta praticar mais'],
-        ['dominado', 'Dominados', 'Já conquistados']
-    ].map(([chave, rotulo, detalhe]) => `<article class="domain-center-stat is-${chave}"><span>${rotulo}</span><strong>${totais[chave]}</strong><small>${detalhe}</small></article>`).join('');
-    if (!appData.cycleItems.length) {
-        container.innerHTML = '<div class="domain-center-empty"><strong>Comece com uma matéria</strong><p>Seus dados de estudo e domínio aparecerão aqui, sem precisar cadastrar nada duas vezes.</p><button type="button" class="cycle-btn primary" onclick="alternarAbasHub(\'ciclo\');abrirModalCiclo()">Adicionar matéria</button></div>';
-        return;
-    }
-    container.innerHTML = appData.cycleItems.map(materia => {
-        const topicos = materia.topicos || [];
-        const concluidos = topicos.filter(topico => obterNivelDominioTopico(topico) === 3).length;
-        const revisoes = topicos.filter(topico => obterEstadoTopicoControle(materia, topico) === 'revisar').length;
-        const pct = topicos.length ? Math.round(concluidos / topicos.length * 100) : 0;
-        const cor = corSegura(materia.color);
-        const nomeMateria = escaparRevisaoHtml(materia.subject || 'Matéria');
-        const cadernosIniciados = topicos.filter(topico => (topico.caderno?.paginas?.length || 0) > 0 || Boolean(topico.notas && !topico.cadernoMigrado)).length;
-        const distribuicao = [0, 1, 2, 3].map(nivel => topicos.filter(topico => obterNivelDominioTopico(topico) === nivel).length);
-        const segmentos = distribuicao.map((quantidade, nivel) => quantidade ? `<span class="is-level-${nivel}" style="flex:${quantidade}" title="${['Não iniciados','Em estudo','Consolidando','Dominados'][nivel]}: ${quantidade}"></span>` : '').join('');
-        return `<article class="domain-center-subject" style="--subject-color:${cor}"><div class="domain-center-subject-head"><div><strong>${nomeMateria}</strong><small>${concluidos} de ${topicos.length} tópicos dominados${revisoes ? ` · ${revisoes} para revisar` : ''} · ${cadernosIniciados} ${cadernosIniciados === 1 ? 'caderno iniciado' : 'cadernos iniciados'}</small></div><b>${pct}%</b></div><div class="domain-center-distribution" role="img" aria-label="${nomeMateria}: ${distribuicao[0]} não iniciados, ${distribuicao[1]} em estudo, ${distribuicao[2]} consolidando e ${distribuicao[3]} dominados">${segmentos || '<span class="is-empty"></span>'}</div><div><button type="button" onclick="abrirCadernosMateria(${materia.id})">Ver capítulos e cadernos <span aria-hidden="true">↗</span></button><button type="button" onclick="editarMateriaCiclo(${materia.id})">Editar matéria</button></div></article>`;
-    }).join('');
-}
-
-document.addEventListener('keydown', event => {
-    const digitando = event.target instanceof HTMLElement && (event.target.matches('input, textarea, select') || event.target.isContentEditable);
-    if (event.altKey && event.key.toLowerCase() === 'r' && !digitando) {
-        event.preventDefault();
-        abrirModalRevisao();
-        return;
-    }
-    if (event.key !== 'Escape') return;
-    document.querySelectorAll('.modal-overlay.active').forEach(modal => {
-        if (modal.dataset.keepOpen === 'true') adiarRegistroSessao();
-        else modal.classList.remove('active');
-    });
-    if (document.getElementById('settingsPanel')?.classList.contains('active')) toggleSettings();
-});
 document.querySelectorAll('.modal-overlay').forEach(overlay => overlay.addEventListener('mousedown', event => {
     if (event.target === overlay && overlay.dataset.keepOpen !== 'true') {
         overlay.classList.remove('active');
@@ -7189,18 +5324,4 @@ restoreTimerSession();
 }, { timeout: 1500 });
 atualizarIndicadoresNavegacao();
 const secaoInicial = sessionStorage.getItem('kingMasterActiveSection');
-try {
-    const anterior = JSON.parse(sessionStorage.getItem('kingMasterOpenTopic') || 'null');
-    const materia = appData.cycleItems.find(item => String(item.id) === String(anterior?.materiaId));
-    const indice = materia?.topicos?.findIndex(topico => topico.nome === anterior?.nome) ?? -1;
-    if (indice >= 0) {
-        espacoTopicoAtual.materiaId = materia.id;
-        espacoTopicoAtual.topicoIndice = indice;
-        espacoTopicoAtual.nome = anterior.nome;
-        espacoTopicoAtual.aba = ['visao', 'caderno', 'historico'].includes(anterior.aba) ? anterior.aba : 'visao';
-        document.getElementById('topicNavSlot').hidden = false;
-        document.getElementById('topicNavTitle').textContent = anterior.nome;
-        document.getElementById('topicNavSubject').textContent = materia.subject;
-    }
-} catch { sessionStorage.removeItem('kingMasterOpenTopic'); }
 showSection(document.getElementById(secaoInicial)?.classList.contains('content-section') ? secaoInicial : 'dashboard');

@@ -162,3 +162,23 @@ html body > main > * { width: 100%; box-sizing: border-box; }
 html[data-visual] .ai-qg-send { background: var(--accent-color); color: var(--accent-on-solid); }
 body:has(.ai-qg-panel.open) .mobile-dock { display: none; }
 .motivation-quote-mark, .streak-day-symbol { color: var(--text-muted); }
+
+/* 9. Campos e janelas: folha que sobe no tablet, centro no computador */
+.qg-btn.danger { background: var(--bad); color: #fff; }
+[data-theme="dark"] .qg-btn.danger { color: #2a0803; }
+.qg-btn[disabled] { opacity: .5; cursor: default; }
+[data-subject-color="linguagens"] .qg-btn.subject { color: #201600; }
+.qg-input { width: 100%; min-height: 46px; padding: 8px 12px; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--qg-up); color: var(--text-main); font: inherit; }
+textarea.qg-input { min-height: 96px; resize: vertical; line-height: 1.5; }
+.king-modal.modal-overlay { z-index: 1600; align-items: center; padding: 0; }
+.king-modal .modal-box { position: relative; width: min(640px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; padding: 26px; border: 1px solid var(--border-color); border-radius: 22px; background: var(--bg-body); color: var(--text-main); text-align: left; }
+.king-modal.wide .modal-box { width: min(860px, calc(100vw - 24px)); }
+.king-modal h2 { margin: 0 48px 16px 0; font-size: 1.5rem; }
+.king-modal-footer { position: sticky; bottom: -26px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin: 18px -26px -26px; padding: 14px 26px 22px; background: var(--bg-body); }
+@media (max-width: 1100px) {
+    .king-modal.modal-overlay { align-items: flex-end; }
+    .king-modal .modal-box, .king-modal.wide .modal-box { width: 100vw; max-height: 90dvh; border-radius: 22px 22px 0 0; border-width: 1px 0 0; animation: qg-up .28s ease-out; }
+    .king-modal-footer { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .king-modal .modal-box { animation: none !important; } }
+html[data-a11y-motion="reduced"] .king-modal .modal-box, html[data-a11y-motion="off"] .king-modal .modal-box { animation: none !important; }

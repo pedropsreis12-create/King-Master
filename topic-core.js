@@ -58,6 +58,7 @@
         for (const item of data.cadernoErrosItems || []) changed += linkRecord(data, item, item.materia, item.assunto);
         for (const item of data.practiceSessions || []) changed += linkRecord(data, item, item.subjectId || item.subject, item.topic);
         for (const deck of data.flashcards?.decks || []) changed += linkRecord(data, deck, deck.subjectId || deck.subjectIds?.[0], deck.topic);
+        changed += (typeof globalThis !== 'undefined' && globalThis.KingChecklistCore?.upgrade?.(data)) || 0;
         return changed;
     }
     function renameLinked(data, subject, topic, oldName, newName) {

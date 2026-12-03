@@ -144,7 +144,7 @@
                 if (result) gate = `<p class="tr-gate ${result.approved ? 'ok' : 'bad'}">${result.approved ? `${esc(topic.nome)}: concluído.${Check.next(subject) ? ` Próximo: <b>${esc(Check.next(subject).nome)}</b>.` : ''}` : `Faltou chegar em ${Check.GATE}%. Reestude e refaça.`}</p>`;
             }
             r.onFinish?.(sum, r.answers);
-            saveAppData(); window.KingChecklist?.render(); window.KingProgress?.refresh?.();
+            saveAppData(); window.KingMaterias?.render(); window.KingProgress?.refresh?.();
         }
         const wrong = r.entries.filter((e, i) => r.answers[i] && !r.answers[i].skipped && !r.answers[i].ok);
         r.node.innerHTML = `<div class="tr-body tr-end"><h2>${sum.total ? `${sum.hits} de ${sum.total} · ${sum.pct}%` : 'Nenhuma questão respondida'}</h2>${gate}${sum.total ? `<p class="king-muted">${mmss(sum.seconds / sum.total)} por questão, em média.</p><ul class="tr-topics">${sum.topics.map(t => `<li><span>${esc(t.name)}</span><b>${t.hits}/${t.total}</b></li>`).join('')}</ul>` : ''}<div class="king-row">${wrong.length ? `<button type="button" class="cycle-btn" data-do="redo">Refazer ${wrong.length === 1 ? 'a errada' : `as ${wrong.length} erradas`}</button>` : ''}<button type="button" class="cycle-btn primary" data-do="close">Concluir</button></div></div>`;
@@ -190,7 +190,7 @@
 
     /* ---------- verificação e diagnóstico a partir de Matérias ---------- */
     async function openTopic(subjectId, topicId, action) {
-        const { subject, topic } = window.KingChecklist.find(subjectId, topicId);
+        const { subject, topic } = window.KingMaterias.find(subjectId, topicId);
         if (!topic) return;
         if (action === 'diagnose') return diagnose(subject, topic);
         showToast('Separando as questões…');

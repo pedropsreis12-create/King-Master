@@ -112,7 +112,6 @@
         try { saveAppData(); } catch { Object.assign(appData, before); showToast('Não foi possível salvar a revisão. Tente de novo.', true); return true; }
         resetState();
         renderizarRevisoes();
-        if (document.getElementById('topic-workspace')?.classList.contains('active')) renderizarEspacoTopico();
         showToast(result.mastered ? `Dominado: ${item.assunto} saiu da fila.` : `Próxima revisão: ${new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR')}.`);
         return true;
     }

@@ -59,7 +59,7 @@
             window.KingSchedule.goCurrentWeek();
             window.KingSchedule.startBlock(block.id);
         } else if (free) { document.getElementById('inputHours').value = Math.floor(item.min / 60); document.getElementById('inputMinutes').value = item.min % 60; document.getElementById('inputSeconds').value = 0; sincronizarTempo(); }
-        window.KingStudyTimer.study(subject.id, item.topicId, item.tipo);
+        window.KingEstudo.study(subject.id, item.topicId, item.tipo);
     }
 
     /* ---------- Fechar o dia ---------- */
@@ -85,7 +85,7 @@
             const item = plan.itens.find(entry => entry.id === event.target.closest('[data-id]')?.dataset.id);
             if (!item) return;
             if (event.target.matches('[data-min]')) item.min = Math.max(5, Math.min(300, Number(event.target.value) || 50));
-            else if (event.target.value) { const [subjectId, topicId] = event.target.value.split('|'), found = window.KingChecklist.find(subjectId, topicId); Object.assign(item, { subjectId: found.subject.id, topicId: found.topic.id, nome: found.topic.nome }); draw(); }
+            else if (event.target.value) { const [subjectId, topicId] = event.target.value.split('|'), found = window.KingMaterias.find(subjectId, topicId); Object.assign(item, { subjectId: found.subject.id, topicId: found.topic.id, nome: found.topic.nome }); draw(); }
         });
         node.addEventListener('click', event => {
             const later = event.target.closest('[data-later]');

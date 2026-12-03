@@ -1,0 +1,30 @@
+/* Força da memória: cai depressa no começo e devagar depois de cada revisão bem feita. Sem tela. */
+(function (root, factory) { const api = factory(root); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingMemoriaCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, root => {
+    const DAY = 86400000, FIRST = 7, STRONG = 70, WEAK = 45;
+    const START = { facil: 1, esforco: .92, esqueci: .6 };
+    const at = iso => iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).getTime() : 0;
+    /* Último contato e última revisão de um conteúdo, com o intervalo que está valendo. */
+    function last(topic, reviews = [], history = []) {
+        const mine = reviews.filter(item => String(item.topicId || '') === String(topic.id));
+        let review = null;
+        for (const item of mine) for (const entry of item.historicoRevisoes || []) if (START[entry.acao] && entry.em > (review?.em || 0)) review = { em: entry.em, answer: entry.acao, interval: Number(entry.proximo) || Number(item.intervaloDias) || FIRST };
+        let study = Number(topic.ultimoEstudoEm) || 0;
+        for (const item of history) if (String(item.topicId || '') === String(topic.id)) study = Math.max(study, at(item.dataISO) || 0);
+        return { review, study };
+    }
+    /* t = dias desde o contato; S = intervalo. No dia da revisão a força está em 70%. */
+    const curve = (days, interval) => 1 / (1 + .43 * Math.max(0, days) / Math.max(1, interval));
+    function strength(topic, { reviews = [], history = [], now = Date.now() } = {}) {
+        const { review, study } = last(topic, reviews, history), moment = Math.max(review?.em || 0, study);
+        if (!moment) return null;
+        const questions = Number(topic.questoes) || 0, accuracy = questions ? Math.min(1, (Number(topic.acertos) || 0) / questions) : .75;
+        // Estudar de novo depois da revisão recupera parte do que se perdeu.
+        const start = review && review.em >= study - DAY ? START[review.answer] * (.85 + .15 * accuracy) : .65 + .35 * accuracy;
+        const interval = review ? review.answer === 'esqueci' ? 3 : Math.max(3, review.interval) : FIRST;
+        return Math.round(Math.max(0, Math.min(1, start * curve((now - moment) / DAY, interval))) * 100);
+    }
+    const band = value => value == null ? '' : value >= STRONG ? 'forte' : value >= WEAK ? 'esfriando' : 'esquecendo';
+    /* Próxima revisão marcada para o conteúdo. */
+    const due = (topic, reviews = []) => reviews.filter(item => String(item.topicId || '') === String(topic.id) && ['pendente', 'fraco'].includes(item.status) && item.dataAlvo).map(item => item.dataAlvo).sort()[0] || '';
+    return { STRONG, WEAK, FIRST, curve, strength, band, due, last };
+});

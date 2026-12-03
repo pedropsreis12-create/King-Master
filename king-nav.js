@@ -7,8 +7,7 @@
         revisoes: [['revisoes', 'Sessão do dia'], ['caderno-erros', 'Caderno de Erros'], ['flashcards', 'Flashcards']],
         historico: [['historico', 'Desempenho']]
     };
-    const EXTRA = { 'topic-workspace': 'planejamento', 'caderno-central': 'planejamento' };
-    const groupOf = section => Object.keys(GROUPS).find(id => GROUPS[id].some(([name]) => name === section)) || EXTRA[section] || '';
+    const groupOf = section => Object.keys(GROUPS).find(id => GROUPS[id].some(([name]) => name === section)) || '';
     const bar = document.getElementById('kingSubnav');
     function sync(section) {
         const group = groupOf(section);
@@ -34,7 +33,6 @@
         cronograma: [['Montar a semana', () => window.KingSchedule.organizeCurrentWeek()]],
         agendamento: [['Importar compromissos', () => window.KingAgenda.openImport()]],
         planejamento: [['Ler edital', () => window.KingSubjectLab.openSyllabus()]],
-        'topic-workspace': [['Treinar 10 questões', () => iniciarTreinoEspacoTopico()], ['Resumir o caderno', () => { alternarAbaEspacoTopico('caderno'); gerarResumoCaderno(); }]],
         'question-timer': [['Importar prova em PDF', () => window.KingExamImport.open()]],
         flashcards: [['Criar flashcards', () => document.getElementById('flashGenerateOpen').click()]],
         simulados: [['Criar simulado', () => window.KingMockExams.openSetup()]],
@@ -44,7 +42,7 @@
     function open() {
         const section = document.querySelector('.content-section.active')?.id || '', actions = AI[section] || [];
         if (!actions.length) return toggleIaQg();
-        const label = Object.values(GROUPS).flat().find(([id]) => id === section)?.[1] || document.getElementById('topicWorkspaceTitle')?.textContent || '';
+        const label = Object.values(GROUPS).flat().find(([id]) => id === section)?.[1] || '';
         const node = window.KingUI.modal('aiHubModal', `IA · ${label}`, `<div class="ai-hub">${actions.map(([name], i) => `<button type="button" class="cycle-btn" data-i="${i}">${window.KingUI.esc(name)}</button>`).join('')}<button type="button" class="cycle-btn" data-chat>Conversar</button></div><p class="king-muted">Você confere tudo antes de salvar.</p>`);
         node.addEventListener('click', event => {
             const button = event.target.closest('button');
@@ -91,7 +89,7 @@
         else { pill.removeAttribute('data-subject-color'); pill.style.removeProperty('--c'); }
         pill.hidden = false;
     }
-    pill.addEventListener('click', () => { showSection('dashboard'); document.querySelector('.timer-hero')?.scrollIntoView({ block: 'center' }); });
+    pill.addEventListener('click', () => window.KingEstudo.start());
     setInterval(drawTimer, 1000);
     drawTimer();
 

@@ -1,51 +1,162 @@
-/* Matérias no formato de checklist: leitura do checklist, tempos, status e portão dos 70%. */
-(function (root, factory) { const api = factory(); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingChecklistCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+/* Árvore matéria → conteúdo → assunto: leitura do checklist, migração, tempos, situação e portão dos 70%.
+   O conteúdo guarda só o que o aluno mudou; nomes, ícones e bancos vêm de checklist-data.js. */
+(function (root, factory) { const api = factory(root); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingChecklistCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, root => {
     const key = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').trim();
-    const GATE = 70, MIN_QUESTIONS = 5;
+    const GATE = 70, MIN_QUESTIONS = 5, VERSION = 2;
     const TYPES = { teoria: 'Teoria', questoes: 'Questões', revisao: 'Revisão' };
     const STATUS = { pendente: 'Pendente', estudo: 'Em estudo', concluido: 'Concluído', dominado: 'Dominado' };
-    /* "# Matéria|área|cor", "Conteúdo @banco: t1; t2" e, no checklist colado, "- tópico" em linhas próprias. */
+    /* id, nome, cor, área, nomes que entram nesta matéria */
+    const SUBJECTS = [
+        ['matematica', 'Matemática', '#1d5fd1', 'matematica', /matem|algebra|geometria/], ['fisica', 'Física', '#ee4130', 'natureza', /^fisica/],
+        ['quimica', 'Química', '#7b3fd1', 'natureza', /quimica/], ['biologia', 'Biologia', '#1f9d4d', 'natureza', /biolog/],
+        ['historia', 'História', '#bf7a1c', 'humanas', /histor/], ['geografia', 'Geografia', '#e0437d', 'humanas', /geogra/],
+        ['filosofia', 'Filosofia', '#ee7a1a', 'humanas', /filoso/], ['sociologia', 'Sociologia', '#7a4a2b', 'humanas', /sociol/],
+        ['linguagens', 'Linguagens', '#f2b705', 'linguagens', /lingua|portugues|literat|gramat|ingles|espanhol|^artes?$|interpreta|educacao fisica/], ['redacao', 'Redação', '#9a45c9', 'linguagens', /redac/]
+    ];
+    function subjectKey(name) {
+        const text = key(name);
+        if (/educacao fisica/.test(text)) return 'linguagens';
+        return SUBJECTS.find(entry => entry[4].test(text))?.[0] || '';
+    }
+    const hash = text => { let x = 5381; for (const c of key(text)) x = (x * 33 ^ c.codePointAt(0)) >>> 0; return x.toString(36); };
+
     function parse(text) {
-        const subjects = []; let subject = null, content = null;
+        const subjects = []; let subject = null;
         for (const raw of String(text || '').split(/\r?\n/)) {
             const line = raw.trim();
             if (!line) continue;
-            if (line.startsWith('#')) { const [name, area = '', color = ''] = line.replace(/^#+/, '').split('|').map(part => part.trim()); subject = name ? { name: name.slice(0, 50), area, color, contents: [] } : null; if (subject) subjects.push(subject); content = null; continue; }
-            if (!subject) continue;
-            const item = /^(?:[-•*–]|\[[ xX]?\]|☐)\s*(.+)$/.exec(line);
-            if (item && content) { content.topics.push(item[1].trim().slice(0, 100)); continue; }
-            const match = /^(.*?)(?:\s+@([\w.,]+))?(?::\s*(.*;.*|[^:]*))?$/.exec(item ? item[1] : line);
-            let name = match[1], rest = match[3];
-            // "Geometria espacial: prismas @x: a; b" — os dois-pontos do nome ficam no nome.
-            if (!match[2] && line.includes('@')) { const at = /^(.*)\s+@([\w.,]+)(?::\s*(.*))?$/.exec(line); if (at) { name = at[1]; match[2] = at[2]; rest = at[3]; } }
-            content = { name: name.trim().slice(0, 100), banks: match[2] ? match[2].split(',').filter(Boolean) : [], topics: String(rest || '').split(';').map(part => part.trim().slice(0, 100)).filter(Boolean) };
-            if (content.name) subject.contents.push(content);
+            if (line.startsWith('#')) { subject = { name: line.replace(/^#+/, '').trim(), contents: [] }; subject.key = subjectKey(subject.name); subjects.push(subject); continue; }
+            const [name, icon = '', banks = '', topics = ''] = line.split('|').map(part => part.trim());
+            if (!subject || !name) continue;
+            const base = `${subject.key.slice(0, 3)}-${String(subject.contents.length + 1).padStart(2, '0')}`;
+            subject.contents.push({ base, name, icon, banks: banks ? banks.split(',') : [], items: topics.split(';').map(part => part.trim()).filter(Boolean).map((item, i) => ({ id: `${base}.${i + 1}`, nome: item })) });
         }
-        return subjects.filter(entry => entry.contents.length);
+        return subjects;
     }
-    /* Junta sem apagar: cria o que falta e põe na ordem do checklist; o que é do aluno fica no fim. */
-    function merge(cycleItems, list, makeId) {
-        const added = { subjects: 0, contents: 0, topics: 0 };
-        for (const entry of list) {
-            let subject = cycleItems.find(item => key(item.subject) === key(entry.name));
-            if (!subject) {
-                subject = { id: makeId.number(), color: entry.color || '#1c7ed6', subject: entry.name, area: entry.area || '', schedule: { icon: '●', priority: 2, weeklyBlocks: 0, consecutive: false }, targetMin: 0, executedMin: 0, temas: [], topicos: [], questoes: 0, acertos: 0, erros: 0 };
-                cycleItems.push(subject); added.subjects++;
+    let cached = null, cachedText = null;
+    function list() {
+        if (cachedText !== root.KingChecklistText) { cachedText = root.KingChecklistText; cached = parse(cachedText); list.byBase = new Map(cached.flatMap(subject => subject.contents.map(content => [content.base, content]))); }
+        return cached || [];
+    }
+    const base = topic => { list(); return topic?.base ? list.byBase?.get(topic.base) : null; };
+    const icon = topic => base(topic)?.icon || '';
+    const banks = topic => base(topic)?.banks || topic?.bancos || [];
+    /* Assuntos do conteúdo: os prontos, na ordem, mais os do aluno. */
+    function items(topic) {
+        const saved = topic?.itens || [], ready = base(topic)?.items || [], ids = new Set(ready.map(item => item.id));
+        return [...ready.map(item => ({ ...item, feito: false, ...saved.find(entry => entry.id === item.id), nome: item.nome, pronto: true })), ...saved.filter(item => !ids.has(item.id))];
+    }
+    function setItem(topic, id, changes) {
+        const item = items(topic).find(entry => entry.id === id);
+        if (!item) return null;
+        topic.itens = Array.isArray(topic.itens) ? topic.itens : [];
+        let saved = topic.itens.find(entry => entry.id === id);
+        if (!saved) { saved = { id, nome: item.nome }; topic.itens.push(saved); }
+        return Object.assign(saved, changes);
+    }
+
+    /* ---------- migração ---------- */
+    const DATA_FIELDS = ['notas', 'contexto', 'trilha', 'ficha', 'caderno', 'verificacao', 'verificacoes', 'desempenhoRecentes', 'nivelDominio', 'vezesEstudado', 'ultimoEstudoEm', 'questoes', 'acertos', 'erros', 'temaId', 'fraco'];
+    const filled = value => Array.isArray(value) ? value.length > 0 : value && typeof value === 'object' ? Object.keys(value).length > 0 : Boolean(value);
+    function walk(node, visit) { if (!node || typeof node !== 'object') return; if (!Array.isArray(node)) visit(node); for (const child of Object.values(node)) walk(child, visit); }
+    function remap(data, subjects, topics) {
+        if (!subjects.size && !topics.size) return;
+        const names = new Map([...subjects.values()].map(entry => [key(entry.oldName), entry.newName]));
+        const one = value => { const hit = subjects.get(String(value)); return hit ? typeof value === 'number' ? hit.id : String(hit.id) : value; };
+        for (const [field, part] of Object.entries(data)) {
+            if (field === 'cycleItems') continue;
+            walk(part, node => {
+                for (const name of ['subjectId', 'materiaId']) if (node[name] != null && subjects.has(String(node[name]))) node[name] = one(node[name]);
+                for (const name of ['subjectIds', 'materiaIds']) if (Array.isArray(node[name])) node[name] = [...new Set(node[name].map(one))];
+                for (const name of ['materia', 'subject']) if (typeof node[name] === 'string' && names.has(key(node[name]))) node[name] = names.get(key(node[name]));
+                if (node.topicId != null && topics.has(String(node.topicId))) node.topicId = topics.get(String(node.topicId));
+            });
+        }
+        for (const bag of [data.autopilot?.subjectWeights, data.subjectContentModules, data.studySchedule?.settings?.subjectWeights]) if (bag && typeof bag === 'object') for (const [old, entry] of subjects) {
+            if (bag[old] === undefined || old === String(entry.id)) continue;
+            if (Array.isArray(bag[old])) bag[entry.id] = [...(bag[entry.id] || []), ...bag[old]]; else bag[entry.id] ??= bag[old];
+            delete bag[old];
+        }
+    }
+    function keepItems(topic, content, oldSet) {
+        const out = [];
+        for (const item of topic.itens || []) {
+            const same = content.items.find(entry => key(entry.nome) === key(item.nome));
+            if (same) { if (item.feito || item.diagnostico) out.push({ ...item, id: same.id, nome: same.nome }); }
+            else if (item.feito || item.diagnostico || !oldSet.has(hash(item.nome))) out.push(item);
+        }
+        return out;
+    }
+    /* Junta um conteúdo antigo no novo sem jogar nada fora. */
+    function absorb(topic, old) {
+        for (const field of ['questoes', 'acertos', 'erros', 'vezesEstudado']) if (old[field]) topic[field] = (Number(topic[field]) || 0) + Number(old[field]);
+        for (const field of ['verificacoes', 'desempenhoRecentes']) if (old[field]?.length) topic[field] = [...(topic[field] || []), ...old[field]].sort((a, b) => (a.em || 0) - (b.em || 0)).slice(-40);
+        topic.itens = [...(topic.itens || []), ...(old.itens || []).filter(item => !(topic.itens || []).some(entry => entry.id === item.id))];
+        if (old.caderno?.paginas?.length) topic.caderno = { ...topic.caderno, paginas: [...(topic.caderno?.paginas || []), ...old.caderno.paginas] };
+        const last = Math.max(Number(topic.ultimoEstudoEm) || 0, Number(old.ultimoEstudoEm) || 0);
+        if (last) topic.ultimoEstudoEm = last;
+        // Dois conteúdos viraram um: fica em estudo; aprovado só se o principal já estava.
+        if (old.nivelDominio || old.concluido) topic.nivelDominio = Math.max(Number(topic.nivelDominio) || 0, 1);
+        const rest = {};
+        for (const field of ['notas', 'contexto', 'trilha', 'ficha', 'verificacao', 'temaId']) if (filled(old[field])) { if (!filled(topic[field]) && ['notas', 'contexto', 'trilha', 'ficha'].includes(field)) topic[field] = old[field]; else rest[field] = old[field]; }
+        if (Object.keys(rest).length || old.nivelDominio) topic.anteriores = [...(topic.anteriores || []), { nome: old.nome, nivelDominio: old.nivelDominio || 0, ...rest }];
+    }
+    /* Deixa a conta com as 10 matérias e os 167 conteúdos, levando para dentro deles tudo o que já existia. */
+    function upgrade(data) {
+        if (!data || !root.KingChecklistText || !Array.isArray(data.cycleItems)) return 0;
+        const ready = list();
+        const same = data.checklistVersion === VERSION && !data.cycleItems.some(item => !item.base && subjectKey(item.subject)) && ready.every(entry => { const subject = data.cycleItems.find(item => item.base === entry.key), bases = new Set((subject?.topicos || []).map(topic => topic.base)); return subject && entry.contents.every(content => bases.has(content.base)); });
+        if (same) return 0;
+        const aliases = new Map(), oldSet = new Set(String(root.KingChecklistOldSet || '').split(' '));
+        for (const line of String(root.KingChecklistOld || '').split('\n')) { const match = /^(.*?)>(.*)=(.*)$/.exec(line.trim()); if (match) for (const old of match[3].split(';')) aliases.set(`${subjectKey(match[1])}|${key(old)}`, key(match[2])); }
+        const outside = JSON.stringify({ ...data, cycleItems: undefined });
+        const used = topic => DATA_FIELDS.some(field => filled(topic[field])) || topic.concluido || (topic.id && outside.includes(`"${topic.id}"`)) || (topic.itens || []).some(item => item.feito || item.diagnostico);
+        const subjectMap = new Map(), topicMap = new Map();
+        ready.forEach((entry, index) => {
+            const info = SUBJECTS.find(subject => subject[0] === entry.key);
+            const group = data.cycleItems.filter(item => item.base === entry.key || (!item.base && subjectKey(item.subject) === entry.key));
+            let subject = group.find(item => item.base === entry.key) || group.find(item => key(item.subject) === key(entry.name)) || group[0];
+            if (!subject) { subject = { id: 900001 + index, schedule: { icon: '●', priority: 2, weeklyBlocks: 0, consecutive: false }, targetMin: 0, executedMin: 0, temas: [], topicos: [], questoes: 0, acertos: 0, erros: 0 }; data.cycleItems.push(subject); }
+            for (const other of group) {
+                if (other !== subject || key(other.subject) !== key(entry.name)) subjectMap.set(String(other.id), { id: subject.id, oldName: other.subject, newName: entry.name });
+                if (other === subject) continue;
+                subject.topicos = [...(subject.topicos || []), ...(other.topicos || [])]; subject.temas = [...(subject.temas || []), ...(other.temas || [])];
+                for (const field of ['targetMin', 'executedMin', 'questoes', 'acertos', 'erros']) subject[field] = (Number(subject[field]) || 0) + (Number(other[field]) || 0);
+                if (subject.schedule && other.schedule) subject.schedule.weeklyBlocks = (Number(subject.schedule.weeklyBlocks) || 0) + (Number(other.schedule.weeklyBlocks) || 0);
+                data.cycleItems = data.cycleItems.filter(item => item !== other);
             }
-            subject.topicos = Array.isArray(subject.topicos) ? subject.topicos : [];
-            const ordered = [];
+            Object.assign(subject, { base: entry.key, subject: entry.name, color: info[2], area: info[3] });
+            const pool = (subject.topicos || []).filter(topic => topic && typeof topic === 'object'), taken = new Set(), result = [];
             for (const content of entry.contents) {
-                let topic = subject.topicos.find(item => key(item.nome) === key(content.name));
-                if (!topic) { topic = { id: makeId('assunto'), nome: content.name, temaId: '', concluido: false }; added.contents++; }
-                topic.itens = Array.isArray(topic.itens) ? topic.itens : [];
-                for (const name of content.topics) if (!topic.itens.some(item => key(item.nome) === key(name))) { topic.itens.push({ id: makeId('topico'), nome: name, feito: false }); added.topics++; }
-                if (content.banks.length && !topic.bancos?.length) topic.bancos = content.banks;
-                if (!ordered.includes(topic)) ordered.push(topic);
+                const mine = pool.filter(topic => !taken.has(topic) && (topic.base === content.base || (!topic.base && (key(topic.nome) === key(content.name) || aliases.get(`${entry.key}|${key(topic.nome)}`) === key(content.name)))));
+                mine.forEach(topic => taken.add(topic));
+                const topic = mine.find(item => item.base) || mine.find(item => key(item.nome) === key(content.name) && used(item)) || mine.find(used) || { id: content.base, concluido: false };
+                // Vários conteúdos antigos viraram este: a aprovação em um deles não vale para o todo.
+                if (!topic.base && key(topic.nome) !== key(content.name) && [...aliases.values()].filter(name => name === key(content.name)).length > 1 && (topic.verificacao || level(topic) > 1)) {
+                    topic.anteriores = [...(topic.anteriores || []), { nome: topic.nome, nivelDominio: level(topic), ...(topic.verificacao ? { verificacao: topic.verificacao } : {}) }];
+                    topic.nivelDominio = 1; topic.concluido = false; delete topic.verificacao;
+                }
+                for (const old of mine) {
+                    if (!old.base) old.itens = keepItems(old, content, oldSet);
+                    if (old === topic) continue;
+                    if (used(old) || old.itens?.length) absorb(topic, old);
+                    if (old.id && String(old.id) !== String(topic.id)) topicMap.set(String(old.id), topic.id);
+                }
+                Object.assign(topic, { nome: content.name, base: content.base });
+                delete topic.bancos;
+                result.push(topic);
             }
-            subject.topicos = [...ordered, ...subject.topicos.filter(item => !ordered.includes(item))];
-        }
-        return added;
+            // O que é do aluno fica no fim; o pronto antigo, nunca usado, sai.
+            subject.topicos = [...result, ...pool.filter(topic => !taken.has(topic) && (used(topic) || !oldSet.has(hash(topic.nome)) || (topic.itens || []).some(item => !oldSet.has(hash(item.nome)))))];
+        });
+        const order = new Map(ready.map((entry, i) => [entry.key, i]));
+        data.cycleItems = [...data.cycleItems].sort((a, b) => (order.get(a.base) ?? 99) - (order.get(b.base) ?? 99));
+        remap(data, subjectMap, topicMap);
+        data.checklistVersion = VERSION;
+        return 1;
     }
+
+    /* ---------- situação ---------- */
     const level = topic => Math.max(0, Math.min(3, Number(topic?.nivelDominio) || (topic?.concluido ? 3 : 0)));
     const passed = topic => Number(topic?.verificacao?.pct) >= GATE;
     function status(topic, studied = false) {
@@ -69,15 +180,17 @@
         }
         return { ...entry, approved: right / total * 100 >= GATE, first };
     }
+
+    /* ---------- tempo e acerto ---------- */
     const typeOf = item => TYPES[item?.tipoEstudo] ? item.tipoEstudo : Number(item?.questoes) > 0 ? 'questoes' : 'teoria';
     function belongs(item, subject, topic) {
         if (item.topicId) return String(item.topicId) === String(topic.id);
         return key(item.materia) === key(subject.subject) && key(item.assunto) === key(topic.nome);
     }
-    function stats(history, subject, topic) {
+    const ofSubject = (item, subject) => item.subjectId ? String(item.subjectId) === String(subject.id) : key(item.materia) === key(subject.subject);
+    function sum(entries) {
         const out = { seconds: 0, types: { teoria: 0, questoes: 0, revisao: 0 }, questions: 0, hits: 0, pct: null };
-        for (const item of history || []) {
-            if (!belongs(item, subject, topic)) continue;
+        for (const item of entries) {
             const seconds = Math.max(0, Number(item.tempoSegundos) || 0);
             out.seconds += seconds; out.types[typeOf(item)] += seconds;
             out.questions += Math.max(0, Number(item.questoes) || 0); out.hits += Math.max(0, Number(item.acertos) || 0);
@@ -85,12 +198,27 @@
         if (out.questions) out.pct = Math.round(out.hits / out.questions * 100);
         return out;
     }
-    const progress = subjects => (subjects || []).reduce((sum, subject) => { const topics = subject.topicos || []; return { done: sum.done + topics.filter(done).length, total: sum.total + topics.length }; }, { done: 0, total: 0 });
+    const stats = (history, subject, topic) => sum((history || []).filter(item => belongs(item, subject, topic)));
+    const subjectStats = (history, subject) => sum((history || []).filter(item => ofSubject(item, subject)));
+    const itemStats = (history, topic, itemId) => sum((history || []).filter(item => item.itemId === itemId && String(item.topicId) === String(topic.id)));
+    const progress = subjects => (subjects || []).reduce((total, subject) => { const topics = subject.topicos || []; return { done: total.done + topics.filter(done).length, total: total.total + topics.length }; }, { done: 0, total: 0 });
     const next = subject => (subject?.topicos || []).find(topic => !done(topic)) || null;
     /* Divide minutos inteiros sem perder o resto. */
     function split(total, count) {
         const minutes = Math.max(0, Math.floor(Number(total) || 0)), n = Math.max(1, Math.floor(count) || 1);
         return Array.from({ length: n }, (_, i) => Math.floor(minutes / n) + (i < minutes % n ? 1 : 0));
     }
-    return { GATE, MIN_QUESTIONS, TYPES, STATUS, key, parse, merge, status, done, canMaster, verify, typeOf, belongs, stats, progress, next, split };
+    /* Busca por conteúdo ou assunto: o que começa com o texto vem antes. */
+    function search(subjects, text, limit = 30) {
+        const query = key(text), out = [];
+        if (!query) return out;
+        const score = name => { const k = key(name); return k.startsWith(query) ? 0 : k.split(/[^a-z0-9]+/).some(word => word.startsWith(query)) ? 1 : k.includes(query) ? 2 : 9; };
+        for (const subject of subjects || []) for (const topic of subject.topicos || []) {
+            const own = score(topic.nome);
+            if (own < 9) out.push({ subject, topic, item: null, score: own });
+            for (const item of items(topic)) { const s = score(item.nome); if (s < 9) out.push({ subject, topic, item, score: s + .5 }); }
+        }
+        return out.sort((a, b) => a.score - b.score).slice(0, limit);
+    }
+    return { GATE, MIN_QUESTIONS, VERSION, TYPES, STATUS, SUBJECTS, key, subjectKey, parse, list, base, icon, banks, items, setItem, upgrade, status, done, canMaster, level, verify, typeOf, belongs, ofSubject, sum, stats, subjectStats, itemStats, progress, next, split, search };
 });

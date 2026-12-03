@@ -9,7 +9,7 @@
 
     function aplicar() {
         window.kingTempoEscondido = escondido;
-        const hero = document.getElementById('timeDisplay')?.closest('.timer-hero');
+        const hero = document.getElementById('timeDisplay')?.closest('.fc');
         const botao = document.getElementById('timerEyeBtn');
         hero?.classList.toggle('is-time-hidden', escondido);
         if (botao) {

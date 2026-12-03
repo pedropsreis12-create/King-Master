@@ -246,7 +246,7 @@
         if (!container) return;
         const blocks = week(false)?.blocks || [];
         if (!appData.cycleItems.length) {
-            container.innerHTML = '<div class="schedule-matrix-empty"><span>＋</span><strong>O quadro nasce das suas matérias</strong><p>Cadastre uma matéria para começar, sem conteúdo pronto ou grade imposta.</p><button type="button" class="cycle-btn primary" onclick="showSection(\'planejamento\');abrirModalCiclo()">Adicionar matéria</button></div>';
+            container.innerHTML = '<div class="schedule-matrix-empty"><span>＋</span><strong>O quadro nasce das suas matérias</strong><p>Cadastre uma matéria para começar, sem conteúdo pronto ou grade imposta.</p><button type="button" class="cycle-btn primary" onclick="showSection(\'planejamento\')">Adicionar matéria</button></div>';
             return;
         }
         if (!blocks.length) {
@@ -295,7 +295,7 @@
             ? `${blocks.length}${dayPlan ? `/${dayPlan.targetBlocks} da meta` : ''} ${blocks.length === 1 ? 'bloco planejado' : 'blocos planejados'} · ${minutesText(netMinutes)} líquidos · ${completed} concluído${completed === 1 ? '' : 's'}${dayPlan?.status === 'adapted' ? ' · carga adaptada ao horário' : ''}`
             : 'Dia livre para respirar ou reorganizar.';
         if (!appData.cycleItems.length) {
-            container.innerHTML = `<div class="schedule-timeline-empty"><span>＋</span><h3>Cadastre sua primeira matéria</h3><p>O cronograma usa somente o que você criar no Hub de Matérias.</p><button type="button" class="cycle-btn primary" onclick="showSection('planejamento');abrirModalCiclo()">Adicionar matéria</button></div>`;
+            container.innerHTML = `<div class="schedule-timeline-empty"><span>＋</span><h3>Cadastre sua primeira matéria</h3><p>O cronograma usa somente o que você criar no Hub de Matérias.</p><button type="button" class="cycle-btn primary" onclick="showSection('planejamento')">Adicionar matéria</button></div>`;
             return;
         }
         if (!blocks.length) {
@@ -928,7 +928,7 @@
             toast('Esta semana foi validada. Altere a matéria na prévia do planejador.');
             return organizeCurrentWeek();
         }
-        if (!appData.cycleItems.length) { toast('Adicione uma matéria antes de criar o bloco.', true); showSection('planejamento'); return abrirModalCiclo(); }
+        if (!appData.cycleItems.length) { toast('Adicione uma matéria antes de criar o bloco.', true); showSection('planejamento'); return; }
         const block = id != null ? findBlock(id) : null;
         const day = Number(block?.day || requestedDay || selectedDay || settings().studyDays[0]);
         byId('scheduleBlockForm').reset();
@@ -1030,12 +1030,9 @@
         if (!linked && typeof currentSeconds !== 'undefined' && currentSeconds >= 5) return toast('Registre ou zere a sessão atual antes de concluir outro bloco.', true);
         if (appData.pendingStudySession) return toast('Existe outro registro pendente no painel Hoje.', true);
         const createdAt = Date.now();
-        appData.pendingStudySession = { id: `sessao-${createdAt}-${Math.random().toString(36).slice(2, 8)}`, seconds: block.duration * 60, subjectId: String(mat.id), origem: 'cronograma-manual', createdAt, scheduleWeekKey: visibleWeek, scheduleDay: Number(block.day), scheduleBlockId: block.id, scheduleCreditNeeded: true };
+        appData.pendingStudySession = { id: `sessao-${createdAt}-${Math.random().toString(36).slice(2, 8)}`, seconds: block.duration * 60, topic: block.topic || '', topicId: block.topicId || '', subjectId: String(mat.id), origem: 'cronograma-manual', createdAt, scheduleWeekKey: visibleWeek, scheduleDay: Number(block.day), scheduleBlockId: block.id, scheduleCreditNeeded: true };
         appData.pendingStudySessions = [appData.pendingStudySession, ...(appData.pendingStudySessions || [])];
         saveAppData(); renderizarAvisoSessaoPendente(); abrirRegistroSessaoPendente();
-        if (block.topic) byId('sessionTopic').value = block.topic;
-        const desiredKind = block.kind === 'simulado' ? 'simulado' : block.kind === 'redacao' ? 'redacao' : 'estudo';
-        const radio = document.querySelector(`input[name="sessionKind"][value="${desiredKind}"]`); if (radio) { radio.checked = true; atualizarTipoRegistroSessao(); }
     }
     function completeFromSession(pending, details) {
         if (!pending?.scheduleBlockId) return false;

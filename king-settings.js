@@ -73,7 +73,6 @@
     tools.addEventListener('click', async event => {
         const action = event.target.closest('[data-do]')?.dataset.do;
         if (action === 'recalc') { recalcularTotaisEstudo(); saveAppData(); updateDashboardStats(); renderizarCiclo(); showToast('Totais recalculados pelas sessões.'); }
-        if (action === 'notebooks') { toggleSettings(); showSection('caderno-central'); }
         if (action === 'ranking') {
             if (!window.confirm('Apagar seu registro do ranking público?')) return;
             try { await window.KingPublicRanking.leave(); showToast('Registro apagado do ranking público.'); } catch (error) { showToast(error?.message || 'Entre na sua conta para sair do ranking.', true); }

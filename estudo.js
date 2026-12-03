@@ -56,26 +56,39 @@
         return node;
     }
 
+    /* ---------- tempo que o aluno quer estudar ---------- */
+    const targetMinutes = () => Number($('inputHours').value) * 60 + Number($('inputMinutes').value);
+    function setTarget(value) {
+        const minutes = Math.max(0, Math.min(720, Math.floor(Number(value) || 0))), left = minutes * 60 - currentSeconds;
+        $('inputHours').value = Math.floor(minutes / 60); $('inputMinutes').value = minutes % 60; $('inputSeconds').value = 0;
+        if ($('timerGoalActions').classList.contains('active')) stopAlarm();
+        // Meta nova já passada não toca na hora; meta à frente volta a avisar.
+        alarmTriggered = minutes > 0 && left <= 0;
+        if (isRunning) { cancelarAvisoMetaTimer(); if (minutes > 0 && left > 0) prepararAvisoMetaTimer(left); }
+        sincronizarTempo(); updateProgress(); saveAppData(); render(true);
+    }
+    const goalHtml = () => { const minutes = targetMinutes(); return `<div class="tg" role="group" aria-label="Tempo de estudo"><span class="tg-title">Tempo de estudo</span><label><input type="number" inputmode="numeric" min="0" max="12" data-tg-h value="${Math.floor(minutes / 60)}" aria-label="Horas">h</label><label><input type="number" inputmode="numeric" min="0" max="59" data-tg-m value="${minutes % 60}" aria-label="Minutos">min</label><div class="tg-quick">${[0, 25, 50, 90].map(value => `<button type="button" class="qg-pill${minutes === value ? ' on' : ''}" data-tg="${value}" aria-pressed="${minutes === value}">${value ? `${value} min` : 'Livre'}</button>`).join('')}</div></div>`; };
+    document.addEventListener('click', event => { const button = event.target.closest?.('[data-tg]'); if (button) setTarget(button.dataset.tg); });
+    document.addEventListener('change', event => { const box = event.target.closest?.('.tg'); if (box) setTarget(Number(box.querySelector('[data-tg-h]').value) * 60 + Number(box.querySelector('[data-tg-m]').value)); });
+
     /* ---------- tela de foco ---------- */
     let wasFocused = null, painted = '';
     function openFocus() { if (!focus.hidden) return; wasFocused = document.activeElement; focus.hidden = false; document.documentElement.classList.add('fc-open'); render(true); $('playPauseBtn').focus(); }
     function closeFocus() { if (focus.hidden) return; focus.hidden = true; document.documentElement.classList.remove('fc-open'); wasFocused?.focus?.(); window.KingHoje?.render?.(); }
     function render(force) {
         const { subject, topic } = current(), seg = segment(), item = itemOf(topic, seg.itemId), list = parts();
-        const key = JSON.stringify([subject?.id, topic?.id, item?.id, seg.tipo, currentMode, isRunning, list.length, currentSeconds >= 5, $('inputHours').value, $('inputMinutes').value, descansoTempoAtual]);
+        const key = JSON.stringify([subject?.id, topic?.id, item?.id, seg.tipo, currentMode, isRunning, list.length, currentSeconds >= 5, $('inputHours').value, $('inputMinutes').value]);
         if (key === painted && !force) return;
         painted = key;
         focus.dataset.mode = currentMode;
         B.paint(focus, subject?.subject || '', subject ? corSegura(subject.color) : '');
-        $('fcTopic').innerHTML = currentMode === 'descanso' ? '<span class="fc-title">Descanso</span><small>Levante, beba água e volte.</small>' : subject ? `${topic ? M.topicIcon(subject, topic, 74) : B.icon(subject.subject, 74)}<span class="fc-title">${esc(item?.nome || topic?.nome || subject.subject)}</span><small>${esc(item ? `${subject.subject}, ${topic.nome}` : topic ? subject.subject : 'Sem conteúdo específico')}</small>` : '<span class="fc-title">Escolha o assunto</span><small>O tempo vai para a matéria certa.</small>';
+        $('fcTopic').innerHTML = subject ? `${topic ? M.topicIcon(subject, topic, 74) : B.icon(subject.subject, 74)}<span class="fc-title">${esc(item?.nome || topic?.nome || subject.subject)}</span><small>${esc(item ? `${subject.subject}, ${topic.nome}` : topic ? subject.subject : 'Sem conteúdo específico')}</small>` : '<span class="fc-title">Escolha o assunto</span><small>O tempo vai para a matéria certa.</small>';
         $('fcTypes').innerHTML = Object.entries(Core.TYPES).map(([id, label]) => `<button type="button" class="qg-pill${seg.tipo === id ? ' on' : ''}" data-fc-type="${id}" aria-pressed="${seg.tipo === id}">${label}</button>`).join('');
-        const minutes = Number($('inputHours').value) * 60 + Number($('inputMinutes').value);
-        $('fcAlarm').innerHTML = currentMode === 'estudo' ? `<span class="qg-muted qg-sm">Alarme</span>${[0, 25, 50, 90].map(value => `<button type="button" class="qg-pill${minutes === value ? ' on' : ''}" data-fc-alarm="${value}">${value ? `${value} min` : 'Sem'}</button>`).join('')}${[0, 25, 50, 90].includes(minutes) ? '' : `<span class="qg-pill on">${minutes} min</span>`}` : [5, 10].map(value => `<button type="button" class="qg-pill${descansoTempoAtual === value ? ' on' : ''}" data-fc-rest="${value}">${value} min</button>`).join('');
+        $('fcAlarm').innerHTML = goalHtml();
         $('fcParts').textContent = list.length ? `${list.length} ${list.length === 1 ? 'trecho guardado' : 'trechos guardados'}: ${hm(list.reduce((n, p) => n + p.seconds, 0))}` : '';
         $('fcSwitch').hidden = currentMode !== 'estudo';
         $('fcSwitch').querySelector('b').textContent = subject ? 'Trocar assunto' : 'Escolher assunto';
         $('fcDrop').hidden = $('endSessionBtnDash').hidden = currentMode !== 'estudo' || (currentSeconds < 5 && !list.length);
-        focus.querySelectorAll('[data-fc-mode]').forEach(button => { const on = button.dataset.fcMode === currentMode; button.classList.toggle('on', on); button.setAttribute('aria-pressed', String(on)); });
         $('playPauseBtn').setAttribute('aria-label', isRunning ? 'Pausar' : 'Começar');
         B.hydrate(focus);
     }
@@ -247,10 +260,7 @@
     focus.addEventListener('click', event => {
         const data = event.target.closest('button')?.dataset;
         if (!data) return;
-        if (data.fcMode) { setMode(data.fcMode); render(true); }
         if (data.fcType && data.fcType !== segment().tipo) { if (currentSeconds >= 60) cut(); segment().tipo = data.fcType; saveAppData(); render(true); }
-        if (data.fcAlarm) { const value = Number(data.fcAlarm); $('inputHours').value = Math.floor(value / 60); $('inputMinutes').value = value % 60; $('inputSeconds').value = 0; sincronizarTempo(); updateProgress(); render(true); }
-        if (data.fcRest) { setDescansoTime(Number(data.fcRest)); render(true); }
         if ('fcClose' in data) closeFocus();
     });
     $('fcSwitch').addEventListener('click', switchTopic);
@@ -258,7 +268,7 @@
     $('endSessionBtnDash').addEventListener('click', end);
     $('playPauseBtn').addEventListener('click', () => setTimeout(render, 0));
     focus.addEventListener('keydown', event => { if (event.key === 'Escape' && !document.querySelector('.king-modal')) closeFocus(); });
-    setInterval(() => { if (!document.hidden && !focus.hidden) render(); }, 1000);
-    window.KingEstudo = { pick, start, study, play, manual, finish, end, openFocus, closeFocus, switchTopic, setSegment, segment, render, goal, todaySeconds, itemOf };
+    setInterval(() => { if (currentMode !== 'estudo') setMode('estudo'); if (!document.hidden && !focus.hidden && !focus.contains(document.activeElement?.closest('.tg input'))) render(); }, 1000);
+    window.KingEstudo = { goalHtml, targetMinutes, setTarget, pick, start, study, play, manual, finish, end, openFocus, closeFocus, switchTopic, setSegment, segment, render, goal, todaySeconds, itemOf };
     render(true); updateProgress();
 })();

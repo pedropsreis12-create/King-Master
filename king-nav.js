@@ -82,7 +82,7 @@
     function drawTimer() {
         const seconds = Math.floor(Math.max(0, currentSeconds || 0)), active = isRunning || (currentMode === 'estudo' && seconds >= 5);
         const subject = appData.cycleItems.find(item => String(item.id) === document.getElementById('activeSubjectSelect')?.value);
-        const label = currentMode === 'estudo' ? subject?.subject || 'Estudo' : 'Descanso';
+        const label = subject?.subject || 'Estudo';
         const time = [seconds / 3600, seconds / 60 % 60, seconds % 60].map(value => String(Math.floor(value)).padStart(2, '0')).join(':');
         pillText.textContent = active ? `${isRunning ? label : "Pausado"} ${time}` : "Estudar";
         pill.classList.toggle('run', active);

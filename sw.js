@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261203-v11';
+const CACHE_VERSION = 'king-master-20261203-v12';
 const APP_SHELL = [
     './',
     './index.html',
@@ -136,7 +136,8 @@ self.addEventListener('fetch', event => {
     if (url.origin !== self.location.origin) return;
 
     if (request.mode === 'navigate') {
-        event.respondWith(fetch(request)
+        // Ignora a cópia de 10 minutos do navegador: senão a correção publicada demora a aparecer.
+        event.respondWith(fetch(request, { cache: 'no-cache' })
             .then(response => {
                 if (response.ok) caches.open(CACHE_VERSION).then(cache => cache.put('./index.html', response.clone()));
                 return response;

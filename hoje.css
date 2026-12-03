@@ -72,13 +72,13 @@
 }
 /* Cronômetro exposto */
 .hj-first { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; }
-.hj-timer { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; align-content: space-between; justify-items: center; gap: 12px; padding: 20px; border: 2px solid var(--border-color); border-radius: 22px; background: var(--bg-body); }
+.hj-timer { container-type: inline-size; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; align-content: space-between; justify-items: center; gap: 12px; padding: 20px; border: 2px solid var(--border-color); border-radius: 22px; background: var(--bg-body); }
 .hj-timer.run { border-color: var(--c, var(--accent-color)); }
 .hj-timer > .qg-row { width: 100%; gap: 8px; }
 .hj-modes .qg-pill { min-height: 38px; padding: 0 14px; }
 .hj-mini { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--text-muted); font-size: 20px; cursor: pointer; }
 .hj-mini:hover { background: var(--hover-bg); color: var(--text-main); }
-.hj-clock { font: 800 3.3rem/1.1 var(--qg-head); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.hj-clock { max-width: 100%; font: 800 min(3.3rem, 18cqi)/1.1 var(--qg-head); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .hj-subject { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--hover-bg); color: var(--text-main); font: inherit; font-weight: 600; cursor: pointer; }
 .hj-subject:disabled { background: none; color: var(--text-muted); cursor: default; }
 .hj-subject span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -91,3 +91,7 @@
 .hj-road .hj-seg { min-width: 6px; cursor: pointer; }
 body:has(#dashboard.active) .qg-timer { display: none; }
 @media (max-width: 1000px) { .hj-first { grid-template-columns: 1fr; } }
+.hj-timer > * { min-width: 0; max-width: 100%; }
+.hj-left { display: grid; gap: 4px; width: 100%; text-align: center; }
+.hj-left small { color: var(--text-muted); min-height: 1.3em; }
+.hj-left .qg-bar i { animation: none; }

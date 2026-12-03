@@ -1,23 +1,3 @@
-const XP_LAB_SESSION_KEY = 'kingMasterXpLabUnlocked';
-const XP_LAB_LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-let XP_LAB_ADMIN = false;
-let XP_LAB_ATIVO = XP_LAB_LOCAL && sessionStorage.getItem(XP_LAB_SESSION_KEY) === 'true';
-document.documentElement.dataset.xpLab = String(XP_LAB_ATIVO);
-window.addEventListener('king-master-access-changed', event => {
-    XP_LAB_ADMIN = event.detail?.allowed === true;
-    if (!XP_LAB_ADMIN && !XP_LAB_LOCAL) {
-        XP_LAB_ATIVO = false;
-        xpTesteLocal = null;
-        xpTesteData = '';
-        renderGamificacao();
-        window.dispatchEvent(new Event('king-master-preview-changed'));
-    } else if (XP_LAB_ADMIN) {
-        XP_LAB_ATIVO = true;
-        renderizarAtalhosXpTeste();
-    }
-    sincronizarCadeadoXp();
-});
-
 const REVISAO_MOTIVOS = {
     'errei-questao': 'Errei questão',
     'nao-entendi': 'Não entendi',
@@ -231,7 +211,6 @@ appData.reminder = { ...defaultAppData.reminder, ...appData.reminder };
 if (!Number.isFinite(Number(appData.lastModifiedAt))) appData.lastModifiedAt = 0;
 
 document.documentElement.setAttribute('data-visual', 'classic');
-document.documentElement.setAttribute('data-rank-mode', appData.rankVisualMode);
 if (appData.themeColor === "#007aff") appData.themeColor = "#1d5fd1"; // o azul antigo virou o azul novo
 aplicarCorDoSistema(appData.themeColor || '#1d5fd1');
 
@@ -630,7 +609,6 @@ window.kingMasterCloudBridge = {
         localStorage.removeItem(window.KingTimerRecovery.KEY);
         sessionStorage.removeItem('kingMasterOpenTopic');
         sessionStorage.removeItem('kingMasterActiveSection');
-        sessionStorage.removeItem(XP_LAB_SESSION_KEY);
     }
 };
 
@@ -646,121 +624,6 @@ window.KingAccountReset = {
 };
 function fecharMenuMovel() { /* o menu móvel virou a barra de baixo: nada para fechar */ }
 
-
-const FRASES_MOTIVACIONAIS = [
-    'O resultado de amanhã começa no minuto de foco de hoje.',
-    'Não espere a motivação chegar: comece, e ela alcançará você.',
-    'Uma questão compreendida vale mais que dez páginas apenas lidas.',
-    'Seu ritmo pode variar; sua direção precisa permanecer.',
-    'Todo conteúdo difícil fica menor quando você volta a ele.',
-    'A aprovação é construída em sessões que ninguém aplaude.',
-    'Disciplina é continuar mesmo quando o entusiasmo descansa.',
-    'O estudo de hoje é um voto na pessoa que você quer se tornar.',
-    'Você não precisa vencer o dia inteiro, apenas o próximo bloco.',
-    'Cada erro corrigido é uma armadilha a menos na prova.',
-    'Constância transforma minutos comuns em resultados extraordinários.',
-    'O cansaço pede pausa; o objetivo pede que você retorne.',
-    'Começar pequeno ainda é começar na direção certa.',
-    'O assunto que assusta hoje pode ser seu ponto forte amanhã.',
-    'Revisar é encontrar de novo aquilo que você decidiu não perder.',
-    'Sua maior vantagem é poder tentar mais uma vez com mais experiência.',
-    'Um dia consistente supera uma semana de promessas.',
-    'Foco não é fazer tudo; é proteger o que importa agora.',
-    'A dúvida anotada hoje pode virar segurança no dia da prova.',
-    'Quando o plano estiver pesado, reduza o passo, não abandone o caminho.',
-    'A mente aprende melhor quando a coragem aceita errar.',
-    'Cada simulado é treino para manter a calma quando valer de verdade.',
-    'O progresso silencioso também conta — e conta muito.',
-    'Sua meta não exige perfeição; exige presença repetida.',
-    'Estudar cansado com equilíbrio ainda é avançar.',
-    'A confiança vem depois das repetições, não antes delas.',
-    'Você não está atrasado enquanto continuar se movendo.',
-    'Uma revisão bem feita devolve força ao conhecimento.',
-    'A concentração cresce quando você dá a ela alguns minutos sem interrupção.',
-    'O próximo acerto pode nascer exatamente do erro que você quase ignorou.',
-    'Transforme ansiedade em uma tarefa pequena e executável.',
-    'A prova mede respostas; sua rotina constrói a capacidade de encontrá-las.',
-    'Nenhum minuto focado desaparece: ele se acumula em domínio.',
-    'Você não precisa sentir vontade para honrar seu plano.',
-    'Persistir também é saber descansar e voltar inteiro.',
-    'Conhecimento forte nasce de encontros repetidos com o mesmo tema.',
-    'A sua versão aprovada agradecerá por esta sessão.',
-    'Hoje é um ótimo dia para tornar uma fraqueza menos fraca.',
-    'Faça o possível com atenção; amanhã, o possível será maior.',
-    'O cronômetro registra tempo, mas sua dedicação registra transformação.',
-    'A rotina certa deixa menos espaço para a dúvida vencer.',
-    'Cada tópico dominado abre espaço mental para o próximo.',
-    'Paciência também é uma estratégia de alto desempenho.',
-    'A dificuldade não é um aviso para parar; é um mapa do que treinar.',
-    'O estudo rende quando você troca pressa por presença.',
-    'Uma sessão honesta vale mais que um plano perfeito nunca iniciado.',
-    'Seu futuro não precisa de um milagre hoje; precisa de continuidade.',
-    'Quando você mede o progresso, percebe que o esforço já está falando.',
-    'Aprender é permitir que a repetição faça o trabalho profundo.',
-    'A cada retorno, o conteúdo encontra uma mente mais preparada.',
-    'Não negocie com a distração durante o tempo que pertence ao seu sonho.',
-    'O objetivo parece distante até que a constância encurta o caminho.',
-    'Você pode não controlar a prova, mas controla a preparação de agora.',
-    'A coragem acadêmica começa com a pergunta que você decide enfrentar.',
-    'Seu desempenho não é uma sentença; é um retrato que o treino pode mudar.',
-    'A repetição consciente transforma informação em ferramenta.',
-    'Um bloco concluído é uma promessa cumprida consigo mesmo.',
-    'A clareza chega para quem permanece tempo suficiente diante da dúvida.',
-    'Não compare bastidores de estudo com resultados prontos de outra pessoa.',
-    'O conteúdo não precisa ser fácil para se tornar familiar.',
-    'Pequenas vitórias diárias formam uma grande vantagem no fim.',
-    'Toda vez que você volta, sua disciplina fica mais confiável.',
-    'A aprovação gosta de quem aparece também nos dias comuns.',
-    'O foco de uma hora pode mudar a confiança de uma semana.',
-    'Descobrir onde errou é uma forma concreta de avançar.',
-    'Sua preparação ganha força quando o plano vira prática.',
-    'O melhor momento para recuperar o ritmo é o próximo minuto.',
-    'A matéria difícil não define seu limite; revela seu próximo treino.',
-    'Um pouco todos os dias deixa de ser pouco depois de algum tempo.',
-    'A constância faz parecer inevitável aquilo que antes parecia impossível.',
-    'Estude para entender; a memória seguirá o caminho da compreensão.',
-    'O hábito protege seu objetivo nos dias em que a emoção oscila.',
-    'Cada questão resolvida treina conhecimento, atenção e decisão.',
-    'A pausa certa conserva energia; o retorno certo conserva o sonho.',
-    'Progresso real é conseguir hoje aquilo que ontem exigia mais esforço.',
-    'Não tema recomeçar: você recomeça com tudo o que já aprendeu.',
-    'Faça desta sessão uma evidência de que você leva seu objetivo a sério.',
-    'Sua disciplina de hoje pode ser a tranquilidade do dia da prova.',
-    'Mais importante que estudar muito uma vez é voltar muitas vezes.',
-    'O caminho fica mais nítido quando você cumpre a próxima tarefa.'
-].map(texto => ({ texto, autor: 'King Master' }));
-
-function embaralharFrasesMotivacionais() {
-    const indices = FRASES_MOTIVACIONAIS.map((_, indice) => indice);
-    for (let i = indices.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [indices[i], indices[j]] = [indices[j], indices[i]];
-    }
-    if (indices.length > 1 && indices[0] === appData.ultimaFraseMotivacional) {
-        [indices[0], indices[1]] = [indices[1], indices[0]];
-    }
-    return indices;
-}
-
-function mostrarFraseMotivacional() {
-    const fraseElemento = document.getElementById('frase-motivacional');
-    const autorElemento = document.getElementById('frase-motivacional-autor');
-    if (!fraseElemento || !autorElemento || !FRASES_MOTIVACIONAIS.length) return;
-
-    let fila = appData.frasesMotivacionaisFila.filter(indice => Number.isInteger(indice) && FRASES_MOTIVACIONAIS[indice]);
-    if (!fila.length) fila = embaralharFrasesMotivacionais();
-    if (fila.length > 1 && fila[0] === appData.ultimaFraseMotivacional) {
-        [fila[0], fila[1]] = [fila[1], fila[0]];
-    }
-
-    const indice = fila.shift();
-    const frase = FRASES_MOTIVACIONAIS[indice];
-    fraseElemento.textContent = frase.texto;
-    autorElemento.textContent = `— ${frase.autor}`;
-    appData.frasesMotivacionaisFila = fila;
-    appData.ultimaFraseMotivacional = indice;
-    localStorage.setItem('qg_pedro_data', JSON.stringify(appData));
-}
 
 function showSection(sectionId) {
     const secao = document.getElementById(sectionId);
@@ -861,14 +724,6 @@ function handleColorPicker(hex) {
     setTheme('#' + hex, `${r}, ${g}, ${b}`); 
 }
 
-
-function syncVisualModeControl() {
-    const isFuturistic = appData.visualMode !== 'classic';
-    const control = document.getElementById('visualModeSwitch');
-    const label = document.getElementById('visualModeLabel');
-    if (control) control.setAttribute('aria-checked', String(isFuturistic));
-    if (label) label.textContent = isFuturistic ? 'Detalhes dinâmicos' : 'Visual essencial';
-}
 
 // ==========================================
 // LÓGICA DE MODAIS E EXCLUSÕES
@@ -1021,7 +876,7 @@ function confirmarDelecao() {
     }
     else if (tipo === 'agenda') { 
         appData.agendaItems = appData.agendaItems.filter(i => i.id !== id); 
-        saveAppData(); renderizarAgenda(); 
+        saveAppData(); 
         showToast('🗑️ Agendamento removido!'); 
     }
     else if (tipo === 'agendamentoTab') { 
@@ -1202,230 +1057,8 @@ function calcularSequenciaAtual() {
     return sequencia;
 }
 
-function criarMapaSequencias() {
-    const diasEstudados = obterDiasDeEstudo();
-    const mapa = {};
-    if (!diasEstudados.size) return mapa;
-    const datas = [...diasEstudados].map(dataISOParaLocal).filter(Boolean).sort((a, b) => a - b);
-    const cursor = new Date(datas[0]); cursor.setHours(12, 0, 0, 0);
-    const hoje = new Date(); hoje.setHours(12, 0, 0, 0);
-    const limite = new Date(Math.max(hoje.getTime(), datas[datas.length - 1].getTime()));
-    let sequencia = 0;
-    while (cursor <= limite) {
-        const iso = dataLocalISO(cursor);
-        const estudou = diasEstudados.has(iso);
-        if (cursor.getDay() === 0) {
-            // Domingo neutro.
-        } else if (cursor.getDay() === 6) {
-            if (estudou) sequencia++;
-        } else if (estudou) {
-            sequencia++;
-        } else if (iso !== dataLocalISO(hoje)) {
-            sequencia = 0;
-        }
-        mapa[iso] = sequencia;
-        cursor.setDate(cursor.getDate() + 1);
-    }
-    return mapa;
-}
-
-function multiplicadorPorSequencia(dias) {
-    if (dias >= 30) return 2;
-    if (dias >= 15) return 1.5;
-    if (dias >= 7) return 1.25;
-    if (dias >= 3) return 1.1;
-    return 1;
-}
-
-function nomeDoMultiplicador(dias) {
-    if (dias >= 30) return 'Comando Supremo';
-    if (dias >= 15) return 'Operação Total';
-    if (dias >= 7) return 'Bônus Estratégico';
-    if (dias >= 3) return 'Bônus de Campanha';
-    return 'XP Base';
-}
-
-const PATENTES_MILITARES = [
-    { nivel: 1, xp: 0, titulo: 'Vestibulando', tema: 'soldado', simbolo: '★', legenda: 'Todo caminho até a aprovação começa no primeiro bloco de estudo', referencias: [] },
-    { nivel: 3, xp: 4500, titulo: 'Constante', tema: 'cabo', simbolo: '★', legenda: 'Estudar todo dia virou parte da rotina', referencias: [] },
-    { nivel: 6, xp: 9000, titulo: 'Organizado', tema: 'terceiro-sargento', simbolo: '★', legenda: 'O plano da semana já guia seus estudos', referencias: [] },
-    { nivel: 9, xp: 15000, titulo: 'Resolvedor de Questões', tema: 'segundo-sargento', simbolo: '★', legenda: 'As questões viraram treino diário', referencias: [] },
-    { nivel: 12, xp: 25000, titulo: 'Revisor Estratégico', tema: 'primeiro-sargento', simbolo: '★', legenda: 'Revisar no tempo certo faz o conteúdo ficar', referencias: [] },
-    { nivel: 16, xp: 40000, titulo: 'Leitor de Enunciados', tema: 'subtenente', simbolo: '★', legenda: 'Os textos longos do ENEM já não assustam', referencias: [] },
-    { nivel: 20, xp: 60000, titulo: 'Caçador de Erros', tema: 'aspirante', simbolo: '★', legenda: 'Cada erro vira uma regra para não repetir', referencias: [] },
-    { nivel: 24, xp: 85000, titulo: 'Simulado em Dia', tema: 'segundo-tenente', simbolo: '★', legenda: 'Prova inteira, no tempo, sem perder o ritmo', referencias: [] },
-    { nivel: 28, xp: 115000, titulo: 'Redator Competente', tema: 'primeiro-tenente', simbolo: '★', legenda: 'As cinco competências da redação estão sob controle', referencias: [] },
-    { nivel: 32, xp: 155000, titulo: 'Dono do Cronograma', tema: 'capitao', simbolo: '★', legenda: 'O tempo inteiro responde ao seu plano', referencias: [] },
-    { nivel: 37, xp: 210000, titulo: 'Especialista TRI', tema: 'major', simbolo: '★', legenda: 'Acertar as fáceis primeiro já é estratégia', referencias: [] },
-    { nivel: 42, xp: 280000, titulo: 'Nota 700+', tema: 'tenente-coronel', simbolo: '★', legenda: 'O desempenho já disputa cursos concorridos', referencias: [] },
-    { nivel: 47, xp: 370000, titulo: 'Nota 800+', tema: 'coronel', simbolo: '★', legenda: 'Excelência deixou de ser meta e virou padrão', referencias: [] },
-    { nivel: 52, xp: 480000, titulo: 'Redação 900+', tema: 'general-brigada', simbolo: '★', legenda: 'A redação virou ponto forte', referencias: [] },
-    { nivel: 58, xp: 610000, titulo: 'Candidato de Elite', tema: 'general-divisao', simbolo: '★', legenda: 'Domínio das quatro áreas do conhecimento', referencias: [] },
-    { nivel: 64, xp: 750000, titulo: 'Lista de Aprovados', tema: 'general-exercito', simbolo: '★', legenda: 'Pronto para ver o nome na lista', referencias: [] },
-    { nivel: 70, xp: 1000000, titulo: 'Mestre do ENEM', tema: 'marechal', simbolo: '★', legenda: 'O nível máximo de preparação', referencias: [] }
-];
-
-const TITULOS_AURA = [
-    { nivel: 1, xp: 0, titulo: 'Genin do Foco', tema: 'genin', simbolo: '忍', legenda: 'Disciplina em formação', referencias: ['Folha Oculta', 'Kunai', 'Missão D'] },
-    { nivel: 3, xp: 4500, titulo: 'Chunin', tema: 'chunin', simbolo: '中', legenda: 'Estratégia e constância', referencias: ['Pergaminho', 'Exame Chunin', 'Estratégia'] },
-    { nivel: 6, xp: 9000, titulo: 'Caçador de Oni', tema: 'oni', simbolo: '滅', legenda: 'A lâmina corta a procrastinação', referencias: ['Nichirin', 'Respiração', 'Lua Carmesim'] },
-    { nivel: 9, xp: 15000, titulo: 'Gear Second', tema: 'gear2', simbolo: 'Ⅱ', legenda: 'O ritmo entra em sobrecarga', referencias: ['Vapor', 'Batimento', 'Velocidade'] },
-    { nivel: 12, xp: 25000, titulo: 'Kaioken', tema: 'kaioken', simbolo: '界', legenda: 'Poder elevado além do limite', referencias: ['Aura Rubra', 'Multiplicador', 'Limite'] },
-    { nivel: 16, xp: 40000, titulo: 'Super Saiyajin', tema: 'saiyajin', simbolo: '超', legenda: 'A determinação vira eletricidade', referencias: ['Ki Dourado', 'Relâmpago', 'Ascensão'] },
-    { nivel: 20, xp: 60000, titulo: 'Bankai', tema: 'bankai', simbolo: '卍', legenda: 'Liberação total do potencial', referencias: ['Zangetsu', 'Pétalas', 'Liberação'] },
-    { nivel: 24, xp: 85000, titulo: 'Expansão de Domínio', tema: 'dominio', simbolo: '領', legenda: 'Seu foco domina todo o espaço', referencias: ['Infinito', 'Vazio', 'Barreira'] },
-    { nivel: 28, xp: 115000, titulo: 'Modo Sábio', tema: 'sabio', simbolo: '仙', legenda: 'Conhecimento em equilíbrio perfeito', referencias: ['Monte Myōboku', 'Senjutsu', 'Equilíbrio'] },
-    { nivel: 32, xp: 155000, titulo: 'Oito Portões Internos', tema: 'portoes', simbolo: '八', legenda: 'Os limites começam a se romper', referencias: ['Lótus', 'Oito Portões', 'Juventude'] },
-    { nivel: 37, xp: 210000, titulo: 'Gear 5 / Sol da Libertação', tema: 'gear5', simbolo: '☀', legenda: 'Liberdade, criatividade e poder', referencias: ['Nika', 'Tambores', 'Liberdade'] },
-    { nivel: 42, xp: 280000, titulo: 'Monarca das Sombras', tema: 'monarca', simbolo: '♛', legenda: 'O exército do conhecimento desperta', referencias: ['Erga-se', 'Exército Sombrio', 'Coroa'] },
-    { nivel: 47, xp: 370000, titulo: 'Instinto Superior', tema: 'instinto', simbolo: '身', legenda: 'A resposta surge antes da dúvida', referencias: ['Aura Prateada', 'Mente Vazia', 'Movimento'] },
-    { nivel: 52, xp: 480000, titulo: 'Titã Fundador', tema: 'tita', simbolo: '巨', legenda: 'Memórias e vontade atravessam gerações', referencias: ['Caminhos', 'Muralhas', 'Coordenada'] },
-    { nivel: 58, xp: 610000, titulo: 'Deus da Destruição', tema: 'destruicao', simbolo: '破', legenda: 'O obstáculo desaparece diante da sua energia', referencias: ['Hakai', 'Energia Violeta', 'Equilíbrio Cósmico'] },
-    { nivel: 64, xp: 750000, titulo: 'Haki do Rei Supremo', tema: 'haki-rei', simbolo: '覇', legenda: 'A presença vence antes mesmo do confronto', referencias: ['Haki do Rei', 'Raios Negros', 'Vontade Suprema'] },
-    { nivel: 70, xp: 1000000, titulo: 'Entidade Absoluta do ENEM', tema: 'entidade', simbolo: '∞', legenda: 'O conhecimento não possui mais fronteiras', referencias: ['Coroa ENEM', 'Constelações', 'Infinito'] }
-];
-
-const MARCOS_NIVEL = PATENTES_MILITARES;
-
-const NIVEL_MAXIMO = MARCOS_NIVEL[MARCOS_NIVEL.length - 1].nivel;
-const XP_MAXIMO = MARCOS_NIVEL[MARCOS_NIVEL.length - 1].xp;
-
-function criarLimitesDeNivel() {
-    const limites = Array(NIVEL_MAXIMO + 1).fill(0);
-    for (let indice = 0; indice < MARCOS_NIVEL.length - 1; indice++) {
-        const atual = MARCOS_NIVEL[indice];
-        const proximo = MARCOS_NIVEL[indice + 1];
-        for (let nivel = atual.nivel; nivel <= proximo.nivel; nivel++) {
-            const progresso = (nivel - atual.nivel) / (proximo.nivel - atual.nivel);
-            limites[nivel] = Math.round(atual.xp + ((proximo.xp - atual.xp) * progresso));
-        }
-    }
-    return limites;
-}
-
-const LIMITES_NIVEL = criarLimitesDeNivel();
 const formatarNumero = valor => Math.round(valor).toLocaleString('pt-BR');
-let xpTesteLocal = null;
-let xpTesteData = '';
 
-function snapshotLaboratorioMestre(data) {
-    if (!XP_LAB_ATIVO || (xpTesteLocal === null && !xpTesteData)) return null;
-    const rank = window.KingRankV2;
-    const source = data?.[rank?.STATE_KEY];
-    if (!source || !rank?.snapshot) return null;
-    const previewState = structuredClone(source);
-    if (xpTesteLocal !== null) {
-        const simulated = Math.max(0, Math.min(rank.CONFIG.maxLifetimeXp, xpTesteLocal));
-        previewState.lifetimeXp = simulated;
-        previewState.highestLevel = rank.levelForXp(simulated);
-        previewState.season.current.xp = simulated;
-        previewState.season.current.score = simulated;
-        previewState.season.bestLeagueIndex = rank.leagueForScore(simulated).index;
-    }
-    const simulatedNow = xpTesteData ? new Date(`${xpTesteData}T12:00:00`).getTime() : Date.now();
-    const now = Number.isFinite(simulatedNow) ? simulatedNow : Date.now();
-    return rank.snapshot({ ...data, [rank.STATE_KEY]: previewState }, {
-        readOnly: true, now, utcOffsetMinutes: -new Date(now).getTimezoneOffset(), source: 'master-preview'
-    });
-}
-
-window.KingMasterLab = Object.freeze({ snapshot: snapshotLaboratorioMestre });
-
-function obterNivelAtual(xp) {
-    let nivel = 1;
-    for (let candidato = 2; candidato <= NIVEL_MAXIMO; candidato++) {
-        if (xp >= LIMITES_NIVEL[candidato]) nivel = candidato;
-        else break;
-    }
-    return nivel;
-}
-
-function obterTituloAtual(nivel) {
-    const trilha = obterTrilhaVisualAtual();
-    return [...trilha].reverse().find(marco => nivel >= marco.nivel)?.titulo || trilha[0].titulo;
-}
-
-function obterTemaVisualAtual(nivel) {
-    const trilha = obterTrilhaVisualAtual();
-    return [...trilha].reverse().find(marco => nivel >= marco.nivel) || trilha[0];
-}
-
-function obterTrilhaVisualAtual() {
-    return appData.rankVisualMode === 'aura' ? TITULOS_AURA : PATENTES_MILITARES;
-}
-
-function simboloDaMoldura(moldura) {
-    return window.KingMilitaryInsignia?.render(moldura.tema) || moldura.simbolo;
-}
-
-function obterMolduraEquipada(dados, temaAtual) {
-    const trilha = obterTrilhaVisualAtual();
-    const temaSelecionado = appData.selectedFrames?.[appData.rankVisualMode] || '';
-    const moldura = trilha.find(item => item.tema === temaSelecionado);
-    return moldura && dados.nivel >= moldura.nivel ? moldura : temaAtual;
-}
-
-function equiparMoldura(tema) {
-    const dados = xpTesteLocal === null ? calcularGamificacao() : criarDadosGamificacaoDeTeste(xpTesteLocal);
-    const moldura = obterTrilhaVisualAtual().find(item => item.tema === tema);
-    if (!moldura || dados.nivel < moldura.nivel) {
-        showToast('🔒 Essa moldura ainda não foi desbloqueada.', true);
-        return;
-    }
-    appData.selectedFrames[appData.rankVisualMode] = tema;
-    saveAppData();
-    renderGamificacao(true);
-    showToast(`✓ Moldura ${moldura.titulo} equipada`);
-}
-
-function sincronizarEstadoCofre() {
-    const cofre = document.querySelector('.frame-vault');
-    const corpo = document.getElementById('frameVaultBody');
-    const botao = document.getElementById('frameVaultToggle');
-    if (!corpo || !botao) return;
-    const aberto = appData.frameVaultOpen === true;
-    corpo.hidden = !aberto;
-    cofre?.classList.toggle('is-open', aberto);
-    botao.setAttribute('aria-expanded', String(aberto));
-    const texto = botao.querySelector('.frame-vault-toggle-copy');
-    if (texto) texto.textContent = aberto ? 'Fechar inventário' : 'Abrir inventário';
-}
-
-function renderizarGaleriaMolduras(dados, molduraEquipada) {
-    const grid = document.getElementById('frameVaultGrid');
-    if (!grid) return;
-    const trilha = obterTrilhaVisualAtual();
-    const liberadas = trilha.filter(item => dados.nivel >= item.nivel);
-    const modo = appData.rankVisualMode;
-    const selecionada = appData.selectedFrames?.[modo] || '';
-    const count = document.getElementById('frameVaultCount');
-    const mode = document.getElementById('frameVaultMode');
-    if (count) count.textContent = `${liberadas.length} de ${trilha.length} liberadas`;
-    if (mode) mode.textContent = modo === 'aura' ? 'Carreira Aura' : 'Carreira Militar';
-    sincronizarEstadoCofre();
-    const insignias = ['military_tech', 'shield', 'workspace_premium', 'stars', 'grade', 'diamond', 'auto_awesome', 'verified', 'target', 'emoji_events', 'bolt', 'hotel_class', 'security', 'workspace_premium', 'brightness_7', 'settings', 'psychology'];
-    grid.innerHTML = trilha.map((item, index) => {
-        const desbloqueada = dados.nivel >= item.nivel;
-        const equipada = selecionada ? selecionada === item.tema && desbloqueada : molduraEquipada.tema === item.tema;
-        return `<button type="button" class="frame-vault-card${desbloqueada ? ' unlocked' : ' locked'}${equipada ? ' equipped' : ''}" onclick="equiparMoldura('${item.tema}')" ${desbloqueada ? '' : 'aria-disabled="true"'}>
-            <span class="frame-vault-mini league-frame rank-frame-${item.tema}" aria-hidden="true"><b class="material-symbols-rounded">${insignias[index]}</b></span>
-            <span class="frame-vault-card-copy"><strong>${item.titulo}</strong><small>${desbloqueada ? (equipada ? 'Equipada agora' : `Liberada no nível ${item.nivel}`) : `Desbloqueia no nível ${item.nivel}`}</small></span>
-            <span class="frame-vault-state" aria-hidden="true">${equipada ? '✓' : desbloqueada ? 'Usar' : '🔒'}</span>
-        </button>`;
-    }).join('');
-}
-
-function obterLigaAtual(nivel) {
-    if (nivel >= 70) return { nome: 'Liga Einstein', classe: 'league-einstein' };
-    if (nivel >= 64) return { nome: 'Estrela do Fim', classe: 'league-endstar' };
-    if (nivel >= 40) return { nome: 'Liga Esmeralda', classe: 'league-emerald' };
-    if (nivel >= 30) return { nome: 'Liga Rubi', classe: 'league-ruby' };
-    if (nivel >= 22) return { nome: 'Liga Diamante', classe: 'league-diamond' };
-    if (nivel >= 14) return { nome: 'Liga Ouro', classe: 'league-gold' };
-    if (nivel >= 8) return { nome: 'Liga Prata', classe: 'league-silver' };
-    if (nivel >= 4) return { nome: 'Liga Cobre', classe: 'league-copper' };
-    return { nome: 'Liga Bronze', classe: 'league-bronze' };
-}
 
 function registrarBonusLoginDiario() {
     const hoje = dataLocalISO();
@@ -1437,50 +1070,9 @@ function registrarBonusLoginDiario() {
 }
 
 function calcularGamificacao() {
-    // XP novo: acertos, erros, revisões, conteúdos e simulados. O tempo do cronômetro não dá XP.
-    if (window.KingProgressCore && window.KingChecklistCore) {
-        const xpTotal = window.KingProgressCore.total(window.KingProgressCore.counts(appData, window.KingChecklistCore.done));
-        const nivel = Math.min(NIVEL_MAXIMO, window.KingProgressCore.level(xpTotal).level);
-        return { xpTotal, nivel, sequencia: calcularSequenciaAtual(), liga: obterLigaAtual(nivel), titulo: obterTituloAtual(nivel), multiplicador: 1 };
-    }
-    const xpBasePorDia = {};
-    const adicionar = (data, valor) => {
-        if (!data || !Number.isFinite(valor) || valor <= 0) return;
-        xpBasePorDia[data] = (xpBasePorDia[data] || 0) + valor;
-    };
-    appData.historyItems.forEach(item => adicionar(dataHistoricoISO(item), ((item.tempoSegundos || 0) / 60) * 7));
-    appData.simuladosItems.forEach(item => adicionar(item.date, (item.acertos || 0) * 30));
-    appData.redacaoItems.forEach(item => adicionar(item.date, 1000));
-    appData.xpLoginDates.forEach(data => adicionar(data, 150));
-
-    const mapaSequencias = criarMapaSequencias();
-    const xpBruto = Math.round(Object.entries(xpBasePorDia).reduce((total, [data, base]) => {
-        return total + Math.round(base * multiplicadorPorSequencia(mapaSequencias[data] || 0));
-    }, 0));
-    const xpTotal = Math.min(XP_MAXIMO, Math.max(0, xpBruto - Number(appData.xpResetOffset || 0)));
-    const nivel = obterNivelAtual(xpTotal);
-    const sequencia = calcularSequenciaAtual();
-    const liga = obterLigaAtual(nivel);
-    return { xpTotal, nivel, sequencia, liga, titulo: obterTituloAtual(nivel), multiplicador: multiplicadorPorSequencia(sequencia) };
-}
-
-function calcularEstatisticasGlobais() {
-    let acertos = 0, total = 0;
-    appData.cycleItems.forEach(materia => {
-        const certos = Math.max(0, Number(materia.acertos) || 0);
-        const errados = Math.max(0, Number(materia.erros) || 0);
-        acertos += certos;
-        total += certos + errados;
-    });
-    appData.simuladosItems.forEach(simulado => {
-        // Simulados feitos no cronômetro já entram nos contadores da matéria.
-        if (simulado.format === 'sessao') return;
-        const certos = Math.max(0, Number(simulado.acertos) || 0);
-        const errados = Math.max(0, Number(simulado.erros ?? (Number(simulado.total || 0) - certos - Number(simulado.brancos || 0))) || 0);
-        acertos += certos;
-        total += certos + errados;
-    });
-    return { questoes: total, taxa: total ? Math.round((acertos / total) * 100) : null };
+    // XP por progresso: acertos, erros, revisões, conteúdos e simulados. O tempo do cronômetro não dá XP.
+    const xpTotal = window.KingProgressCore.total(window.KingProgressCore.counts(appData, window.KingChecklistCore.done));
+    return { xpTotal, nivel: window.KingProgressCore.level(xpTotal).level, sequencia: calcularSequenciaAtual() };
 }
 
 function obterIniciaisPerfil() {
@@ -1522,7 +1114,7 @@ function aplicarFotoPerfil() {
     const removeBanner = document.querySelector('.profile-banner-remove');
     if (removePhoto) removePhoto.hidden = !appData.profilePhoto;
     if (removeBanner) removeBanner.hidden = !appData.profileBanner;
-    document.querySelectorAll('.avatar-core, .profile-identity-avatar').forEach(el => el.setAttribute('aria-label', `Foto de perfil de ${appData.profileName}`));
+    document.querySelectorAll('.pf-avatar').forEach(el => el.setAttribute('aria-label', `Foto de perfil de ${appData.profileName}`));
 }
 
 function removerImagemPerfil(tipo) {
@@ -1676,294 +1268,14 @@ async function alterarBannerPerfil(event) {
     imagemOriginal.src = enderecoTemporario;
 }
 
-function criarDadosGamificacaoDeTeste(xp) {
-    const dadosReais = calcularGamificacao();
-    const xpTotal = Math.max(0, Math.min(XP_MAXIMO, Math.round(Number(xp) || 0)));
-    const nivel = obterNivelAtual(xpTotal);
-    return { ...dadosReais, xpTotal, nivel, liga: obterLigaAtual(nivel), titulo: obterTituloAtual(nivel) };
-}
-
-function renderGamificacao(animar = false) {
-    const dados = xpTesteLocal === null ? calcularGamificacao() : criarDadosGamificacaoDeTeste(xpTesteLocal);
-    const temaVisual = obterTemaVisualAtual(dados.nivel);
-    const molduraVisual = obterMolduraEquipada(dados, temaVisual);
-    const estatisticas = calcularEstatisticasGlobais();
-    const proximoNivelXp = dados.nivel < NIVEL_MAXIMO ? LIMITES_NIVEL[dados.nivel + 1] : XP_MAXIMO;
-    const inicioNivelXp = LIMITES_NIVEL[dados.nivel];
-    const progressoNivel = dados.nivel >= NIVEL_MAXIMO ? 100 : Math.max(0, Math.min(100, ((dados.xpTotal - inicioNivelXp) / (proximoNivelXp - inicioNivelXp)) * 100));
-    const etapaXp = window.KingTimerRecovery.nextLevel(dados.xpTotal, inicioNivelXp, proximoNivelXp, dados.nivel >= NIVEL_MAXIMO);
-    const colocarTexto = (id, texto) => { const el = document.getElementById(id); if (el) el.textContent = texto; };
-    const colocarLargura = (id, valor) => { const el = document.getElementById(id); if (el) el.style.width = `${valor}%`; };
-
-    colocarTexto('profileLeagueName', dados.liga.nome);
-    colocarTexto('profileLevelTitle', `Lvl ${dados.nivel} • ${temaVisual.titulo}`);
-    colocarTexto('profileNextLevel', dados.nivel >= NIVEL_MAXIMO ? 'Nível máximo alcançado' : `Faltam ${formatarNumero(etapaXp.remaining)} XP para o nível ${dados.nivel + 1}`);
-    colocarTexto('profileXpText', dados.nivel >= NIVEL_MAXIMO ? 'Evolução completa' : `${formatarNumero(etapaXp.earned)} / ${formatarNumero(etapaXp.needed)} XP`);
-    colocarTexto('profileXpPercent', `${etapaXp.percent.toFixed(1).replace('.', ',')}%`);
-    colocarTexto('profileXpNote', dados.nivel >= NIVEL_MAXIMO ? 'Você conquistou o nível máximo' : `Progresso do nível ${dados.nivel} para o ${dados.nivel + 1}`);
-    colocarLargura('profileXpBar', etapaXp.percent);
-    colocarTexto('profileMultiplierBadge', `${dados.multiplicador.toFixed(2).replace(/0$/, '').replace('.', ',')}x • ${nomeDoMultiplicador(dados.sequencia)}`);
-    colocarTexto('profileStreak', `${dados.sequencia} ${dados.sequencia === 1 ? 'dia' : 'dias'}`);
-    colocarTexto('profileTotalTime', formatShortTime(appData.totalStudySeconds || 0));
-    colocarTexto('profileQuestions', formatarNumero(estatisticas.questoes));
-    colocarTexto('profileAccuracy', estatisticas.taxa === null ? '—' : `${estatisticas.taxa}%`);
-    const flame = document.getElementById('profileStreak');
-    if (flame) flame.dataset.streakTier = dados.sequencia >= 100 ? 'legend' : dados.sequencia >= 30 ? 'strong' : dados.sequencia >= 7 ? 'steady' : 'start';
-    const frame = document.getElementById('profileLeagueFrame');
-    const ligaDaMoldura = obterLigaAtual(molduraVisual.nivel);
-    if (frame) frame.className = `league-frame ${ligaDaMoldura.classe} rank-frame-${molduraVisual.tema}`;
+function renderGamificacao() {
     aplicarIdentidadePerfil();
-    const perfil = document.getElementById('perfil');
-    if (perfil) {
-        perfil.dataset.league = dados.liga.classe;
-        perfil.dataset.rank = molduraVisual.tema;
-    }
-    document.documentElement.dataset.xpRank = molduraVisual.tema;
-    for (const id of ['profileRankEmblem', 'profileFrameEmblem']) {
-        const elemento = document.getElementById(id);
-        if (elemento) elemento.innerHTML = simboloDaMoldura(molduraVisual);
-    }
-    colocarTexto('profileFrameTag', `NÍVEL ${dados.nivel}`);
-    colocarTexto('profileEvolutionCaption', `${molduraVisual.titulo} • ${molduraVisual.legenda}`);
-    const referencias = document.getElementById('profileReferenceStrip');
-    if (referencias) referencias.innerHTML = molduraVisual.referencias.map((referencia, indice) => `<span><b>${String(indice + 1).padStart(2, '0')}</b>${referencia}</span>`).join('');
-    renderizarGaleriaMolduras(dados, molduraVisual);
-    const status = document.getElementById('xpTestStatus');
-    if (status) {
-        status.textContent = xpTesteLocal === null && !xpTesteData ? 'XP real' : `Prévia${xpTesteLocal === null ? '' : `: ${formatarNumero(xpTesteLocal)} XP`}${xpTesteData ? ` · ${xpTesteData.split('-').reverse().join('/')}` : ''}`;
-        status.classList.toggle('is-testing', xpTesteLocal !== null || Boolean(xpTesteData));
-    }
-    document.querySelectorAll('.xp-test-milestone').forEach(botao => botao.classList.toggle('active', Number(botao.dataset.xp) === dados.xpTotal && xpTesteLocal !== null));
-    if (animar) {
-        const hero = document.querySelector('.profile-hero');
-        if (hero) {
-            hero.classList.remove('xp-test-flash');
-            void hero.offsetWidth;
-            hero.classList.add('xp-test-flash');
-        }
-    }
-}
-
-function sincronizarXpTeste(valor) {
-    const xp = Math.max(0, Math.min(window.KingRankV2?.CONFIG.maxLifetimeXp || XP_MAXIMO, Math.round(Number(valor) || 0)));
-    const range = document.getElementById('xpTestRange');
-    const input = document.getElementById('xpTestInput');
-    if (range && document.activeElement !== range) range.value = Math.min(XP_MAXIMO, xp);
-    if (input && document.activeElement !== input) input.value = xp;
-}
-
-function sincronizarCadeadoXp() {
-    const painel = document.getElementById('xpTestPanel');
-    const cadeado = document.getElementById('xpLabLock');
-    const conteudo = document.getElementById('xpTestContent');
-    if (!painel || !cadeado || !conteudo) return;
-    painel.hidden = !(XP_LAB_LOCAL || XP_LAB_ADMIN);
-    if (painel.hidden) return;
-    painel.classList.toggle('is-locked', !XP_LAB_ATIVO);
-    painel.classList.toggle('is-unlocked', XP_LAB_ATIVO);
-    cadeado.hidden = XP_LAB_ATIVO;
-    conteudo.hidden = !XP_LAB_ATIVO;
-    const close = painel.querySelector('.xp-lab-lock-again');
-    if (close) close.hidden = XP_LAB_ADMIN;
-    document.documentElement.dataset.xpLab = String(XP_LAB_ATIVO);
-}
-
-function abrirCadeadoXp() {
-    const form = document.getElementById('xpLabUnlockForm');
-    const botao = document.getElementById('xpLabLockButton');
-    if (!form || !botao) return;
-    const abrir = form.hidden;
-    form.hidden = !abrir;
-    botao.setAttribute('aria-expanded', String(abrir));
-    if (abrir) setTimeout(() => document.getElementById('xpLabPassword')?.focus(), 50);
-}
-
-function desbloquearLaboratorioXp(event) {
-    event?.preventDefault();
-    const campo = document.getElementById('xpLabPassword');
-    if (campo?.value !== '1303') {
-        campo?.classList.remove('is-invalid');
-        void campo?.offsetWidth;
-        campo?.classList.add('is-invalid');
-        if (campo) { campo.value = ''; campo.focus(); }
-        showToast('🔒 Senha incorreta', true);
-        return;
-    }
-    XP_LAB_ATIVO = true;
-    sessionStorage.setItem(XP_LAB_SESSION_KEY, 'true');
-    if (campo) campo.value = '';
-    sincronizarCadeadoXp();
-    renderizarAtalhosXpTeste();
-    showToast('🔓 Laboratório de XP liberado');
-}
-
-function bloquearLaboratorioXp() {
-    sairDoModoTesteXp();
-    XP_LAB_ATIVO = false;
-    sessionStorage.removeItem(XP_LAB_SESSION_KEY);
-    const form = document.getElementById('xpLabUnlockForm');
-    const botao = document.getElementById('xpLabLockButton');
-    if (form) form.hidden = true;
-    if (botao) botao.setAttribute('aria-expanded', 'false');
-    sincronizarCadeadoXp();
-    showToast('🔒 Laboratório fechado; XP real restaurado');
-}
-
-// Expõe apenas os controles chamados diretamente pelo HTML.
-window.abrirCadeadoXp = abrirCadeadoXp;
-window.desbloquearLaboratorioXp = desbloquearLaboratorioXp;
-window.bloquearLaboratorioXp = bloquearLaboratorioXp;
-
-function visualizarXpTeste(valor) {
-    if (!XP_LAB_ATIVO) return;
-    if (valor !== undefined) sincronizarXpTeste(valor);
-    const input = document.getElementById('xpTestInput');
-    xpTesteLocal = Math.max(0, Math.min(window.KingRankV2?.CONFIG.maxLifetimeXp || XP_MAXIMO, Math.round(Number(input?.value) || 0)));
-    sincronizarXpTeste(xpTesteLocal);
-    renderGamificacao(true);
-    window.dispatchEvent(new Event('king-master-preview-changed'));
-}
-
-function sairDoModoTesteXp() {
-    xpTesteLocal = null;
-    xpTesteData = '';
-    const dateInput = document.getElementById('xpTestDate');
-    if (dateInput) dateInput.value = '';
-    const dados = calcularGamificacao();
-    sincronizarXpTeste(dados.xpTotal);
-    renderGamificacao(true);
-    window.dispatchEvent(new Event('king-master-preview-changed'));
-}
-
-function visualizarDataTeste(value) {
-    if (!XP_LAB_ATIVO) return;
-    xpTesteData = /^20\d{2}-\d{2}-\d{2}$/.test(value || '') ? value : '';
-    renderGamificacao();
-    window.dispatchEvent(new Event('king-master-preview-changed'));
-}
-window.visualizarDataTeste = visualizarDataTeste;
-
-function renderizarAtalhosXpTeste() {
-    const container = document.getElementById('xpTestMilestones');
-    if (!container) return;
-    const range = document.getElementById('xpTestRange');
-    const input = document.getElementById('xpTestInput');
-    if (range) range.max = XP_MAXIMO;
-    if (input) input.max = window.KingRankV2?.CONFIG.maxLifetimeXp || XP_MAXIMO;
-    container.innerHTML = obterTrilhaVisualAtual().map(marco => `<button type="button" class="xp-test-milestone" data-xp="${marco.xp}" onclick="visualizarXpTeste(${marco.xp})">Lvl ${marco.nivel} · ${marco.titulo}</button>`).join('');
-    sincronizarXpTeste(xpTesteLocal === null ? calcularGamificacao().xpTotal : xpTesteLocal);
-}
-
-function sincronizarModoPatente() {
-    const modoAura = appData.rankVisualMode === 'aura';
-    document.documentElement.dataset.rankMode = modoAura ? 'aura' : 'militar';
-    const botao = document.getElementById('rankVisualModeToggle');
-    if (!botao) return;
-    botao.classList.toggle('is-aura', modoAura);
-    botao.setAttribute('aria-pressed', String(modoAura));
-    botao.innerHTML = modoAura ? '<span aria-hidden="true">✦</span> Modo Aura' : '<span aria-hidden="true">▣</span> Modo Militar';
+    window.KingProgress?.refresh();
 }
 
 function updateDashboardStats() {
     if (typeof recalcularTotaisEstudo === 'function') recalcularTotaisEstudo();
-    const tempoSemana = appData.weeklyChart.reduce((total, segundos) => total + (segundos || 0), 0);
-    if(document.getElementById('top-time')) document.getElementById('top-time').textContent = formatShortTime(tempoSemana);
-    const questoesSemana = renderizarQuestoesSemanaHistorico();
-    if(document.getElementById('top-acertos')) document.getElementById('top-acertos').textContent = `${questoesSemana.acertos} Acertos`;
-    if(document.getElementById('top-erros')) document.getElementById('top-erros').textContent = `${questoesSemana.erros} Erros`;
-    if(document.getElementById('top-perc')) document.getElementById('top-perc').textContent = questoesSemana.acertos + questoesSemana.erros ? `${Math.round(questoesSemana.acertos / (questoesSemana.acertos + questoesSemana.erros) * 100)}%` : '—';
-    const chart = document.getElementById('weeklyChart');
-    if(chart) {
-        const dias = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-        const maxSec = Math.max(...appData.weeklyChart, 3600);
-        const media = tempoSemana / 7;
-        const hoje = (new Date().getDay() + 6) % 7;
-        const colunas = dias.map((lbl, i) => {
-            const segundos = Number(appData.weeklyChart[i]) || 0;
-            const pct = segundos ? Math.max(8, Math.min(100, (segundos / maxSec) * 100)) : 3;
-            const estado = segundos ? 'com-estudo' : 'sem-estudo';
-            return `<button type="button" class="chart-day ${estado} ${i === hoje ? 'hoje' : ''}" aria-label="${lbl}: ${formatShortTime(segundos)} estudados">
-                <span class="chart-day-value">${formatShortTime(segundos)}</span>
-                <span class="chart-bar-track"><span class="chart-bar-fill" style="--bar-height:${pct}%"></span></span>
-                <span class="chart-day-label">${lbl}${i === hoje ? '<small>hoje</small>' : ''}</span>
-                <span class="chart-day-popover"><strong>${lbl}</strong><small>${segundos ? `${formatShortTime(segundos)} de foco` : 'Nenhum estudo registrado'}</small></span>
-            </button>`;
-        }).join('');
-        chart.innerHTML = `<div class="chart-summary"><span><small>Total semanal</small><strong>${formatShortTime(tempoSemana)}</strong></span><span><small>Média diária</small><strong>${formatShortTime(Math.round(media))}</strong></span></div><div class="chart-plot" style="--average-pct:${Math.min(100, (media / maxSec) * 100)}%"><span class="chart-average-line"><i>Média</i></span>${colunas}</div>`;
-    }
-    renderStreak();
-    atualizarLinhaMediaSedilhadDynamica();
-    renderDashboardRevisoes();
     renderGamificacao();
-}
-
-function renderStreak() {
-    const streakRow = document.getElementById('streak-row');
-    if(!streakRow) return;
-    const hoje = new Date();
-    hoje.setHours(12, 0, 0, 0);
-    const hojeISO = dataLocalISO(hoje);
-    const segunda = new Date(hoje);
-    segunda.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7));
-    const domingo = new Date(segunda);
-    domingo.setDate(segunda.getDate() + 6);
-    const segundosPorDia = new Map();
-    (appData.historyItems || []).forEach(item => {
-        const segundos = Number(item?.tempoSegundos) || 0;
-        if (segundos <= 0) return;
-        const iso = dataHistoricoISO(item);
-        if (iso) segundosPorDia.set(iso, (segundosPorDia.get(iso) || 0) + segundos);
-    });
-    const nomes = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-    let diasComEstudo = 0;
-    streakRow.innerHTML = nomes.map((nome, indice) => {
-        const data = new Date(segunda);
-        data.setDate(segunda.getDate() + indice);
-        const iso = dataLocalISO(data);
-        const segundos = segundosPorDia.get(iso) || 0;
-        const estudou = segundos > 0;
-        if (estudou) diasComEstudo++;
-        const dia = data.getDay();
-        let estado, titulo, detalhe, simbolo;
-        if (estudou) {
-            estado = 'studied'; titulo = 'Estudou'; detalhe = formatShortTime(Math.max(segundos, 60)); simbolo = '✓';
-        } else if (iso > hojeISO) {
-            estado = 'future'; titulo = 'Em breve'; detalhe = dia === 0 ? 'Descanso' : dia === 6 ? 'Opcional' : 'Aguardando'; simbolo = '·';
-        } else if (dia === 0) {
-            estado = 'rest'; titulo = 'Descanso'; detalhe = 'Não quebra'; simbolo = '–';
-        } else if (dia === 6) {
-            estado = 'optional'; titulo = 'Opcional'; detalhe = 'Não quebra'; simbolo = '○';
-        } else if (iso === hojeISO) {
-            estado = 'today'; titulo = 'Hoje'; detalhe = 'Em aberto'; simbolo = '·';
-        } else {
-            estado = 'missed'; titulo = 'Sem estudo'; detalhe = 'Dia encerrado'; simbolo = '×';
-        }
-        const dataCompleta = data.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-        return `<div class="streak-day streak-day--${estado}${iso === hojeISO ? ' streak-day--current' : ''}" role="listitem" aria-label="${dataCompleta}: ${titulo}${estudou ? `, ${detalhe} registrados` : `, ${detalhe}`}">
-            <div class="streak-day-top"><span>${nome}</span><span>${String(data.getDate()).padStart(2, '0')}</span></div>
-            <span class="streak-day-symbol" aria-hidden="true">${simbolo}</span>
-            <strong>${titulo}</strong><small>${detalhe}</small>
-        </div>`;
-    }).join('');
-    const sequencia = calcularSequenciaAtual();
-    document.getElementById('streak-current-count').textContent = sequencia;
-    document.getElementById('streak-current-label').textContent = sequencia === 1 ? 'dia na sequência' : 'dias na sequência';
-    const inicio = segunda.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
-    const fim = domingo.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
-    document.getElementById('streak-week-range').textContent = `${inicio} – ${fim}`;
-    document.getElementById('streak-week-summary').innerHTML = `<strong>${diasComEstudo} ${diasComEstudo === 1 ? 'dia estudado' : 'dias estudados'}</strong><span>nesta semana · segunda a domingo</span>`;
-}
-
-function atualizarLinhaMediaSedilhadDynamica() {
-    const container = document.getElementById('weeklyChart');
-    if(!container) return;
-
-    const totalSemana = appData.weeklyChart.reduce((acc, curr) => acc + curr, 0);
-    const media = totalSemana / 7;
-    const maxSec = Math.max(...appData.weeklyChart, 3600);
-    const pct = maxSec > 0 ? (media / maxSec) * 100 : 0;
-
-    container.style.setProperty('--average-pct', `${Math.min(100, pct)}%`);
 }
 
 let timerInterval, isRunning = false, currentMode = 'estudo', currentSeconds = 0, descansoTempoAtual = 5;
@@ -2321,7 +1633,6 @@ function registrarSessao(segundos, detalhes = null) {
     if (atividade === 'redacao' && typeof renderizarRedacoes === 'function') renderizarRedacoes();
     renderizarAvisoSessaoPendente();
     showToast(detalhes?.autoReview ? '✓ Sessão salva e revisão agendada.' : '✓ Sessão salva no histórico.');
-    mostrarFraseMotivacional();
     return true;
 }
 
@@ -2714,85 +2025,9 @@ function filtrarHistorico(alteracao = {}) {
     renderizarHistorico();
 }
 
-function inicioSemanaQuestoes(data = new Date()) {
-    const segunda = new Date(data);
-    segunda.setHours(12, 0, 0, 0);
-    segunda.setDate(segunda.getDate() - ((segunda.getDay() + 6) % 7));
-    return dataLocalISO(segunda);
-}
-
-function renderizarQuestoesSemanaHistorico() {
-    const inicio = inicioSemanaQuestoes();
-    const segunda = dataISOParaLocal(inicio);
-    const dias = Array.from({ length: 7 }, (_, indice) => {
-        const data = new Date(segunda);
-        data.setDate(data.getDate() + indice);
-        return { iso: dataLocalISO(data), data, questoes: 0, acertos: 0, erros: 0, brancos: 0 };
-    });
-    const porData = new Map(dias.map(dia => [dia.iso, dia]));
-    const adicionar = (data, total, acertos, erros, brancos = 0) => {
-        const dia = porData.get(data);
-        if (!dia) return;
-        const positivo = numero => Math.max(0, Math.floor(Number(numero) || 0));
-        const hits = positivo(acertos), misses = positivo(erros), blank = positivo(brancos);
-        dia.questoes += Math.max(positivo(total), hits + misses + blank);
-        dia.acertos += hits; dia.erros += misses; dia.brancos += blank;
-    };
-    (appData.historyItems || []).forEach(item => adicionar(dataHistoricoISO(item), item.questoes, item.acertos, item.erros, item.brancos));
-    // Simulados criados pela conclusão de uma sessão já constam no histórico.
-    (appData.simuladosItems || []).filter(item => item.format !== 'sessao').forEach(item => adicionar(item.date, item.total, item.acertos, item.erros, item.brancos));
-    const resumo = dias.reduce((total, dia) => ({
-        questoes: total.questoes + dia.questoes, acertos: total.acertos + dia.acertos,
-        erros: total.erros + dia.erros, brancos: total.brancos + dia.brancos
-    }), { questoes: 0, acertos: 0, erros: 0, brancos: 0 });
-    const ultima = dias.at(-1).data;
-    const periodo = `${segunda.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – ${ultima.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}`.replaceAll('.', '');
-    if (!document.getElementById('historyQuestionChart')) return resumo;
-    document.getElementById('historyQuestionsRange').textContent = periodo;
-    document.getElementById('hist-week-questions').textContent = resumo.questoes;
-    document.getElementById('hist-week-hits').textContent = resumo.acertos;
-    document.getElementById('hist-week-errors').textContent = resumo.erros;
-    document.getElementById('hist-week-rate').textContent = resumo.acertos + resumo.erros ? `${Math.round(resumo.acertos / (resumo.acertos + resumo.erros) * 100)}%` : '—';
-    const maximo = Math.max(1, ...dias.map(dia => dia.questoes));
-    const grafico = document.getElementById('historyQuestionChart');
-    grafico.setAttribute('aria-label', `Questões de ${periodo}: ${resumo.questoes} feitas, ${resumo.acertos} acertos e ${resumo.erros} erros`);
-    grafico.innerHTML = dias.map(dia => {
-        const rotulo = dia.data.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '').toUpperCase();
-        const acertos = dia.questoes ? Math.min(100, dia.acertos / dia.questoes * 100) : 0;
-        const erros = dia.questoes ? Math.min(100, (dia.acertos + dia.erros) / dia.questoes * 100) : 0;
-        const altura = dia.questoes ? Math.max(8, Math.round(dia.questoes / maximo * 100)) : 4;
-        return `<div class="history-question-day" title="${rotulo}: ${dia.questoes} questões, ${dia.acertos} acertos, ${dia.erros} erros"><strong>${dia.questoes}</strong><div class="history-question-track"><span style="height:${altura}%;background:linear-gradient(to right,#34c759 0 ${acertos}%,#ff453a ${acertos}% ${erros}%,var(--border-strong) ${erros}% 100%)"></span></div><small>${rotulo}</small></div>`;
-    }).join('');
-    const semResultado = Math.max(0, resumo.questoes - resumo.acertos - resumo.erros - resumo.brancos);
-    document.getElementById('historyQuestionsNote').textContent = `Sessões e simulados avulsos, sem duplicidade.${resumo.brancos ? ` ${resumo.brancos} em branco.` : ''}${semResultado ? ` ${semResultado} sem resultado informado.` : ''} A taxa usa apenas acertos e erros informados.`;
-    return resumo;
-}
-
-function renderizarQuestoesVitaliciasHistorico() {
-    const resumo = { questoes: 0, acertos: 0, erros: 0, brancos: 0 };
-    const adicionar = item => {
-        const positivo = numero => Math.max(0, Math.floor(Number(numero) || 0));
-        const acertos = positivo(item.acertos), erros = positivo(item.erros), brancos = positivo(item.brancos);
-        resumo.questoes += Math.max(positivo(item.questoes ?? item.total), acertos + erros + brancos);
-        resumo.acertos += acertos; resumo.erros += erros; resumo.brancos += brancos;
-    };
-    (appData.historyItems || []).forEach(adicionar);
-    (appData.simuladosItems || []).filter(item => item.format !== 'sessao').forEach(adicionar);
-    document.getElementById('hist-life-questions').textContent = resumo.questoes;
-    document.getElementById('hist-life-hits').textContent = resumo.acertos;
-    document.getElementById('hist-life-errors').textContent = resumo.erros;
-    document.getElementById('hist-life-rate').textContent = resumo.acertos + resumo.erros ? `${Math.round(resumo.acertos / (resumo.acertos + resumo.erros) * 100)}%` : '—';
-    const semResultado = Math.max(0, resumo.questoes - resumo.acertos - resumo.erros - resumo.brancos);
-    document.getElementById('historyLifetimeNote').textContent = `Sessões e simulados avulsos, sem duplicidade.${resumo.brancos ? ` ${resumo.brancos} em branco.` : ''}${semResultado ? ` ${semResultado} sem resultado informado.` : ''} A taxa usa apenas acertos e erros informados.`;
-}
-
 function renderizarHistorico() {
-    toggleBotaoStopHistorico();
-    renderizarRaioX();
-    renderizarQuestoesVitaliciasHistorico();
-
     const cont = document.getElementById('historyListContainer');
-    if(!cont) return;
+    if (!cont) return;
     const todos = Array.isArray(appData.historyItems) ? appData.historyItems : [];
     const busca = String(filtroHistoricoAtual.busca || '').trim().toLocaleLowerCase('pt-BR');
     let limite = null;
@@ -2804,55 +2039,33 @@ function renderizarHistorico() {
         const corresponde = !busca || `${item.materia || ''} ${item.assunto || ''} ${item.tipo || ''} ${item.comentario || ''}`.toLocaleLowerCase('pt-BR').includes(busca);
         const data = dataISOParaLocal(dataHistoricoISO(item));
         return corresponde && (!limite || (data && data >= limite));
-    }).sort((a, b) => b.id - a.id);
-
-    const totalSecs = itens.reduce((soma, item) => soma + (Number(item.tempoSegundos) || 0), 0);
-    const porMateria = itens.reduce((mapa, item) => {
-        const nome = item.materia || 'Sem matéria';
-        mapa[nome] = (mapa[nome] || 0) + (Number(item.tempoSegundos) || 0);
-        return mapa;
-    }, {});
-    const favorita = Object.keys(porMateria).sort((a, b) => porMateria[b] - porMateria[a])[0];
-    const definirTexto = (id, texto) => { const elemento = document.getElementById(id); if (elemento) elemento.textContent = texto; };
-    definirTexto('hist-total-time', formatShortTime(totalSecs));
-    definirTexto('hist-session-count', itens.length);
-    definirTexto('hist-session-average', itens.length ? formatShortTime(Math.round(totalSecs / itens.length)) : '0m');
-    definirTexto('hist-favorite-subject', favorita ? `Mais estudada: ${favorita}` : 'Nenhuma matéria ainda');
-    definirTexto('historicoResultado', pluralizar(itens.length, 'sessão', 'sessões'));
-
-    if (!todos.length) {
-        cont.innerHTML = '<div class="workspace-empty"><b aria-hidden="true">◴</b><strong>Seu histórico começa na primeira sessão</strong><p>Quando você concluir um cronômetro, o tempo e a matéria aparecerão aqui automaticamente.</p><button type="button" class="cycle-btn primary" onclick="showSection(\'dashboard\')">Iniciar uma sessão</button></div>';
-        return;
-    }
+    }).sort((a, b) => String(dataHistoricoISO(b) || '').localeCompare(String(dataHistoricoISO(a) || '')) || b.id - a.id);
+    const resultado = document.getElementById('historicoResultado');
+    if (resultado) resultado.textContent = pluralizar(itens.length, 'sessão', 'sessões');
     if (!itens.length) {
-        cont.innerHTML = '<div class="workspace-empty"><b aria-hidden="true">⌕</b><strong>Nenhuma sessão neste recorte</strong><p>Altere o período ou a busca para reencontrar seus registros.</p><button type="button" class="cycle-btn" onclick="limparFiltrosHistorico()">Limpar filtros</button></div>';
+        cont.innerHTML = todos.length
+            ? '<div class="workspace-empty"><strong>Nenhuma sessão neste recorte</strong><button type="button" class="qg-btn light" onclick="limparFiltrosHistorico()">Limpar filtros</button></div>'
+            : '<div class="workspace-empty"><strong>Suas sessões aparecem aqui</strong></div>';
         return;
     }
-
     const grupos = {};
     itens.forEach(item => {
         const chave = dataHistoricoISO(item) || item.dataChave || 'sem-data';
-        if(!grupos[chave]) grupos[chave] = { itens: [], total: 0 };
+        if (!grupos[chave]) grupos[chave] = { itens: [], total: 0 };
         grupos[chave].itens.push(item);
         grupos[chave].total += Number(item.tempoSegundos) || 0;
     });
-
+    const { icon, ph, hydrate } = window.KingBase;
     cont.innerHTML = Object.entries(grupos).map(([chave, grupo]) => {
         const data = dataISOParaLocal(chave);
-        const dia = data ? String(data.getDate()).padStart(2, '0') : '—';
-        const mesAno = data ? data.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '').toUpperCase() : 'SEM DATA';
-        const diaSemana = data ? data.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '').toUpperCase() : '';
-        const sessoes = grupo.itens.map(sessao => {
-            const corMateria = corSegura(sessao.cor);
-            const corTipo = sessao.atividade === 'simulado' ? '#ff9500' : (sessao.atividade === 'redacao' ? '#af52de' : corMateria);
+        const titulo = data ? data.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Sem data';
+        return `<h3 class="dp-day"><span>${titulo}</span><small>${formatShortTime(grupo.total)}</small></h3>${grupo.itens.map(sessao => {
             const materia = escaparRevisaoHtml(sessao.materia || 'Sem matéria');
-            const assunto = escaparRevisaoHtml(sessao.assunto || 'Sessão livre');
-            const comentario = escaparRevisaoHtml(sessao.comentario || '');
-            const atividade = sessao.registroRapido ? 'Registro rápido' : ({ simulado: 'Simulado', redacao: 'Redação' }[sessao.atividade] || 'Estudo');
-            return `<article class="h-session-card" style="border-left-color:${corMateria};"><div class="history-session-main"><div class="hs-info"><b class="hs-title" style="color:${corMateria};">${materia}</b><small>${assunto}</small></div><div class="history-session-meta"><span class="hs-time">${sessao.registroRapido ? '✓ Sem cronômetro' : `⏱ ${formatHistoryTime(Number(sessao.tempoSegundos) || 0)}`}</span><span class="hs-badge" style="background-color:${corTipo};">${atividade}</span><div class="workspace-card-actions"><button type="button" class="workspace-icon-button" onclick="abrirModalEditarHistorico(${sessao.id})" aria-label="Editar sessão de ${materia}" title="Editar">✎</button><button type="button" class="workspace-icon-button danger" onclick="abrirModalDeletar('history', ${sessao.id}, 'Excluir registro?', 'A sessão será removida do histórico.')" aria-label="Excluir sessão de ${materia}" title="Excluir">×</button></div></div></div>${comentario ? `<div class="history-session-note">${comentario}</div>` : ''}</article>`;
-        }).join('');
-        return `<div class="h-date-header"><div class="h-date-left"><span class="h-date-num">${dia}</span><div class="h-date-text"><span>${mesAno}</span><span>${diaSemana}</span></div></div><div class="h-date-line"></div><div class="h-date-total">⏱ ${formatShortTime(grupo.total)}</div></div>${sessoes}`;
+            const atividade = sessao.registroRapido ? 'Registro rápido' : ({ simulado: 'Simulado', redacao: 'Redação' }[sessao.atividade] || ({ questoes: 'Questões', revisao: 'Revisão' }[sessao.tipoEstudo] || 'Estudo'));
+            return `<article class="dp-session" data-subject-color="${window.KingBase.key(sessao.materia) || 'outra'}">${icon(sessao.materia, 34)}<div><b>${escaparRevisaoHtml(sessao.assunto || 'Sessão livre')}</b><small>${materia} · ${atividade}${sessao.questoes ? ` · ${Number(sessao.acertos) || 0} de ${Number(sessao.questoes)} certas` : ''}</small>${sessao.comentario ? `<p>${escaparRevisaoHtml(sessao.comentario)}</p>` : ''}</div><strong>${sessao.registroRapido ? '' : formatShortTime(Number(sessao.tempoSegundos) || 0)}</strong><button type="button" class="qg-pill" onclick="abrirModalEditarHistorico(${Number(sessao.id)})" aria-label="Editar sessão de ${materia}">${ph('pencil-simple')}</button><button type="button" class="qg-pill" onclick="abrirModalDeletar('history', ${Number(sessao.id)}, 'Excluir registro?', 'A sessão será removida do histórico.')" aria-label="Excluir sessão de ${materia}">${ph('trash')}</button></article>`;
+        }).join('')}`;
     }).join('');
+    hydrate(cont);
 }
 
 function limparFiltrosHistorico() {
@@ -2861,230 +2074,6 @@ function limparFiltrosHistorico() {
     if (busca) busca.value = '';
     document.querySelectorAll('[data-history-period]').forEach(botao => botao.setAttribute('aria-pressed', String(botao.dataset.historyPeriod === 'tudo')));
     renderizarHistorico();
-}
-
-function renderizarRaioX() {
-    const totalElement = document.getElementById('lifetime-total-time');
-    const barElement = document.getElementById('lifetime-bar');
-    const legendElement = document.getElementById('lifetime-legend');
-    
-    if(!totalElement || !barElement || !legendElement) return;
-
-    totalElement.textContent = formatShortTime(appData.totalStudySeconds);
-
-    let totalMinutosExecutados = 0;
-    let breakdown = [];
-
-    appData.cycleItems.forEach(mat => {
-        let min = mat.executedMin || 0;
-        if(min > 0) {
-            let questoesFeitas = (mat.acertos || 0) + (mat.erros || 0);
-            let taxaAcerto = questoesFeitas > 0 ? (mat.acertos / questoesFeitas) : -1;
-            
-            let corAlerta = mat.color; 
-            let statusIcon = "✅"; 
-            let statusTag = "";
-
-            if (taxaAcerto >= 0 && taxaAcerto < 0.5) {
-                corAlerta = "#ff3b30"; 
-                statusIcon = "🚨";
-                statusTag = " (Gargalo Crítico)";
-            } else if (taxaAcerto >= 0.5 && taxaAcerto < 0.7) {
-                corAlerta = "#ff9500"; 
-                statusIcon = "⚠️";
-                statusTag = " (Atenção)";
-            } else if (taxaAcerto >= 0.7) {
-                corAlerta = "#34c759"; 
-                statusIcon = "🏆";
-                statusTag = " (Dominado)";
-            } else {
-                statusIcon = "📊"; 
-            }
-
-            breakdown.push({ 
-                nome: mat.subject, 
-                min: min, 
-                cor: corAlerta, 
-                corOriginal: mat.color,
-                taxa: taxaAcerto,
-                icon: statusIcon,
-                tag: statusTag
-            });
-            totalMinutosExecutados += min;
-        }
-    });
-
-    const minutosSemMateria = appData.historyItems
-        .filter(item => ['sem matéria', 'sem materia', 'estudo livre'].includes(normalizarRevisaoTexto(item.materia)))
-        .reduce((total, item) => total + Math.max(0, Number(item.tempoSegundos) || 0), 0) / 60;
-    if (minutosSemMateria > 0) {
-        breakdown.push({ nome: 'Sem matéria', min: minutosSemMateria, cor: '#515154', corOriginal: '#515154', taxa: -1, icon: '⏱', tag: '' });
-        totalMinutosExecutados += minutosSemMateria;
-    }
-
-    breakdown.sort((a, b) => b.min - a.min);
-
-    let barHtml = '';
-    let legendHtml = '';
-
-    if(totalMinutosExecutados === 0) {
-        barElement.innerHTML = '<div style="width: 100%; background: var(--border-color); height: 100%;"></div>';
-        legendElement.innerHTML = '<span style="color: var(--text-muted);">A base de dados aguarda informações. Responda questões e estude para gerar a matriz.</span>';
-        return;
-    }
-
-    breakdown.forEach(item => {
-        let pct = (item.min / totalMinutosExecutados) * 100;
-        let tempoTexto = item.min >= 60 ? `${Math.floor(item.min/60)}h ${Math.floor(item.min%60)}m` : `${Math.floor(item.min)}m`;
-        let taxaTexto = item.taxa >= 0 ? `${Math.round(item.taxa * 100)}% de Acerto` : "Sem questões cadastradas";
-        const nomeSeguro = escaparRevisaoHtml(item.nome);
-        const cor = corSegura(item.cor, '#515154');
-        const corOriginal = corSegura(item.corOriginal, '#515154');
-
-        barHtml += `<div class="lifetime-segment" style="width:${pct}%;background-color:${cor};" title="${nomeSeguro}: ${tempoTexto} | ${taxaTexto}"></div>`;
-        
-        legendHtml += `
-            <div class="legend-item" title="${pct.toFixed(1)}% do tempo investido" style="border-left:3px solid ${cor};display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px;min-width:200px;">
-                <div style="display:flex; align-items: center; gap: 6px;">
-                    <div class="legend-dot" style="background-color:${corOriginal};"></div>
-                    <span style="font-weight:800;color:var(--text-main);font-size:.85rem;">${item.icon} ${nomeSeguro}</span>
-                </div>
-                <span style="font-size:.75rem;color:${cor};font-weight:700;margin-left:16px;">${item.tag ? item.tag.trim() : ''}</span>
-                <span style="font-size: 0.7rem; color: var(--text-muted); margin-left: 16px;">⏱ ${tempoTexto} investidos • 🎯 ${taxaTexto}</span>
-            </div>
-        `;
-    });
-
-    barElement.innerHTML = barHtml;
-    legendElement.innerHTML = legendHtml;
-}
-
-function editarAgenda(id) {
-    const item = appData.agendaItems.find(i => i.id === id);
-    if(item) {
-        document.getElementById('agendaEditId').value = item.id;
-        document.getElementById('agendaTitle').value = item.title;
-        document.getElementById('agendaSubject').value = item.subject;
-        document.getElementById('agendaType').value = item.type;
-        document.getElementById('agendaDate').value = item.date;
-        document.getElementById('agendaDescription').value = item.description || "";
-        document.getElementById('agendaModalTitle').textContent = "Editar Agendamento";
-        document.getElementById('agendaModal').classList.add('active');
-    }
-}
-
-function toggleAgenda(id) {
-    const idx = appData.agendaItems.findIndex(i => i.id === id);
-    if(idx > -1) {
-        appData.agendaItems[idx].completed = !appData.agendaItems[idx].completed;
-        saveAppData(); renderizarAgenda();
-        if(appData.agendaItems[idx].completed) showToast('🎉 Desafio Concluído! Excelente!');
-    }
-}
-
-function renderizarAgenda() {
-    const list = document.getElementById('agendaList');
-    const highlight = document.getElementById('agendaHighlight');
-    if (!list) return;
-
-    if (appData.agendaItems.length === 0) {
-        list.innerHTML = '<p style="text-align: center; color: var(--text-muted); padding: 30px; border: 1px dashed var(--border-color); border-radius: 16px;">Nenhum desafio à vista. Aproveite a paz! 🕊️</p>';
-        if(highlight) {
-            highlight.innerHTML = '<h3 style="margin:0; font-size:1.2rem; color:var(--text-main);">Tudo limpo!</h3><p style="color:var(--text-muted); margin-top:5px;">Nenhum desafio pendente.</p>';
-            highlight.style.borderLeftColor = 'var(--border-color)';
-        }
-        verificarAlertasProximos();
-        return;
-    }
-
-    const hoje = new Date(); hoje.setHours(0,0,0,0);
-    let itens = [...appData.agendaItems].sort((a, b) => new Date(a.date) - new Date(b.date));
-    itens.sort((a, b) => (a.completed === b.completed) ? 0 : a.completed ? 1 : -1);
-
-    let html = ''; let proximaPendente = null;
-
-    itens.forEach(item => {
-        let d = new Date(item.date + 'T12:00:00'); d.setHours(0,0,0,0);
-        let diffDays = Math.ceil((d - hoje) / (1000 * 60 * 60 * 24));
-        let txtDias = ''; let corUrgencia = 'var(--accent-color)';
-
-        if(diffDays < 0) { txtDias = "Em atraso!"; corUrgencia = '#515154'; }
-        else if(diffDays === 0) { txtDias = "É HOJE!"; corUrgencia = '#ff3b30'; }
-        else if(diffDays === 1) { txtDias = "Amanhã"; corUrgencia = '#ff3b30'; }
-        else if(diffDays === 2) { txtDias = "Faltam 2 dias"; corUrgencia = '#ff3b30'; }
-        else if(diffDays >= 3 && diffDays <= 5) { txtDias = `Faltam ${diffDays} dias`; corUrgencia = '#ff9500'; }
-        else { txtDias = `Faltam ${diffDays} dias`; corUrgencia = '#34c759'; }
-
-        if(item.completed) corUrgencia = 'var(--border-color)';
-        if(!item.completed && !proximaPendente && diffDays >= 0) proximaPendente = { ...item, txtDias, corUrgencia, diaStr: d.getDate().toString().padStart(2, '0'), mesStr: ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'][d.getMonth()] };
-
-        html += `
-        <div class="agenda-card ${item.completed ? 'completed' : ''}" style="--urgency-color: ${corUrgencia};">
-            <div class="agenda-actions" style="margin-left: 0; margin-right: 5px;">
-                <i class="btn-check-agenda" onclick="toggleAgenda(${item.id})">${item.completed ? '✅' : '⬜'}</i>
-            </div>
-            <div class="agenda-date-box">
-                <span class="day">${d.getDate().toString().padStart(2, '0')}</span>
-                <span class="month">${['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'][d.getMonth()]}</span>
-            </div>
-            <div class="agenda-info">
-                <div class="agenda-title">${escaparRevisaoHtml(item.title)}</div>
-                <div class="agenda-subject"><span class="agenda-badge">${escaparRevisaoHtml(item.type)}</span> ${escaparRevisaoHtml(item.subject)}</div>
-                ${item.description ? `<div class="agenda-desc-text" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; line-height: 1.3; font-style: italic;">${escaparRevisaoHtml(item.description)}</div>` : ''}
-            </div>
-            ${!item.completed ? `<div class="agenda-countdown">${txtDias}</div>` : ''}
-            <div class="agenda-actions">
-                <i onclick="editarAgenda(${item.id})" title="Editar">✏️</i>
-                <i onclick="abrirModalDeletar('agenda', ${item.id}, 'Apagar Registo?', 'Isto irá remover o agendamento.')" title="Excluir">🗑️</i>
-            </div>
-        </div>`;
-    });
-
-    list.innerHTML = html;
-    if(highlight) {
-        if(proximaPendente) {
-            highlight.style.borderLeftColor = proximaPendente.corUrgencia;
-            highlight.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><div><h3 style="margin:0; font-size:0.8rem; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Próximo Desafio</h3><div style="font-size:1.5rem; font-weight:800; color:var(--text-main); margin:5px 0;">${escaparRevisaoHtml(proximaPendente.title)}</div><div style="font-size:0.9rem; color:${proximaPendente.corUrgencia}; font-weight:700;">🚨 ${proximaPendente.txtDias} (${escaparRevisaoHtml(proximaPendente.subject)})</div></div><div class="agenda-date-box" style="--urgency-color: ${proximaPendente.corUrgencia}; transform: scale(1.2); margin-right:10px;"><span class="day">${proximaPendente.diaStr}</span><span class="month">${proximaPendente.mesStr}</span></div></div>`;
-        } else {
-            highlight.style.borderLeftColor = 'var(--border-color)';
-            highlight.innerHTML = '<h3 style="margin:0; font-size:1.2rem; color:var(--text-main);">Tudo em dia!</h3><p style="color:var(--text-muted); margin-top:5px;">Nenhuma avaliação pendente registada.</p>';
-        }
-    }
-    verificarAlertasProximos();
-}
-
-function verificarAlertasProximos() {
-    const banner = document.getElementById('dashboardUrgencyAlert');
-    if (!appData.agendaItems || !banner) return;
-    
-    const hoje = new Date(); hoje.setHours(0,0,0,0);
-    let pendentes = appData.agendaItems.filter(item => !item.completed);
-    let tarefasProximas = [];
-
-    pendentes.forEach(item => {
-        let d = new Date(item.date + 'T12:00:00'); d.setHours(0,0,0,0);
-        let diffDays = Math.ceil((d - hoje) / (1000 * 60 * 60 * 24));
-        if(diffDays >= 0 && diffDays <= 2) { tarefasProximas.push({ ...item, diffDays }); }
-    });
-
-    if (tarefasProximas.length > 0) {
-        tarefasProximas.sort((a, b) => a.diffDays - b.diffDays);
-        const prox = tarefasProximas[0];
-        let textoDia = prox.diffDays === 0 ? "HOJE" : (prox.diffDays === 1 ? "AMANHÃ" : `em ${prox.diffDays} dias`);
-        
-        banner.innerHTML = `
-            <div class="urgency-banner">
-                <div class="urgency-text">
-                    <span class="pulse-dot"></span>
-                    <span><strong>Urgente • </strong> A avaliação de <b>${escaparRevisaoHtml(prox.subject)}</b> (${escaparRevisaoHtml(prox.title)}) é ${textoDia}.</span>
-                </div>
-                <button class="cycle-btn" style="padding: 6px 14px; font-size: 0.8rem; border-color: rgba(255, 59, 48, 0.3); color: #ff3b30; background: transparent;" onclick="showSection('agendamento')">Abrir agenda</button>
-            </div>
-        `;
-        banner.style.display = 'block';
-    } else {
-        banner.style.display = 'none';
-    }
 }
 
 function abrirModalAgendamento() {
@@ -3149,7 +2138,6 @@ function editarAgendamentoItem(id) {
 function renderizarAgendamento() {
     const list = document.getElementById('agendamentoList');
     const highlight = document.getElementById('agendamentoHighlight');
-    renderizarResumoAgendamento();
     if (!list) return;
 
     const todos = Array.isArray(appData.agendamentoItems) ? appData.agendamentoItems : [];
@@ -3217,48 +2205,6 @@ function renderizarAgendamento() {
             highlight.innerHTML = `<span class="workspace-kicker">${vencido ? 'PRECISA REPLANEJAR' : 'PRÓXIMA AÇÃO'}</span><p>${escaparRevisaoHtml(proximo.title || 'Compromisso')}</p><small>${[dataTexto, proximo.time, proximo.type].filter(Boolean).map(escaparRevisaoHtml).join(' • ')}</small>`;
         }
     }
-}
-
-function renderizarResumoAgendamento() {
-    const title = document.getElementById('dashboardAgendaTitle');
-    const meta = document.getElementById('dashboardAgendaMeta');
-    const action = document.getElementById('dashboardAgendaAction');
-    if (!title || !meta || !action) return;
-
-    const itens = Array.isArray(appData.agendamentoItems) ? appData.agendamentoItems : [];
-    const pendentes = itens.filter(item => !item.completed).sort((a, b) => {
-        const dataA = new Date(`${a.date || '9999-12-31'}T${a.time || '23:59'}`);
-        const dataB = new Date(`${b.date || '9999-12-31'}T${b.time || '23:59'}`);
-        return dataA - dataB;
-    });
-
-    if (!itens.length) {
-        title.textContent = 'Seu dia, no seu ritmo';
-        meta.textContent = 'Organize quando quiser, sem pressão.';
-        action.textContent = 'Criar agenda';
-        return;
-    }
-
-    if (!pendentes.length) {
-        title.textContent = 'Tudo feito por hoje';
-        meta.textContent = 'Seu planejamento está em dia. Aproveite a pausa.';
-        action.textContent = 'Ver agenda';
-        return;
-    }
-
-    const agora = new Date();
-    const chaveHoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
-    const proximo = pendentes.find(item => item.date === chaveHoje && new Date(`${item.date}T${item.time || '23:59'}`) >= agora)
-        || pendentes.find(item => item.date === chaveHoje)
-        || pendentes.find(item => new Date(`${item.date || '9999-12-31'}T${item.time || '23:59'}`) >= agora)
-        || pendentes[0];
-    const data = new Date(`${proximo.date || chaveHoje}T12:00:00`);
-    const dataTexto = proximo.date === chaveHoje ? 'Hoje' : data.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
-    const detalhes = [dataTexto, proximo.time, proximo.type].filter(Boolean);
-
-    title.textContent = proximo.title || 'Próximo compromisso';
-    meta.textContent = detalhes.join(' • ');
-    action.textContent = 'Abrir agenda';
 }
 
 function normalizarRevisaoTexto(valor) {
@@ -3760,30 +2706,6 @@ function salvarTagRevisao(e) {
     renderTagsRevisaoSelecionaveis(selecionadas.map(item => editada && item === tagAntiga ? tag : item));
     renderizarRevisoes();
     showToast(editada ? 'Tag alterada em todas as revisões.' : 'Tag criada e pronta para usar.');
-}
-
-function renderDashboardRevisoes() {
-    const corpo = document.getElementById('dashboardRevisoesTableBody');
-    if (!corpo) return;
-    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-    const pendentes = appData.revisoesItems
-        .filter(item => ['pendente', 'fraco'].includes(item.status))
-        .sort((a, b) => {
-            const prioridade = item => item.status === 'fraco' ? 0 : (item.dataAlvo && new Date(`${item.dataAlvo}T12:00:00`) < hoje ? 1 : 2);
-            const rank = { alta: 0, media: 1, baixa: 2 };
-            return prioridade(a) - prioridade(b) || (a.dataAlvo || '9999-12-31').localeCompare(b.dataAlvo || '9999-12-31') || (rank[a.prioridade] ?? 1) - (rank[b.prioridade] ?? 1) || (b.atualizadoEm || b.id) - (a.atualizadoEm || a.id);
-        })
-        .slice(0, 6);
-    if (!pendentes.length) {
-        corpo.innerHTML = '<tr><td colspan="3" class="dashboard-review-empty">Nenhum assunto pendente. Sua lista está em dia.</td></tr>';
-        return;
-    }
-    corpo.innerHTML = pendentes.map(item => {
-        const data = item.dataAlvo ? new Date(`${item.dataAlvo}T12:00:00`) : null;
-        const atrasada = data && data < hoje;
-        const dataTexto = data ? data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : 'Sem data';
-        return `<tr onclick="showSection('revisoes')" tabindex="0"><td data-label="Assunto"><strong>${escaparRevisaoHtml(item.assunto)}</strong>${item.status === 'fraco' ? '<span class="dashboard-review-weak">Ainda fraco</span>' : ''}</td><td data-label="Matéria">${escaparRevisaoHtml(item.materia)}</td><td data-label="Revisar em" class="${atrasada ? 'dashboard-review-overdue' : ''}">${atrasada ? 'Atrasada • ' : ''}${dataTexto}</td></tr>`;
-    }).join('');
 }
 
 function revisaoEstaAtiva(item) {
@@ -4485,18 +3407,12 @@ document.querySelectorAll('.modal-overlay').forEach(overlay => overlay.addEventL
 
 // INICIALIZAÇÃO DO APP
 fecharModalDeletar(); 
-syncVisualModeControl();
 syncSettingsUI();
 registrarBonusLoginDiario();
 updateDashboardStats(); 
-sincronizarModoPatente();
-sincronizarCadeadoXp();
-renderizarAtalhosXpTeste();
-mostrarFraseMotivacional();
 renderizarCiclo();
 restoreTimerSession();
 (window.requestIdleCallback || (fn => setTimeout(fn, 200)))(() => {
-    renderizarAgenda();
     renderizarAgendamento();
     renderizarRevisoes();
     renderizarCadernoErros();

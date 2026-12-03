@@ -332,14 +332,13 @@ if (!firebaseConfigured) {
             },
             {
                 name: 'alterar_visual',
-                description: 'Altera o estilo visual, carreira de títulos ou cor principal do site.',
+                description: 'Altera o estilo visual ou cor principal do site.',
                 parameters: S.object({
                     properties: {
                         visual: S.string({ description: 'classic ou futuristic.' }),
-                        carreira: S.string({ description: 'aura ou militar.' }),
                         cor: S.string({ description: 'azul, verde, laranja, roxo, vermelho, amarelo, rosa ou ciano.' })
                     },
-                    optionalProperties: ['visual', 'carreira', 'cor']
+                    optionalProperties: ['visual', 'cor']
                 })
             },
             {

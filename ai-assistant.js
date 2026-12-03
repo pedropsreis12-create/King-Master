@@ -357,7 +357,7 @@ function contextoGeminiIa(pedido = '') {
         simuladosRecentes: /simulad|quest|desempenho|pior/.test(pedidoNormal) ? [...(appData.simuladosItems || [])].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 3).map(item => ({ titulo: item.title, data: item.date, acertos: item.acertos, total: item.total })) : [],
         evidenciasAcademicas: window.KingAcademicContext?.build(appData, pedido, hoje) || {},
         recorte: 'Contexto compacto para responder rápido: até 20 matérias (priorizando as citadas), 12 tópicos por matéria, 6 sessões, 10 revisões e 10 compromissos. Zero questões significa ausência de avaliação, não dificuldade comprovada.',
-        visual: { modo: appData.visualMode || 'classic', carreira: appData.rankVisualMode || 'aura' }
+        visual: { modo: appData.visualMode || 'classic' }
     };
 }
 
@@ -475,11 +475,9 @@ function executarFerramentaGeminiIaImediata(nome, args = {}) {
 
     if (nome === 'alterar_visual') {
         if (args.visual && !['classic', 'futuristic'].includes(args.visual)) return { ok: false, message: 'Escolha classic ou futuristic para o visual.' };
-        if (args.carreira && !['aura', 'militar'].includes(args.carreira)) return { ok: false, message: 'Escolha aura ou militar para a carreira.' };
         if (args.cor && !CORES_IA[normalizarIa(args.cor)]) return { ok: false, message: 'Essa cor não está disponível. Escolha azul, verde, laranja, roxo, vermelho, amarelo, rosa ou ciano.' };
-        if (!args.visual && !args.carreira && !args.cor) return { ok: false, message: 'Informe qual visual, carreira ou cor deve mudar.' };
-        if (['classic', 'futuristic'].includes(args.visual)) { appData.visualMode = args.visual; document.documentElement.dataset.visual = args.visual; syncVisualModeControl(); }
-        if (['aura', 'militar'].includes(args.carreira)) { appData.rankVisualMode = args.carreira; sincronizarModoPatente(); renderizarAtalhosXpTeste(); renderGamificacao(true); }
+        if (!args.visual && !args.cor) return { ok: false, message: 'Informe qual visual ou cor deve mudar.' };
+        if (['classic', 'futuristic'].includes(args.visual)) { appData.visualMode = args.visual; document.documentElement.dataset.visual = args.visual; }
         const cor = normalizarIa(args.cor || '');
         if (CORES_IA[cor]) { appData.themeColor = CORES_IA[cor][0]; appData.themeColorRgb = CORES_IA[cor][1]; document.documentElement.style.setProperty('--accent-color', CORES_IA[cor][0]); document.documentElement.style.setProperty('--accent-rgb', CORES_IA[cor][1]); syncSettingsUI(); }
         return resultadoFerramentaIa('Visual do King Master atualizado.', { section: 'perfil', toast: '✦ Visual atualizado pelo Gemini' });
@@ -542,9 +540,8 @@ function validarFerramentaGeminiIa(nome, args = {}) {
     if (nome === 'atualizar_perfil' && args.nome && texto('nome', 32).length < 2) return 'O nome deve ter pelo menos 2 caracteres.';
     if (nome === 'alterar_visual') {
         if (args.visual && !['classic', 'futuristic'].includes(args.visual)) return 'Escolha classic ou futuristic para o visual.';
-        if (args.carreira && !['aura', 'militar'].includes(args.carreira)) return 'Escolha aura ou militar para a carreira.';
         if (args.cor && !CORES_IA[normalizarIa(args.cor)]) return 'Essa cor não está disponível.';
-        if (!args.visual && !args.carreira && !args.cor) return 'Informe qual visual, carreira ou cor deve mudar.';
+        if (!args.visual && !args.cor) return 'Informe qual visual ou cor deve mudar.';
     }
     return '';
 }
@@ -656,7 +653,7 @@ function recomendacaoEstudoIa() {
 }
 
 function respostaAjudaIa() {
-    return 'Posso executar ações como:\n• adicionar matérias e tópicos;\n• criar revisões e compromissos;\n• iniciar um cronômetro por matéria;\n• mudar nome, bio, cor, visual e modo de patente;\n• alterar a meta diária;\n• abrir qualquer área;\n• analisar progresso e sugerir o próximo estudo;\n• excluir matérias com confirmação.\n\nVocê pode escrever de forma natural. Exemplo: “Agende estudar Física amanhã às 16:30”.';
+    return 'Posso executar ações como:\n• adicionar matérias e tópicos;\n• criar revisões e compromissos;\n• iniciar um cronômetro por matéria;\n• mudar nome, bio, cor, visual;\n• alterar a meta diária;\n• abrir qualquer área;\n• analisar progresso e sugerir o próximo estudo;\n• excluir matérias com confirmação.\n\nVocê pode escrever de forma natural. Exemplo: “Agende estudar Física amanhã às 16:30”.';
 }
 
 function interpretarComandoIa(texto) {
@@ -684,20 +681,12 @@ function interpretarComandoIa(texto) {
     }
 
     if (/\b(?:modo|visual)\s+classico\b/.test(normal)) {
-        appData.visualMode = 'classic'; document.documentElement.dataset.visual = 'classic'; syncVisualModeControl();
+        appData.visualMode = 'classic'; document.documentElement.dataset.visual = 'classic';
         return { text: 'Visual Clássico ativado. A interface ficou mais neutra e sem os efeitos intensos.', changed: true };
     }
     if (/\b(?:modo|visual)\s+futurista\b/.test(normal)) {
-        appData.visualMode = 'futuristic'; document.documentElement.dataset.visual = 'futuristic'; syncVisualModeControl();
+        appData.visualMode = 'futuristic'; document.documentElement.dataset.visual = 'futuristic';
         return { text: 'Visual Futurista ativado. Os efeitos de evolução voltaram.', changed: true };
-    }
-    if (/\bmodo\s+aura\b/.test(normal)) {
-        appData.rankVisualMode = 'aura'; sincronizarModoPatente(); renderizarAtalhosXpTeste(); renderGamificacao(true);
-        return { text: 'Modo Aura ativado. Títulos e molduras de anime estão em uso.', changed: true, section: 'perfil' };
-    }
-    if (/\bmodo\s+militar\b/.test(normal)) {
-        appData.rankVisualMode = 'militar'; sincronizarModoPatente(); renderizarAtalhosXpTeste(); renderGamificacao(true);
-        return { text: 'Modo Militar ativado. A carreira do Exército voltou ao perfil.', changed: true, section: 'perfil' };
     }
 
     const corSistema = normal.match(/(?:mude|troque|altere|use).*(?:cor|tema).*\b(azul|verde|laranja|roxo|vermelho|amarelo|rosa|ciano)\b/);
@@ -874,9 +863,9 @@ function executarAcaoPendenteIa(confirmado) {
 
 function atualizarInterfaceCompletaIa() {
     const funcoes = [
-        'syncSettingsUI', 'syncVisualModeControl', 'aplicarIdentidadePerfil', 'renderGamificacao',
-        'renderStreak', 'atualizarSeletorDeMaterias', 'renderizarCiclo', 'renderizarHistorico',
-        'renderizarRaioX', 'renderizarAgenda', 'renderizarAgendamento', 'renderizarRevisoes',
+        'syncSettingsUI', 'aplicarIdentidadePerfil', 'renderGamificacao',
+        'atualizarSeletorDeMaterias', 'renderizarCiclo', 'renderizarHistorico',
+        'renderizarAgendamento', 'renderizarRevisoes',
         'renderizarSimulados', 'renderizarRedacoes', 'updateDashboardStats'
     ];
     funcoes.forEach(nome => { try { if (typeof window[nome] === 'function') window[nome](); } catch (_) {} });

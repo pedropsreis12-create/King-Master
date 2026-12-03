@@ -34,7 +34,7 @@
     }
     const picture = (file, size = 40) => `<img class="qg-ico" alt="" loading="lazy" width="${size}" height="${size}" src="assets/icones/${file}.png">`;
     const icon = (name, size) => picture(SUBJECTS[key(name)]?.[2] || 'books', size);
-    const ring = (percent, size, html = '') => `<div class="qg-ring" data-size="${size}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle cx="18" cy="18" r="15.9" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 - Math.max(0, Math.min(100, percent))}"/></svg><div>${html}</div></div>`;
+    const ring = (percent, size, html = '') => `<div class="qg-ring" data-size="${size}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/>${percent > 0 ? `<circle cx="18" cy="18" r="15.9" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 - Math.max(0, Math.min(100, percent))}"/>` : ''}</svg><div>${html}</div></div>`;
     /* Preenche ícones e tamanhos que o HTML só declarou. */
     function hydrate(root = document) {
         root.querySelectorAll('[data-ph]:empty').forEach(node => { node.innerHTML = ICONS[node.dataset.ph] || ''; });

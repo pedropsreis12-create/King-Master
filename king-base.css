@@ -182,3 +182,4 @@ textarea.qg-input { min-height: 96px; resize: vertical; line-height: 1.5; }
 }
 @media (prefers-reduced-motion: reduce) { .king-modal .modal-box { animation: none !important; } }
 html[data-a11y-motion="reduced"] .king-modal .modal-box, html[data-a11y-motion="off"] .king-modal .modal-box { animation: none !important; }
+main > .modal-overlay { max-width: none; }

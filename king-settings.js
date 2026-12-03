@@ -66,7 +66,7 @@
     if (clear) groups.data.append(clear);
     const tools = document.createElement('div');
     tools.className = 'ks-form';
-    tools.innerHTML = '<button type="button" class="cycle-btn" data-do="recalc">Recalcular totais</button><button type="button" class="cycle-btn" data-do="notebooks">Abrir cadernos antigos</button><button type="button" class="cycle-btn" data-do="ranking">Sair do ranking público</button>';
+    tools.innerHTML = '<button type="button" class="cycle-btn" data-do="recalc">Recalcular totais</button><button type="button" class="cycle-btn" data-do="ranking">Sair do ranking público</button>';
     groups.data.append(tools);
     move('data', 'installAppBtn');
     tools.addEventListener('click', async event => {

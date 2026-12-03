@@ -1,14 +1,14 @@
 /* XP, níveis, recordes e conquistas. Tudo sai dos registros; nada vem de tempo de cronômetro. */
 (function (root, factory) { const api = factory(); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingProgressCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
-    const XP = { questao: 10, erro: 5, revisao: 15, fila: 30, conteudo: 200, simulado: 300 };
-    const LABELS = { questao: 'Questões certas', erro: 'Erros registrados', revisao: 'Revisões', fila: 'Filas zeradas', conteudo: 'Conteúdos concluídos', simulado: 'Simulados completos' };
+    const XP = { questao: 10, erro: 5, superado: 30, revisao: 15, fila: 30, conteudo: 200, simulado: 300 };
+    const LABELS = { questao: 'Questões certas', erro: 'Erros registrados', superado: 'Erros superados', revisao: 'Revisões', fila: 'Filas zeradas', conteudo: 'Conteúdos concluídos', simulado: 'Simulados completos' };
     const list = value => Array.isArray(value) ? value : [];
     const num = value => Math.max(0, Number(value) || 0);
-    function counts(data, isDone) {
+    function counts(data, isDone, won = item => item.status === 'dominado') {
         const reviews = [...list(data.revisoesItems), ...list(data.cadernoErrosItems)].reduce((n, item) => n + list(item.historicoRevisoes).length, 0);
         return {
             questao: list(data.historyItems).reduce((n, item) => n + (item.atividade === 'simulado' ? 0 : num(item.acertos)), 0),
-            erro: list(data.cadernoErrosItems).length, revisao: reviews, fila: list(data.queueClears).length,
+            erro: list(data.cadernoErrosItems).length, superado: list(data.cadernoErrosItems).filter(won).length, revisao: reviews, fila: list(data.queueClears).length,
             conteudo: list(data.cycleItems).reduce((n, s) => n + list(s.topicos).filter(isDone).length, 0),
             simulado: list(data.simuladosItems).length
         };

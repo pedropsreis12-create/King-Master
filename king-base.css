@@ -183,3 +183,7 @@ textarea.qg-input { min-height: 96px; resize: vertical; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .king-modal .modal-box { animation: none !important; } }
 html[data-a11y-motion="reduced"] .king-modal .modal-box, html[data-a11y-motion="off"] .king-modal .modal-box { animation: none !important; }
 main > .modal-overlay { max-width: none; }
+/* A página inteira rola pelo documento (só o cronômetro e o treino em tela cheia travam). */
+html:not(.fc-open):not(.tr-open):not(.auth-pending) { height: auto; overflow: visible auto; }
+html:not(.auth-pending) body { height: auto; min-height: 100vh; overflow: visible; overflow-x: clip; }
+html:not(.auth-pending) body > main { height: auto; max-height: none; overflow: visible; }

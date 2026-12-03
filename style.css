@@ -54,7 +54,7 @@
 [data-visual="classic"] nav, [data-visual="classic"] .widget, [data-visual="classic"] .stat-card, [data-visual="classic"] .agenda-card, [data-visual="classic"] .modal-box { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; -webkit-font-smoothing: antialiased; }
-html, body { width: 100%; height: 100%; overflow: hidden; }
+html, body { width: 100%; min-height: 100%; }
 
 /* FUNDO ANIMADO (AMBIENT GLOW) */
 body { 
@@ -629,7 +629,7 @@ body:has(#deleteConfirmModal.active) .modal-overlay.active:not(#deleteConfirmMod
 
 /* Desktop volta a usar a navegação lateral; o menu móvel continua no topo. */
 @media (min-width: 1101px) {
-    html, body { height: 100%; overflow: hidden; }
+    html, body { }
     body { display: flex; padding: 0; }
 }
 
@@ -689,7 +689,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; transf
 
 /* NAVEGAÇÃO SUPERIOR — as áreas do QG agora funcionam como abas horizontais. */
 @media (min-width: 1101px) {
-    html, body { height: 100%; overflow: hidden; }
+    html, body { }
     body { display: block; padding-top: 94px; }
 }
 

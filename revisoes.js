@@ -350,14 +350,25 @@
     /* ---------- mapa da memória ---------- */
     const state = { filter: '' };
     const strength = topic => Memory.strength(topic, { reviews: appData.revisoesItems, history: appData.historyItems });
+    /* Conteúdos com o mesmo nome na matéria viram um só: vale o de contato mais recente. */
     function mapRows() {
-        return appData.cycleItems.map(subject => ({ subject, topics: (subject.topicos || []).map(topic => ({ topic, value: strength(topic) })).filter(row => row.value !== null).sort((a, b) => a.value - b.value) })).filter(row => row.topics.length);
+        return appData.cycleItems.map(subject => {
+            const byName = new Map();
+            for (const topic of subject.topicos || []) {
+                const value = strength(topic);
+                if (value === null) continue;
+                const moment = Memory.last(topic, appData.revisoesItems, appData.historyItems).moment, name = key(topic.nome);
+                if (!(byName.get(name)?.moment >= moment)) byName.set(name, { topic, value, moment });
+            }
+            return { subject, topics: [...byName.values()].sort((a, b) => a.value - b.value) };
+        }).filter(row => row.topics.length);
     }
+    const ago = moment => { const days = Math.max(0, Math.floor((Date.now() - moment) / 86400000)); return days === 0 ? 'hoje' : days === 1 ? 'há 1 dia' : `há ${days} dias`; };
     function renderMap() {
         if (!mapBox || !document.getElementById('mapa-memoria').classList.contains('active')) return;
         const rows = mapRows(), all = rows.flatMap(row => row.topics), count = band => all.filter(row => Memory.band(row.value) === band).length;
-        mapBox.innerHTML = `<h1>Mapa da memória</h1>${all.length ? `<div class="qg-row rv-bands">${[['', 'Todos', all.length], ['esquecendo', 'Esquecendo', count('esquecendo')], ['esfriando', 'Esfriando', count('esfriando')], ['forte', 'Forte', count('forte')]].map(([id, label, n]) => `<button type="button" class="qg-pill${state.filter === id ? ' on' : ''}" data-band="${id}" aria-pressed="${state.filter === id}">${id ? `<i class="rv-dot ${id}"></i>` : ''}${label} ${n}</button>`).join('')}</div>
-            ${rows.map(({ subject, topics }) => { const list = topics.filter(row => !state.filter || Memory.band(row.value) === state.filter); return list.length ? `<section class="rv-group" ${window.KingMaterias.color(subject)}><h2>${B.icon(subject.subject, 34)} ${esc(subject.subject)}</h2><div class="rv-map">${list.map(({ topic, value }) => `<button type="button" data-topic="${esc(topic.id)}" data-subject="${esc(subject.id)}">${window.KingMaterias.topicIcon(subject, topic, 40)}<span><b>${esc(topic.nome)}</b><span class="rv-force ${Memory.band(value)}"><i style="width:${value}%"></i></span></span><strong>${value}%</strong></button>`).join('')}</div></section>` : ''; }).join('')}` : '<p class="qg-muted">Os conteúdos aparecem aqui depois do primeiro estudo.</p>'}${forecastHtml(view())}`;
+        mapBox.innerHTML = `<h1>Mapa da memória</h1>${all.length ? `<p class="qg-muted rv-about">Quanto você ainda deve lembrar de cada conteúdo que já estudou. Cai com os dias e sobe quando você revisa. Toque para revisar agora.</p>` : ''}${all.length ? `<div class="qg-row rv-bands">${[['', 'Todos', all.length], ['esquecendo', 'Esquecendo', count('esquecendo')], ['esfriando', 'Esfriando', count('esfriando')], ['forte', 'Forte', count('forte')]].map(([id, label, n]) => `<button type="button" class="qg-pill${state.filter === id ? ' on' : ''}" data-band="${id}" aria-pressed="${state.filter === id}">${id ? `<i class="rv-dot ${id}"></i>` : ''}${label} ${n}</button>`).join('')}</div>
+            ${rows.map(({ subject, topics }) => { const list = topics.filter(row => !state.filter || Memory.band(row.value) === state.filter); return list.length ? `<section class="rv-group" ${window.KingMaterias.color(subject)}><h2>${B.icon(subject.subject, 34)} ${esc(subject.subject)}</h2><div class="rv-map">${list.map(({ topic, value, moment }) => `<div class="rv-item"><button type="button" data-topic="${esc(topic.id)}" data-subject="${esc(subject.id)}">${window.KingMaterias.topicIcon(subject, topic, 40)}<span><b>${esc(topic.nome)}</b><span class="rv-force ${Memory.band(value)}" data-tip="${esc(topic.nome)}|${value}% lembrado, último estudo ${ago(moment)}"><i style="width:${value}%"></i></span><small>Último estudo ${ago(moment)}</small></span><strong>${value}%</strong></button><button type="button" class="rv-out" data-out="${esc(topic.id)}" data-subject="${esc(subject.id)}" aria-label="Tirar ${esc(topic.nome)} do mapa" title="Tirar do mapa">${B.ph('x')}</button></div>`).join('')}</div></section>` : ''; }).join('')}` : '<p class="qg-muted">Nenhum conteúdo estudado ainda. Cada um aparece aqui depois da primeira sessão ou revisão.</p>'}${forecastHtml(view())}`;
         B.hydrate(mapBox);
     }
     /* Minissessão de um conteúdo: usa a revisão marcada ou cria uma na hora. */
@@ -375,7 +386,18 @@
         const subject = window.KingErros.subjectOf(item);
         start({ list: [{ kind: 'error', id: item.id, key: `error-${item.id}`, due: today(), subject, topic: window.KingErros.topicOf(item, subject), minutes: Core.MINUTES.error }], title: 'Refazer erro' });
     }
+    function leaveMap(subjectId, topicId) {
+        const { subject, topic } = window.KingMaterias.find(subjectId, topicId);
+        if (!topic) return;
+        // Os de mesmo nome saem juntos, para um repetido não ocupar o lugar.
+        const same = subject.topicos.filter(other => key(other.nome) === key(topic.nome)), before = same.map(other => other.foraDoMapa), now = Date.now();
+        same.forEach(other => { other.foraDoMapa = now; });
+        saveAppData(); refresh();
+        mostrarDesfazer('Tirado do mapa. Volta quando você estudar de novo.', () => { same.forEach((other, i) => { if (before[i]) other.foraDoMapa = before[i]; else delete other.foraDoMapa; }); saveAppData(); refresh(); });
+    }
     mapBox?.addEventListener('click', event => {
+        const out = event.target.closest('[data-out]');
+        if (out) return leaveMap(out.dataset.subject, out.dataset.out);
         const band = event.target.closest('[data-band]'), row = event.target.closest('[data-topic]');
         if (band) { state.filter = band.dataset.band; renderMap(); }
         if (row) mini(row.dataset.subject, row.dataset.topic);

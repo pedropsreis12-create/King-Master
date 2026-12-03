@@ -54,3 +54,22 @@
 .er-steps span { flex: 1; padding-top: 8px; border-top: 4px solid var(--hover-bg); color: var(--text-muted); font-size: .76rem; }
 .er-steps span.on { border-color: var(--ok); color: var(--text-main); font-weight: 600; }
 @media (max-width: 760px) { .er-board { grid-template-columns: 1fr; } }
+.er-item { position: relative; display: grid; }
+.er-item .er-card { padding-right: 46px; }
+.er-card.on { outline: 3px solid var(--bad); outline-offset: -1px; }
+.er-del { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; color: var(--text-muted); cursor: pointer; }
+.er-del:hover { background: var(--hover-bg); color: var(--bad); }
+.er-text { -webkit-line-clamp: 4; }
+.er-answers { display: grid; gap: 4px; font-size: .84rem; }
+.er-answers > span, .er-line { display: flex; align-items: flex-start; gap: 6px; margin: 0; }
+.er-answers > span > span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.er-answers .no > [data-ph], .er-line.no > [data-ph] { color: var(--bad); }
+.er-answers .ok > [data-ph], .er-line.ok > [data-ph] { color: var(--ok); }
+.er-pick { position: sticky; top: 8px; z-index: 5; margin-bottom: 14px; padding: 10px 16px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--qg-up); }
+.er-question { display: grid; gap: 8px; padding: 18px; border-radius: 16px; background: var(--card-bg); }
+.er-question h3, .er-question .qs-alts { margin: 0; }
+.er-question > small { color: var(--text-muted); }
+.er-question em { display: block; margin-top: 3px; font-size: .8rem; font-style: normal; font-weight: 700; }
+.er-question .ok em { color: var(--ok); }
+.er-question .no em { color: var(--bad); }
+.er-question .qs-alt > button:first-child:disabled { opacity: 1; color: var(--text-main); cursor: default; }

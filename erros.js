@@ -4,7 +4,7 @@
     if (!Core || !UI || !root) return;
     const { esc } = UI, LETTERS = 'ABCDE', CACHE = 'king-erros-imagens', PAGE = 30;
     const COLUMNS = [['novo', 'Novos', 'Nenhum erro novo.'], ['recuperando', 'Em recuperação', 'Os erros refeitos aparecem aqui.'], ['superado', 'Superados', 'Duas certas seguidas no fim do ciclo e o erro chega aqui.']];
-    const state = { filter: {}, more: {}, image: null, busy: false, signature: '', open: '' };
+    const state = { filter: {}, more: {}, image: null, busy: false, signature: '', open: '', pick: null };
     const items = () => obterItensCadernoErros();
     const find = id => items().find(item => Number(item.id) === Number(id));
     const subjectOf = item => appData.cycleItems.find(subject => Core.key(subject.subject) === Core.key(item.materia)) || null;
@@ -31,7 +31,7 @@
         if (known) { if (Core.won(known) || Core.step(known) > 0) answer(known.id, false); return known.id; }
         const text = i => { const alt = q.alternativas[i]; return alt ? `${LETTERS[i]}) ${alt.imagem ? '[imagem]' : alt.texto}` : ''; };
         const id = nextId(), before = items();
-        const stem = String(q.contexto || q.introducao || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 240);
+        const stem = [q.contexto, q.introducao].filter(Boolean).join(' ').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 1200);
         appData.cadernoErrosItems = [...before, normalizarItemCadernoErro({ id, materia: subject?.subject || Core.NO_SUBJECT, assunto: name || Core.NO_TOPIC, topicId: topic?.id, questaoId: entry.id, dif: entry.dif, origem: q.rotulo || entry.prova, tipo: 'conteudo', causaOk: false, questao: stem, minhaResposta: text(choice).slice(0, 200), respostaCorreta: text(q.correta).slice(0, 200), etapaRevisao: 0, proximaRevisao: dataCadernoErroComDias(Core.DAYS[0]), criadoEm: Date.now() })];
         try { saveAppData(); } catch { appData.cadernoErrosItems = before; showToast('Não foi possível guardar o erro.', true); return 0; }
         redraw();
@@ -146,15 +146,16 @@
     const causePill = item => item.causaOk === false ? '<span class="qg-pill er-ask">Marcar causa</span>' : `<span class="qg-pill">${B.ph(Core.CAUSE_ICON[item.tipo])} ${Core.CAUSE[item.tipo]}</span>`;
     function cardHtml(item) {
         const image = item.imagens.find(entry => entry.context !== 'rule'), name = item.assunto === Core.NO_TOPIC ? item.materia : item.assunto;
-        return `<button type="button" class="er-card" data-er="open" data-id="${item.id}" ${paint(item)}><span class="er-top">${icon(item, 34)}<span><b>${esc(name)}</b><small>${esc(item.origem || (name === item.materia ? '' : item.materia))}</small></span></span>
-            ${image ? `<span class="er-thumb"><img data-thumb="${esc(image.id)}" alt=""></span>` : `<span class="er-text">${esc(item.questao || 'Sem enunciado')}</span>`}
-            <span class="er-foot">${causePill(item)}${dots(item)}</span><small class="er-when${!Core.won(item) && item.proximaRevisao <= dataLocalISO() ? ' due' : ''}">${when(item)}</small></button>`;
+        const marked = item.minhaResposta || item.respostaCorreta ? `<span class="er-answers">${item.minhaResposta ? `<span class="no">${B.ph('x-circle')}<span>${esc(item.minhaResposta)}</span></span>` : ''}${item.respostaCorreta ? `<span class="ok">${B.ph('check-circle')}<span>${esc(item.respostaCorreta)}</span></span>` : ''}</span>` : '', picking = state.pick, on = picking?.has(item.id);
+        return `<div class="er-item"><button type="button" class="er-card${on ? ' on' : ''}" data-er="${picking ? 'mark' : 'open'}"${picking ? ` aria-pressed="${on}"` : ''} data-id="${item.id}" ${paint(item)}><span class="er-top">${icon(item, 34)}<span><b>${esc(name)}</b><small>${esc(item.origem || (name === item.materia ? '' : item.materia))}</small></span></span>
+            ${image ? `<span class="er-thumb"><img data-thumb="${esc(image.id)}" alt=""></span>` : `<span class="er-text">${esc(item.questao || (item.questaoId ? 'Abra para ver a questão' : 'Sem enunciado'))}</span>`}${marked}
+            <span class="er-foot">${causePill(item)}${dots(item)}</span><small class="er-when${!Core.won(item) && item.proximaRevisao <= dataLocalISO() ? ' due' : ''}">${when(item)}</small></button>${picking ? '' : `<button type="button" class="er-del" data-er="del" data-id="${item.id}" aria-label="Excluir este erro" title="Excluir">${B.ph('trash')}</button>`}</div>`;
     }
     function weekHtml() {
         const week = Core.causes(items());
         if (!week.total) return '';
         const share = row => Math.round(row.count / week.total * 100);
-        return `<section class="er-week"><div class="qg-row"><h2 class="qg-sp">${share(week.top)}% dos erros da semana: ${week.top.label}</h2><button type="button" class="qs-link" data-er="causes">Ver desempenho</button></div><div class="er-causebar">${week.rows.map(row => `<span data-cause="${row.id}" style="flex:${row.count}" title="${row.label}: ${row.count}">${B.ph(Core.CAUSE_ICON[row.id])}<b>${share(row)}%</b></span>`).join('')}</div></section>`;
+        return `<section class="er-week"><div class="qg-row"><h2 class="qg-sp">${share(week.top)}% dos erros da semana: ${week.top.label}</h2><button type="button" class="qs-link" data-er="causes">Ver desempenho</button></div><div class="er-causebar">${week.rows.map(row => `<span data-cause="${row.id}" style="flex:${row.count}" data-tip="${row.label}|${row.count} ${row.count === 1 ? 'erro' : 'erros'}, ${share(row)}% da semana">${B.ph(Core.CAUSE_ICON[row.id])}<b>${share(row)}%</b></span>`).join('')}</div></section>`;
     }
     function triggersHtml() {
         const groups = Core.triggers(items());
@@ -169,8 +170,8 @@
     function render() {
         if (!document.getElementById('caderno-erros').classList.contains('active')) return;
         const all = items(), shown = Core.filter(all, state.filter), due = Core.due(all, dataLocalISO()).length, open = all.filter(item => !Core.won(item)).length;
-        const html = `<div class="qg-row er-head"><div class="qg-sp"><h1>Caderno de Erros</h1><p class="qg-muted">${open} em aberto, ${all.length - open} superados</p></div>${due ? `<button type="button" class="qg-btn light" data-er="review">${B.ph('arrows-clockwise')} Refazer ${due}</button>` : ''}<button type="button" class="qg-btn light" data-er="exam"${open ? '' : ' disabled'}>${B.ph('exam')} Simulado dos meus erros</button><button type="button" class="qg-btn" data-er="quick">${B.ph('plus')} Registrar erro</button></div>
-            ${weekHtml()}${all.length ? filtersHtml(all) : ''}<div class="er-board">${COLUMNS.map(([id, label, empty]) => {
+        const html = `<div class="qg-row er-head"><div class="qg-sp"><h1>Caderno de Erros</h1><p class="qg-muted">${open} em aberto, ${all.length - open} superados</p></div>${due ? `<button type="button" class="qg-btn light" data-er="review">${B.ph('arrows-clockwise')} Refazer ${due}</button>` : ''}${all.length ? `<button type="button" class="qg-btn light" data-er="pickStart">${B.ph('trash')} Apagar</button>` : ''}<button type="button" class="qg-btn light" data-er="exam"${open ? '' : ' disabled'}>${B.ph('exam')} Simulado dos meus erros</button><button type="button" class="qg-btn" data-er="quick">${B.ph('plus')} Registrar erro</button></div>
+            ${weekHtml()}${all.length ? filtersHtml(all) : ''}${state.pick ? `<div class="qg-row er-pick" role="status"><b class="qg-sp">${state.pick.size} ${state.pick.size === 1 ? 'selecionado' : 'selecionados'}</b><button type="button" class="qg-btn light" data-er="pickAll">Selecionar todos</button><button type="button" class="qg-btn" data-er="pickDel"${state.pick.size ? '' : ' disabled'}>${B.ph('trash')} Excluir</button><button type="button" class="qs-link" data-er="pickEnd">Cancelar</button></div>` : ''}<div class="er-board">${COLUMNS.map(([id, label, empty]) => {
                 const list = shown.filter(item => Core.column(item) === id).sort((a, b) => id === 'superado' ? (b.dominadoEm || 0) - (a.dominadoEm || 0) : id === 'novo' ? b.criadoEm - a.criadoEm : String(a.proximaRevisao).localeCompare(String(b.proximaRevisao))), max = state.more[id] || PAGE;
                 return `<section class="er-col ${id}"><header><h2>${label}</h2><span>${list.length}</span></header>${list.slice(0, max).map(cardHtml).join('') || `<p class="qg-muted">${empty}</p>`}${list.length > max ? `<button type="button" class="qs-link" data-er="more" data-col="${id}">Mostrar mais</button>` : ''}</section>`;
             }).join('')}</div>${triggersHtml()}`;
@@ -199,8 +200,9 @@
         if (!item) return;
         const subject = subjectOf(item), topic = topicOf(item, subject), hint = item.sugestao || {}, topics = subject?.topicos || [];
         const node = UI.modal('erroDetalhe', item.assunto === Core.NO_TOPIC ? 'Erro' : item.assunto, `<form class="er-form"><div class="er-steps">${['Registrado', ...Core.STEPS, 'Superado'].map((name, i) => `<span class="${i <= Core.step(item) + (Core.won(item) ? 1 : 0) ? 'on' : ''}">${name}</span>`).join('')}</div>
+            <section class="er-question" data-question></section>
             <div class="er-images">${htmlMiniaturasCadernoErro(item.imagens, 'card')}<label class="qg-pill">${B.ph('camera')} Anexar imagem<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label></div>
-            <label>Questão<textarea class="qg-input" name="questao" rows="3" maxlength="1200">${esc(item.questao)}</textarea></label>
+            <label>Anotação da questão<textarea class="qg-input" name="questao" rows="3" maxlength="1200">${esc(item.questao)}</textarea></label>
             <div class="er-grid"><label>Matéria<select class="qg-input" name="materia">${UI.options([...new Set([Core.NO_SUBJECT, ...appData.cycleItems.map(entry => entry.subject), item.materia])].map(name => [name, name]), item.materia)}</select></label>
             <label>Conteúdo<select class="qg-input" name="topicId">${UI.options([['', topic ? 'Sem conteúdo' : item.assunto], ...topics.map(entry => [entry.id, entry.nome])], topic?.id)}</select></label>
             <label>Causa<select class="qg-input" name="tipo">${UI.options(Core.CAUSES, item.tipo)}</select></label><label>Gatilho<input class="qg-input" name="gatilho" maxlength="120" value="${esc(item.gatilho)}" placeholder="Ex.: estacas em contorno fechado"></label>
@@ -209,6 +211,7 @@
             <div class="qg-row"><button type="button" class="qg-btn light" data-do="redo">${B.ph('play')} Refazer agora</button><button type="button" class="qg-btn light" data-do="card">${B.ph('cards')} Flashcard</button><button type="button" class="qg-btn light" data-do="won">${Core.won(item) ? 'Reabrir' : 'Já superei'}</button><button type="button" class="qg-btn light" data-do="del">${B.ph('trash')} Excluir</button></div></form>`, `${hint.regra || hint.resposta ? '<button type="button" class="qg-btn light" data-do="hint">Usar sugestão da IA</button>' : ''}<button type="button" class="qg-btn" data-do="save">Salvar</button>`, true);
         const form = node.querySelector('form'), fields = form.elements;
         carregarImagensCadernoErro(node);
+        showQuestion(node.querySelector('[data-question]'), item);
         fields.materia.addEventListener('change', () => { const next = appData.cycleItems.find(entry => entry.subject === fields.materia.value); fields.topicId.innerHTML = UI.options([['', 'Sem conteúdo'], ...(next?.topicos || []).map(entry => [entry.id, entry.nome])], ''); });
         const read = () => {
             const chosen = appData.cycleItems.find(entry => entry.subject === fields.materia.value)?.topicos?.find(entry => String(entry.id) === fields.topicId.value), same = fields.materia.value === item.materia && !fields.topicId.value && !topic;
@@ -228,26 +231,44 @@
             if (!action) return;
             if (action === 'save') return form.requestSubmit();
             if (action === 'hint') { if (!fields.respostaCorreta.value && hint.resposta) fields.respostaCorreta.value = hint.resposta; if (!fields.regra.value && hint.regra) fields.regra.value = hint.regra; return; }
+            if (action === 'del') { node.close(); return remove([id]); }
             if (!patch(id, read())) return;
             node.close();
             if (action === 'redo') window.KingRevisoes?.startError(id);
             if (action === 'card') window.KingFlashcards?.fromError(id);
             if (action === 'won') toggleWon(id);
-            if (action === 'del') remove(id);
         });
+    }
+    /* A questão inteira, com a alternativa marcada e a certa. Vem do banco ou da foto guardada. */
+    async function showQuestion(box, item) {
+        if (!box) return;
+        const head = text => `<h3>Questão que você errou</h3>${item.origem ? `<small>${esc(item.origem)}</small>` : ''}${text}`, mine = LETTERS.indexOf(String(item.minhaResposta || '').charAt(0)), photos = item.imagens.some(image => image.context !== 'rule');
+        const plain = note => {
+            box.innerHTML = head(`${item.questao ? `<div class="qs-stem"><p>${esc(item.questao)}</p></div>` : photos ? '<p class="qg-muted">A questão está na foto abaixo.</p>' : `<p class="qg-muted">${note || 'Este erro foi guardado sem a questão. Cole o enunciado ou anexe uma foto.'}</p>`}${item.minhaResposta ? `<p class="er-line no">${B.ph('x-circle')}<span>Você respondeu: ${esc(item.minhaResposta)}</span></p>` : ''}${item.respostaCorreta ? `<p class="er-line ok">${B.ph('check-circle')}<span>Resposta certa: ${esc(item.respostaCorreta)}</span></p>` : ''}`);
+        };
+        if (!item.questaoId) return plain();
+        box.innerHTML = head('<div class="qs-load"><i></i><i></i><i></i></div>');
+        try {
+            const QB = window.KingQuestoesBanco, entry = (await QB.porIds([item.questaoId]))[0], q = entry && await QB.conteudo(entry);
+            if (!q) return plain('Esta questão não está mais no banco.');
+            if (!box.isConnected) return;
+            box.innerHTML = head(`<div class="qs-stem">${QB.corpo(q)}${q.introducao ? `<p>${esc(q.introducao)}</p>` : ''}</div><div class="qs-alts">${q.alternativas.map((alt, k) => `<div class="qs-alt${k === q.correta ? ' ok' : k === mine ? ' no' : ''}"><button type="button" disabled><b>${alt.letra || LETTERS[k]}</b><span>${alt.imagem ? `<img src="${esc(alt.imagem)}" alt="Alternativa ${LETTERS[k]}">` : esc(alt.texto)}${k === q.correta ? '<em>Certa</em>' : k === mine ? '<em>Você marcou</em>' : ''}</span></button></div>`).join('')}</div>${mine < 0 ? '<p class="qg-muted">Você deixou esta em branco.</p>' : ''}`);
+        } catch { if (box.isConnected) plain('Não foi possível abrir a questão. Verifique a internet.'); }
     }
     function toggleWon(id) {
         const item = find(id), before = { ...item }, now = Date.now();
         patch(id, Core.won(item) ? { status: 'aprendendo', etapaRevisao: 0, dominadoEm: null, proximaRevisao: dataCadernoErroComDias(Core.DAYS[0]) } : { status: 'dominado', etapaRevisao: 3, dominadoEm: now, proximaRevisao: '', historicoRevisoes: [...item.historicoRevisoes, { em: now, resultado: 'dominado-manual', etapa: item.etapaRevisao }] });
         mostrarDesfazer(Core.won(before) ? 'Erro reaberto.' : 'Erro superado.', () => patch(id, before));
     }
-    function remove(id) {
-        const before = items(), item = find(id);
-        appData.cadernoErrosItems = before.filter(entry => entry !== item);
-        saveAppData(); redraw();
+    function remove(ids) {
+        const set = new Set(ids.map(Number)), all = items(), gone = all.filter(entry => set.has(Number(entry.id)));
+        if (!gone.length) return;
+        appData.cadernoErrosItems = all.filter(entry => !set.has(Number(entry.id)));
+        try { saveAppData(); } catch { appData.cadernoErrosItems = all; showToast('Não foi possível excluir. Tente de novo.', true); return; }
+        redraw();
         let back = false;
-        mostrarDesfazer('Erro excluído.', () => { back = true; appData.cadernoErrosItems = [...appData.cadernoErrosItems, item]; saveAppData(); redraw(); });
-        setTimeout(() => { if (!back) item.imagens.forEach(image => { cadernoErroImagemCache.delete(image.id); window.kingCloud?.deleteErrorImage?.(image.id).catch(() => {}); }); }, 20000);
+        mostrarDesfazer(gone.length === 1 ? 'Erro excluído.' : `${gone.length} erros excluídos.`, () => { back = true; appData.cadernoErrosItems = [...items().filter(entry => !set.has(Number(entry.id))), ...gone]; saveAppData(); redraw(); });
+        setTimeout(() => { if (!back) gone.flatMap(entry => entry.imagens).forEach(image => { cadernoErroImagemCache.delete(image.id); window.kingCloud?.deleteErrorImage?.(image.id).catch(() => {}); }); }, 20000);
     }
     /* Questões parecidas com um erro: mesmo conteúdo, dificuldade próxima. */
     async function similar(item, count = 1) {
@@ -273,7 +294,10 @@
         const button = event.target.closest('[data-er]');
         if (!button) return;
         const actions = {
-            open: () => open(button.dataset.id), quick, exam: () => window.KingTreino.mistakesExam(), review: () => window.KingRevisoes?.start({ kinds: ['error'] }), twins: () => twins(button.dataset.id),
+            open: () => open(button.dataset.id), del: () => remove([button.dataset.id]),
+            pickStart: () => { state.pick = new Set(); render(); }, pickEnd: () => { state.pick = null; render(); }, pickAll: () => { state.pick = new Set(Core.filter(items(), state.filter).map(item => item.id)); render(); },
+            mark: () => { const id = Number(button.dataset.id); state.pick.has(id) ? state.pick.delete(id) : state.pick.add(id); render(); }, pickDel: () => { const ids = [...state.pick]; state.pick = null; remove(ids); render(); },
+            quick, exam: () => window.KingTreino.mistakesExam(), review: () => window.KingRevisoes?.start({ kinds: ['error'] }), twins: () => twins(button.dataset.id),
             clear: () => { state.filter = {}; render(); }, more: () => { state.more[button.dataset.col] = (state.more[button.dataset.col] || PAGE) + PAGE; render(); }, causes: () => showSection('historico')
         };
         actions[button.dataset.er]?.();

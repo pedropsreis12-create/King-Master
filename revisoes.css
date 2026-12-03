@@ -75,3 +75,10 @@
 .rv-map b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rv-force { display: block; height: 9px; border-radius: 9px; background: color-mix(in srgb, var(--text-muted) 20%, transparent); overflow: hidden; }
 .rv-force i { display: block; height: 100%; border-radius: 9px; animation: qg-fill .8s ease-out; }
+.rv-about { max-width: 64ch; margin: 6px 0 0; }
+.rv-item { position: relative; display: grid; }
+.rv-map .rv-item > button:first-child { padding-right: 46px; }
+.rv-map .rv-item b { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.rv-map .rv-item small { color: var(--text-muted); font-size: .78rem; }
+.rv-map .rv-out { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 36px; min-height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); cursor: pointer; }
+.rv-map .rv-out:hover { background: var(--hover-bg); color: var(--bad); }

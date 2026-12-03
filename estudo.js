@@ -103,13 +103,15 @@
         setSegment(next.subjectId, next.topicId, next.itemId);
         if (parts().length) showToast('Trecho guardado. O novo assunto já está contando.');
     });
-    function study(subject, topic = '', item = '', tipo = 'teoria') {
+    function study(subject, topic = '', item = '', tipo = 'teoria', quiet = false) {
         if (currentMode !== 'estudo') setMode('estudo');
         if (subjectId() && (subjectId() !== String(subject) || String(segment().topicId || '') !== String(topic || ''))) cut();
         setSegment(subject, topic, item, tipo);
         if (!isRunning) toggleTimer();
-        openFocus();
+        if (!quiet) openFocus();
     }
+    /* Começa ou pausa sem abrir a tela cheia. */
+    const play = () => isRunning || currentMode !== 'estudo' || subjectId() ? toggleTimer() : pick({}, next => study(next.subjectId, next.topicId, next.itemId, 'teoria', true));
     const start = () => { if (isRunning || currentSeconds >= 5 || parts().length) return openFocus(); pick({}, next => study(next.subjectId, next.topicId, next.itemId)); };
     function end() {
         if (currentSeconds < 5 && parts().length) { if (isRunning) toggleTimer(); currentSeconds = 0; updateProgress(); return finish(); }
@@ -257,6 +259,6 @@
     $('playPauseBtn').addEventListener('click', () => setTimeout(render, 0));
     focus.addEventListener('keydown', event => { if (event.key === 'Escape' && !document.querySelector('.king-modal')) closeFocus(); });
     setInterval(() => { if (!document.hidden && !focus.hidden) render(); }, 1000);
-    window.KingEstudo = { pick, start, study, manual, finish, end, openFocus, closeFocus, switchTopic, setSegment, segment, render, goal, todaySeconds, itemOf };
+    window.KingEstudo = { pick, start, study, play, manual, finish, end, openFocus, closeFocus, switchTopic, setSegment, segment, render, goal, todaySeconds, itemOf };
     render(true); updateProgress();
 })();

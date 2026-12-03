@@ -9,7 +9,7 @@
 
     function zerarAssunto(topico) {
         const limpo = { ...topico, concluido: false, nivelDominio: 0, vezesEstudado: 0, questoes: 0, acertos: 0, erros: 0, desempenhoRecentes: [] };
-        ['dominio', 'ultimoEstudoEm', 'proximaRevisaoEm', 'trilha'].forEach(chave => delete limpo[chave]);
+        ['dominio', 'ultimoEstudoEm', 'foraDoMapa', 'proximaRevisaoEm', 'trilha'].forEach(chave => delete limpo[chave]);
         return limpo;
     }
 

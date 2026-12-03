@@ -187,3 +187,12 @@ main > .modal-overlay { max-width: none; }
 html:not(.fc-open):not(.tr-open):not(.auth-pending) { height: auto; overflow: visible auto; }
 html:not(.auth-pending) body { height: auto; min-height: 100vh; overflow: visible; overflow-x: clip; }
 html:not(.auth-pending) body > main { height: auto; max-height: none; overflow: visible; }
+/* Dica dos gráficos */
+.qg-tip { position: fixed; z-index: 4000; display: grid; grid-template-columns: auto 1fr; column-gap: 9px; align-items: center; max-width: min(300px, calc(100vw - 16px)); padding: 10px 14px; border-radius: 12px; background: var(--text-main); color: var(--bg-body); box-shadow: 0 8px 28px rgba(0, 0, 0, .28); font-size: .88rem; line-height: 1.35; pointer-events: none; }
+.qg-tip[hidden] { display: none; }
+.qg-tip i { width: 12px; height: 12px; border-radius: 4px; }
+.qg-tip small { grid-column: 2; font-size: .84rem; opacity: .86; }
+.qg-tip small:empty { display: none; }
+[data-tip] { transition: opacity .15s; }
+.tip-in > [data-tip]:not(.tip-on) { opacity: .38; }
+[data-tip]:focus-visible { outline: 3px solid var(--accent-color); outline-offset: 2px; }

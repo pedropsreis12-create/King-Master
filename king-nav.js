@@ -40,18 +40,9 @@
         redacao: [['Criar temas', () => document.querySelector('[data-gerar-temas]')?.click()]]
     };
     const launcher = document.getElementById('aiQgLauncher');
-    function open() {
-        const section = document.querySelector('.content-section.active')?.id || '', actions = AI[section] || [];
-        if (!actions.length) return toggleIaQg();
-        const label = Object.values(GROUPS).flat().find(([id]) => id === section)?.[1] || '';
-        const node = window.KingUI.modal('aiHubModal', `IA · ${label}`, `<div class="ai-hub">${actions.map(([name], i) => `<button type="button" class="cycle-btn" data-i="${i}">${window.KingUI.esc(name)}</button>`).join('')}<button type="button" class="cycle-btn" data-chat>Conversar</button></div><p class="king-muted">Você confere tudo antes de salvar.</p>`);
-        node.addEventListener('click', event => {
-            const button = event.target.closest('button');
-            if (button?.dataset.i !== undefined) { node.close(); actions[Number(button.dataset.i)][1](); }
-            if (button?.hasAttribute('data-chat')) { node.close(); toggleIaQg(true); }
-        });
-    }
-    launcher?.addEventListener('click', open);
+    // As ferramentas de cada tela aparecem como atalhos dentro da própria tela da IA.
+    window.KingNavIA = () => AI[document.querySelector('.content-section.active')?.id] || [];
+    launcher?.addEventListener('click', () => toggleIaQg());
     /* Claro e escuro */
     const themeBtn = document.getElementById('kingThemeBtn'), themeSelect = document.getElementById('themeModeSelect');
     const drawTheme = () => {

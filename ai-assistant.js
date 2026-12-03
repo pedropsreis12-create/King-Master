@@ -123,7 +123,7 @@ function criarMensagemVisualIa(role, text, timestamp, acaoDisponivel = '') {
         renderizarConteudoIa(conteudo, text);
     } else conteudo.textContent = text;
     const hora = document.createElement('small');
-    hora.textContent = role === 'assistant' ? `IA do QG • ${horarioMensagemIa(timestamp)}` : `Você • ${horarioMensagemIa(timestamp)}`;
+    hora.textContent = horarioMensagemIa(timestamp);
     artigo.append(conteudo, hora);
     if (acaoDisponivel === 'confirmar') {
         const acoes = document.createElement('div');
@@ -132,7 +132,7 @@ function criarMensagemVisualIa(role, text, timestamp, acaoDisponivel = '') {
         cancelar.type = 'button'; cancelar.textContent = 'Cancelar'; cancelar.onclick = () => confirmarAcaoIa(false);
         const confirmar = document.createElement('button');
         confirmar.type = 'button';
-        if (estadoIaQg.pendente?.type === 'delete-subject') confirmar.className = 'danger';
+        confirmar.className = estadoIaQg.pendente?.type === 'delete-subject' ? 'danger' : 'go';
         confirmar.textContent = estadoIaQg.pendente?.type === 'delete-subject' ? 'Confirmar exclusão' : 'Aplicar alterações';
         confirmar.onclick = () => confirmarAcaoIa(true);
         acoes.append(cancelar, confirmar);
@@ -141,7 +141,7 @@ function criarMensagemVisualIa(role, text, timestamp, acaoDisponivel = '') {
         const acoes = document.createElement('div');
         acoes.className = 'ai-qg-message-action';
         const desfazer = document.createElement('button');
-        desfazer.type = 'button'; desfazer.textContent = '↶ Desfazer última alteração'; desfazer.onclick = desfazerUltimaAcaoIa;
+        desfazer.type = 'button'; desfazer.textContent = 'Desfazer última alteração'; desfazer.onclick = desfazerUltimaAcaoIa;
         acoes.appendChild(desfazer);
         artigo.appendChild(acoes);
     }
@@ -164,6 +164,7 @@ function renderizarConversaIa() {
         container.appendChild(criarMensagemVisualIa(mensagem.role, mensagem.text, mensagem.timestamp, acao));
     });
     if (estadoIaQg.rascunho) container.appendChild(estadoIaQg.rascunho);
+    window.KingIaTela?.draw(container);
     requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
 }
 
@@ -184,6 +185,7 @@ function toggleIaQg(forcar) {
     fundo.classList.toggle('open', abrir);
     painel.setAttribute('aria-hidden', String(!abrir));
     lancador.setAttribute('aria-expanded', String(abrir));
+    if (!abrir && painel.contains(document.activeElement)) lancador.focus();
     if (abrir) {
         renderizarConversaIa();
         setTimeout(() => document.getElementById('aiQgInput')?.focus(), 180);
@@ -200,7 +202,7 @@ function atalhoEnviarIa(event) {
 function usarSugestaoIa(texto) {
     toggleIaQg(true);
     const input = document.getElementById('aiQgInput');
-    if (input) input.value = texto;
+    if (input) input.value = '';
     processarEntradaIa(texto);
 }
 
@@ -229,11 +231,12 @@ async function processarEntradaIa(texto) {
     const comando = String(texto).trim().slice(0, 2000);
     if (!comando) return;
     const historico = appData.aiConversation.slice(-8).map(item => ({ role: item.role, text: item.text }));
-    registrarMensagemIa('user', comando);
+    estadoIaQg.falhou = false;
     estadoIaQg.processando = true;
+    registrarMensagemIa('user', comando);
     estadoIaQg.controller = new AbortController();
     const enviar = document.querySelector('#aiQgForm button[type="submit"]');
-    if (enviar) { enviar.textContent = '■'; enviar.setAttribute('aria-label', 'Interromper resposta'); }
+    if (enviar) { enviar.setAttribute('aria-label', 'Interromper resposta'); }
     document.getElementById('aiQgMessages')?.setAttribute('aria-busy', 'true');
     mostrarPensamentoIa(true, 'Conectando ao Gemini…');
     let resultado = { text: 'Não foi possível concluir este pedido.', error: true };
@@ -264,8 +267,9 @@ async function processarEntradaIa(texto) {
         estadoIaQg.rascunho = null;
         mostrarPensamentoIa(false);
         document.getElementById('aiQgMessages')?.setAttribute('aria-busy', 'false');
-        if (enviar) { enviar.textContent = '➜'; enviar.setAttribute('aria-label', 'Enviar comando'); }
+        if (enviar) { enviar.setAttribute('aria-label', 'Enviar'); }
     }
+    estadoIaQg.falhou = resultado.error === true;
     registrarMensagemIa('assistant', resultado.text);
     const ultimaAcao = Array.isArray(resultado.actions) ? [...resultado.actions].reverse().find(item => item?.section || item?.toast) : null;
     if (resultado.section || ultimaAcao?.section) showSection(resultado.section || ultimaAcao.section);
@@ -900,8 +904,8 @@ function ouvirComandoIa() {
     reconhecimento.onresult = event => {
         const texto = event.results?.[0]?.[0]?.transcript || '';
         const input = document.getElementById('aiQgInput');
-        if (input) input.value = texto;
-        if (texto) processarEntradaIa(texto);
+        // A fala vai para o campo para ser conferida antes de enviar.
+        if (input) { input.value = texto; input.dispatchEvent(new Event('input')); input.focus(); }
     };
     reconhecimento.onerror = () => registrarMensagemIa('assistant', 'Não consegui ouvir com clareza. Tente novamente ou escreva o comando.');
     reconhecimento.onend = () => { estadoIaQg.ouvindo = false; botao?.classList.remove('listening'); };
@@ -914,14 +918,14 @@ function aplicarRetencaoConversaIa() {
     return alterada;
 }
 
-function limparConversaIa() {
+function limparConversaIa(silencioso) {
     if (estadoIaQg.processando) estadoIaQg.controller?.abort();
     estadoIaQg.pendente = null;
     estadoIaQg.desfazer = null;
     appData.aiConversation = [];
     renderizarConversaIa();
     saveAppData();
-    showToast('Conversa do Gemini apagada.');
+    if (silencioso !== true) showToast('Conversa do Gemini apagada.');
 }
 
 window.aplicarRetencaoConversaIa = aplicarRetencaoConversaIa;

@@ -31,7 +31,7 @@ test('matérias: cartões fechados e lembrados; aviso vazio não aparece', () =>
 });
 test('estilos: um arquivo base e um por área', () => {
     const files = fs.readdirSync(new URL('..', import.meta.url)).filter(f => f.endsWith('.css')).sort(), linked = [...read('index.html').matchAll(/href="([\w-]+\.css)/g)].map(m => m[1]);
-    assert.equal(files.length, 10);
+    assert.equal(files.length, 11);
     assert.deepEqual([...linked].sort(), files);
     assert.equal(linked[0], 'base.css');
 });

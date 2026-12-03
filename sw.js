@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261203-v13';
+const CACHE_VERSION = 'king-master-20261203-v14';
 const APP_SHELL = [
     './',
     './index.html',
@@ -14,6 +14,7 @@ const APP_SHELL = [
     './hoje.css',
     './desempenho.css',
     './perfil.css',
+    './ia.css',
     './entrada.css',
     './king-theme.js',
     './auth-warmup.js',
@@ -72,6 +73,7 @@ const APP_SHELL = [
     './perfil.js',
     './king-settings.js',
     './king-nav.js',
+    './ia.js',
     './productivity.js',
     './accessibility-v2.js',
     './data-portability.js',

@@ -1,10 +1,13 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261202-plano-v1';
+const CACHE_VERSION = 'king-master-20261203-base-v1';
 const APP_SHELL = [
     './',
     './index.html',
     './privacidade.html',
     './manifest.webmanifest',
+    './king-theme.js',
+    './king-base.js',
+    './king-base.css',
     './style.css',
     './usability.css',
     './schedule.css',

@@ -2,9 +2,9 @@
 (() => {
     const GROUPS = {
         dashboard: [['dashboard', 'Hoje'], ['cronograma', 'Cronograma'], ['agendamento', 'Agenda'], ['metas', 'Metas']],
-        planejamento: [['planejamento', 'Checklist'], ['question-timer', 'Questões']],
-        revisoes: [['revisoes', 'Fila'], ['caderno-erros', 'Erros'], ['flashcards', 'Flashcards']],
-        simulados: [['simulados', 'Simulados'], ['redacao', 'Redação']],
+        planejamento: [['planejamento', 'Matérias']],
+        'question-timer': [['question-timer', 'Questões'], ['simulados', 'Simulados'], ['redacao', 'Redação']],
+        revisoes: [['revisoes', 'Sessão do dia'], ['caderno-erros', 'Caderno de Erros'], ['flashcards', 'Flashcards']],
         historico: [['historico', 'Desempenho']]
     };
     const EXTRA = { 'topic-workspace': 'planejamento', 'caderno-central': 'planejamento' };
@@ -52,7 +52,49 @@
             if (button?.hasAttribute('data-chat')) { node.close(); toggleIaQg(true); }
         });
     }
-    if (launcher) { launcher.removeAttribute('onclick'); launcher.addEventListener('click', open); }
+    launcher?.addEventListener('click', open);
+    /* Claro e escuro */
+    const themeBtn = document.getElementById('kingThemeBtn'), themeSelect = document.getElementById('themeModeSelect');
+    const drawTheme = () => {
+        const dark = window.KingTheme.resolved() === 'dark';
+        themeBtn.innerHTML = window.KingBase.ph(dark ? 'sun' : 'moon');
+        themeBtn.setAttribute('aria-label', dark ? 'Usar modo claro' : 'Usar modo escuro');
+        if (themeSelect) themeSelect.value = window.KingTheme.get();
+    };
+    themeBtn.addEventListener('click', () => window.KingTheme.toggle());
+    themeSelect?.addEventListener('change', () => window.KingTheme.set(themeSelect.value));
+    window.addEventListener('king-theme', drawTheme);
+    drawTheme();
+
+    /* Avatar */
+    const avatar = document.getElementById('kingAvatar');
+    function drawAvatar() {
+        const name = String(appData.profileName || '').trim(), photo = String(appData.profilePhoto || '');
+        avatar.textContent = '';
+        if (/^(data:image\/|https:\/\/|blob:)/.test(photo)) { const img = document.createElement('img'); img.src = photo; img.alt = ''; avatar.append(img); }
+        else if (name) avatar.textContent = name[0].toUpperCase();
+        else avatar.innerHTML = window.KingBase.ph('user');
+    }
+    window.addEventListener('king-master-data-changed', drawAvatar);
+    drawAvatar();
+
+    /* Cronômetro sempre à vista */
+    const pill = document.getElementById('qgTimer'), pillText = document.getElementById('qgTimerText');
+    function drawTimer() {
+        const seconds = Math.floor(Math.max(0, currentSeconds || 0)), active = isRunning || (currentMode === 'estudo' && seconds >= 5);
+        const subject = appData.cycleItems.find(item => String(item.id) === document.getElementById('activeSubjectSelect')?.value);
+        const label = currentMode === 'estudo' ? subject?.subject || 'Estudo' : 'Descanso';
+        const time = [seconds / 3600, seconds / 60 % 60, seconds % 60].map(value => String(Math.floor(value)).padStart(2, '0')).join(':');
+        pillText.textContent = active ? `${isRunning ? label : "Pausado"} ${time}` : "Estudar";
+        pill.classList.toggle('run', active);
+        if (active && currentMode === 'estudo' && subject) window.KingBase.paint(pill, subject.subject, subject.color);
+        else { pill.removeAttribute('data-subject-color'); pill.style.removeProperty('--c'); }
+        pill.hidden = false;
+    }
+    pill.addEventListener('click', () => { showSection('dashboard'); document.querySelector('.timer-hero')?.scrollIntoView({ block: 'center' }); });
+    setInterval(drawTimer, 1000);
+    drawTimer();
+
     window.KingNav = { GROUPS, groupOf, sync };
     sync(document.querySelector('.content-section.active')?.id || 'dashboard');
 })();

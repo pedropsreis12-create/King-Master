@@ -126,16 +126,7 @@ html.tr-open { overflow: hidden; }
 @media (max-width: 800px) { .tr-layout { grid-template-columns: 1fr; } .tr-setup { position: static; } }
 
 /* Menu de 5 abas */
-.king-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 18px; }
-.king-subnav { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.king-subnav[hidden] { display: none; }
-.king-subnav button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: transparent; color: var(--text-muted); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.king-subnav button[aria-current] { background: var(--card-bg); color: var(--text-main); box-shadow: inset 0 0 0 1px var(--border-strong); }
-.king-subnav b { margin-left: 4px; color: var(--accent-color); }
-#kingTop { display: flex; gap: 6px; margin-left: auto; }
-#kingTop button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--card-bg); color: var(--text-main); cursor: pointer; }
-#kingTop button.active { color: var(--accent-color); border-color: var(--accent-color); }
-nav .bottom-actions[hidden], #mobileNavToggle, .plan-tabs[aria-label="Metas e semana"], .td-parked[hidden] { display: none !important; }
+#mobileNavToggle, .plan-tabs[aria-label="Metas e semana"], .td-parked[hidden] { display: none !important; }
 .settings-panel { left: auto !important; right: 20px !important; top: 70px; bottom: auto !important; max-height: calc(100dvh - 100px) !important; width: min(400px, calc(100vw - 32px)) !important; box-sizing: border-box; }
 .ks-group { border-top: 1px solid var(--border-strong); }
 .ks-group > summary { min-height: 52px; display: flex; align-items: center; font-weight: 700; font-size: 1.05rem; cursor: pointer; color: var(--text-main); }
@@ -187,8 +178,5 @@ nav .bottom-actions[hidden], #mobileNavToggle, .plan-tabs[aria-label="Metas e se
 .pg-months div { display: grid; gap: 4px; justify-items: center; }
 .pg-months i { width: 70%; border-radius: 6px 6px 0 0; background: var(--accent-color); }
 .pg-done { color: #2ca84f; font-weight: 600; }
-@media (max-width: 760px) { .td-pair, .progress-panel { grid-template-columns: 1fr; } .king-topbar { margin-bottom: 12px; } }
-.ai-qg-launcher { width: 56px !important; min-width: 0 !important; padding: 6px !important; justify-content: center; }
-.ai-qg-launcher > span:last-child { display: none !important; }
+@media (max-width: 760px) { .td-pair, .progress-panel { grid-template-columns: 1fr; } }
 .timer-display-large { font-size: 2.1rem; letter-spacing: -1.5px; }
-body:has(#settingsPanel.active) .ai-qg-launcher { visibility: hidden; }

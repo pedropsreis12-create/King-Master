@@ -1,7 +1,7 @@
 /* Agenda: detalhes discretos para os três visuais existentes. */
 #agendamento .agenda-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 570px; }
 .agenda-calendar-row { margin: -8px 0 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 13px; color: var(--text-muted); font-size: .68rem; }
-.agenda-calendar-row .agenda-calendar-link { padding: 0; border: 0; background: transparent; color: var(--accent-color); font: 800 .68rem Poppins,sans-serif; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.agenda-calendar-row .agenda-calendar-link { padding: 0; border: 0; background: transparent; color: var(--accent-ink); font: 800 .68rem Poppins,sans-serif; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 #agendamento .calendar-sync-status { margin-bottom: 12px; }
 .agenda-find-row { margin: -7px 0 17px; display: grid; grid-template-columns: minmax(0,1fr) minmax(165px,230px); align-items: center; gap: 9px; }
 .agenda-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
@@ -46,7 +46,7 @@
 .agenda-import-drop { min-height: 105px; margin-bottom: 12px; padding: 15px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 3px; border: 1px dashed color-mix(in srgb,var(--accent-color) 55%,var(--border-color)); border-radius: 15px; background: color-mix(in srgb,var(--accent-color) 6%,var(--card-bg)); cursor: pointer; text-align: center; }
 .agenda-import-drop:hover { border-style: solid; }
 .agenda-import-drop:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 3px; }
-.agenda-import-drop span { color: var(--accent-color); font-size: 1.4rem; }
+.agenda-import-drop span { color: var(--accent-ink); font-size: 1.4rem; }
 .agenda-import-drop strong { color: var(--text-main); font-size: .75rem; }
 .agenda-import-drop small { color: var(--text-muted); font-size: .62rem; }
 .agenda-file-summary { margin-bottom: 15px; padding: 10px 12px; border: 1px solid color-mix(in srgb,#25a56b 35%,var(--border-color)); border-radius: 10px; background: color-mix(in srgb,#25a56b 8%,var(--card-bg)); color: var(--text-main); font-size: .65rem; overflow-wrap: anywhere; }

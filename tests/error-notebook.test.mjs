@@ -13,7 +13,7 @@ const [html, script, style, cloud, rules] = await Promise.all([
 ]);
 
 test('error notebook is a first-class saved section with a guided entry form', () => {
-    assert.match(nav, /'caderno-erros', 'Erros'/);
+    assert.match(nav, /'caderno-erros', 'Caderno de Erros'/);
     assert.match(html, /id="caderno-erros"/);
     assert.match(html, /id="errorNotebookForm"/);
     assert.doesNotMatch(html, /id="errorCauseInput"/);

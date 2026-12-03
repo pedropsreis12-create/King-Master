@@ -81,7 +81,7 @@
     overflow: hidden;
     border: 1px solid rgba(127, 127, 127, .22);
     border-radius: 9px;
-    background: #eef2f6;
+    background: var(--hover-bg);
 }
 
 .km-design-preview::before {
@@ -95,7 +95,7 @@
     content: '';
     margin: 5px 6px 0 0;
     border-radius: 4px;
-    background: #fff;
+    background: var(--card-bg);
     box-shadow: 0 18px 0 #fff, 22px 18px 0 #fff;
 }
 
@@ -106,7 +106,7 @@
     bottom: 6px;
     height: 22px;
     border-radius: 5px;
-    background: #fff;
+    background: var(--card-bg);
 }
 
 .km-design-preview--nebula {
@@ -126,7 +126,7 @@
 
 .km-design-preview--editorial {
     border-radius: 2px;
-    background: #f0eadf;
+    background: var(--hover-bg);
 }
 
 .km-design-preview--editorial::before {
@@ -138,7 +138,7 @@
 .km-design-preview--editorial > i {
     border: 1px solid #c8bca8;
     border-radius: 1px;
-    background: #fffdf8;
+    background: var(--card-bg);
     box-shadow: none;
 }
 
@@ -263,19 +263,6 @@ html[data-a11y-dyslexia="true"] :is(em, cite, blockquote, .quote-card em) {
 }
 
 html[data-a11y-dyslexia="true"] :is(
-    .workspace-kicker,
-    .cycle-label,
-    .topic-control-label,
-    .settings-group h3,
-    .nav-cluster-label,
-    .stat-label,
-    th
-) {
-    letter-spacing: .035em !important;
-    text-transform: none !important;
-}
-
-html[data-a11y-dyslexia="true"] :is(
     body::before,
     body::after,
     .background-orb,
@@ -344,32 +331,6 @@ html[data-a11y-contrast="true"] :is(
 ) {
     background-color: var(--card-bg) !important;
     background-image: none !important;
-}
-
-html[data-a11y-contrast="true"] :is(
-    nav,
-    .mobile-dock,
-    .widget,
-    .stat-card,
-    .disc-card,
-    .agenda-card,
-    .revision-card,
-    .modal-box,
-    .settings-panel,
-    .ai-qg-panel,
-    dialog,
-    input,
-    select,
-    textarea,
-    button
-) {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-}
-
-html[data-a11y-contrast="true"] :is(a, button:not(:disabled), .menu-btn.active) {
-    text-decoration-thickness: .12em;
-    text-underline-offset: .17em;
 }
 
 html[data-a11y-focus="true"] :focus-visible {

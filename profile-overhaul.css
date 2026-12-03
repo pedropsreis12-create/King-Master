@@ -315,7 +315,7 @@
 #perfil.km-profile-v2 .km-identity-signals span:first-child {
     border-color: color-mix(in srgb, var(--accent-color) 36%, var(--border-color));
     background: color-mix(in srgb, var(--accent-color) 9%, var(--card-bg));
-    color: var(--accent-color);
+    color: var(--accent-ink);
 }
 
 #perfil.km-profile-v2 .profile-identity-form {
@@ -565,7 +565,7 @@
 }
 
 #perfil.km-profile-v2 .km-season-hub__status span {
-    color: var(--accent-color);
+    color: var(--accent-ink);
     font-size: .52rem;
     font-weight: 900;
     letter-spacing: .04em;
@@ -703,7 +703,7 @@
     border: 1px solid color-mix(in srgb, var(--accent-color) 25%, var(--border-color));
     border-radius: 10px;
     background: color-mix(in srgb, var(--accent-color) 8%, var(--card-bg));
-    color: var(--accent-color);
+    color: var(--accent-ink);
     font-size: .55rem;
     font-weight: 950;
 }
@@ -822,7 +822,7 @@
     text-align: center;
 }
 
-#perfil.km-profile-v2 .km-mission-empty span { color: var(--accent-color); font-size: .9rem; }
+#perfil.km-profile-v2 .km-mission-empty span { color: var(--accent-ink); font-size: .9rem; }
 #perfil.km-profile-v2 .km-mission-empty p { max-width: 390px; margin: 0; font-size: .53rem; line-height: 1.5; }
 
 #perfil.km-profile-v2 .km-rank-history__list {
@@ -853,7 +853,7 @@
     border: 1px solid var(--border-color);
     border-radius: 11px;
     background: var(--card-bg);
-    color: var(--accent-color);
+    color: var(--accent-ink);
     font-size: .65rem;
     font-weight: 900;
 }
@@ -903,7 +903,7 @@
     place-items: center;
     border-radius: 13px;
     background: var(--card-bg);
-    color: var(--accent-color);
+    color: var(--accent-ink);
 }
 
 #perfil.km-profile-v2 .km-rank-history__empty strong { color: var(--text-main); font-size: .64rem; }
@@ -1082,7 +1082,7 @@
 }
 
 #perfil.km-profile-v2 .km-weekly-pulse__heading > strong {
-    color: var(--accent-color);
+    color: var(--accent-ink);
     font-size: .78rem;
 }
 
@@ -1141,11 +1141,11 @@
 }
 
 #perfil.km-profile-v2 .km-weekly-pulse__day.has-data .km-weekly-pulse__bar::after {
-    background: linear-gradient(180deg, color-mix(in srgb, var(--accent-color) 75%, white), var(--accent-color));
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent-color) 75%, var(--card-bg)), var(--accent-color));
     box-shadow: 0 -6px 18px var(--km-profile-glow);
 }
 
-#perfil.km-profile-v2 .km-weekly-pulse__day.is-today b { color: var(--accent-color); }
+#perfil.km-profile-v2 .km-weekly-pulse__day.is-today b { color: var(--accent-ink); }
 
 #perfil.km-profile-v2 .km-weekly-pulse__day.is-today .km-weekly-pulse__bar {
     outline: 1px solid color-mix(in srgb, var(--accent-color) 34%, transparent);
@@ -1541,7 +1541,7 @@
     place-items: center;
     border-radius: 14px;
     background: var(--hover-bg);
-    color: var(--accent-color);
+    color: var(--accent-ink);
     font-size: 1rem;
 }
 
@@ -1917,7 +1917,7 @@ html[data-motion-level="off"] #perfil.km-profile-v2 :is(.km-rank-brief::before, 
 #perfil.km-profile-v2 .km-league-catalog summary {
     width: fit-content;
     padding: 9px 13px;
-    border: 1px solid color-mix(in srgb, #fff 26%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border-color) 26%, transparent);
     border-radius: 11px;
     color: inherit;
     font-size: .66rem;
@@ -1985,7 +1985,7 @@ html[data-motion-level="off"] #perfil.km-profile-v2 :is(.km-rank-brief::before, 
 }
 #perfil.km-profile-v2 .km-profile-tabs button.is-current {
     background: color-mix(in srgb, var(--accent-color) 15%, var(--card-bg));
-    color: var(--accent-color);
+    color: var(--accent-ink);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 34%, transparent);
 }
 #perfil.km-profile-v2 .km-profile-tabs button:focus-visible,
@@ -2026,8 +2026,8 @@ html[data-motion-level="off"] #perfil.km-profile-v2 :is(.km-rank-brief::before, 
 #perfil.km-profile-v2 .km-public-board__body { margin: 0; padding: 0; border: 0; background: transparent; }
 #perfil.km-profile-v2 .km-public-board__header { padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 15px; background: color-mix(in srgb, var(--card-bg) 70%, var(--accent-color) 3%); }
 #perfil.km-profile-v2 .km-public-board__header p { max-width: 720px; color: var(--text-muted); font-size: .67rem; }
-#perfil.km-profile-v2 .km-public-board__header button { flex: 0 0 auto; border-color: var(--accent-color); color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 10%, var(--card-bg)); }
-#perfil.km-profile-v2 .km-public-board__search { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 0 14px; border: 1px solid var(--border-color); border-radius: 13px; background: var(--card-bg); color: var(--accent-color); }
+#perfil.km-profile-v2 .km-public-board__header button { flex: 0 0 auto; border-color: var(--accent-color); color: var(--accent-ink); background: color-mix(in srgb, var(--accent-color) 10%, var(--card-bg)); }
+#perfil.km-profile-v2 .km-public-board__search { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 0 14px; border: 1px solid var(--border-color); border-radius: 13px; background: var(--card-bg); color: var(--accent-ink); }
 #perfil.km-profile-v2 .km-public-board__search input { width: 100%; height: 48px; border: 0; outline: 0; background: transparent; color: var(--text-main); font: 600 .76rem Poppins, sans-serif; }
 #perfil.km-profile-v2 .km-public-board__status { margin: 13px 2px; color: var(--text-muted); font-size: .66rem; opacity: 1; }
 #perfil.km-profile-v2 .km-public-board__self { margin-bottom: 12px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--accent-color) 33%, var(--border-color)); border-radius: 12px; background: color-mix(in srgb, var(--accent-color) 8%, var(--card-bg)); color: var(--text-main); font-size: .69rem; font-weight: 800; }
@@ -2066,11 +2066,11 @@ html[data-motion-level="off"] #perfil.km-profile-v2 :is(.km-rank-brief::before, 
 #perfil.km-profile-v2 .km-public-board__list li .km-rank-mascot,
 #perfil.km-profile-v2 .km-public-board__list li .km-rank-mascot span { overflow: visible; white-space: normal; }
 #perfil.km-profile-v2 .km-rank-mascot__ears { position: absolute; inset: 12px 1px 8px; border: 3px solid #26304d; border-radius: 45%; background: var(--mascot-color); }
-#perfil.km-profile-v2 .km-rank-mascot__head { position: absolute; inset: 5px 5px 6px; border: 3px solid #26304d; border-radius: 44% 44% 47% 47%; background: linear-gradient(145deg, color-mix(in srgb, var(--mascot-color) 55%, white), var(--mascot-color) 68%, color-mix(in srgb, var(--mascot-color) 70%, #19233c)); box-shadow: inset 0 3px 2px #ffffff75; }
+#perfil.km-profile-v2 .km-rank-mascot__head { position: absolute; inset: 5px 5px 6px; border: 3px solid #26304d; border-radius: 44% 44% 47% 47%; background: linear-gradient(145deg, color-mix(in srgb, var(--mascot-color) 55%, var(--card-bg)), var(--mascot-color) 68%, color-mix(in srgb, var(--mascot-color) 70%, #19233c)); box-shadow: inset 0 3px 2px #ffffff75; }
 #perfil.km-profile-v2 .km-rank-mascot__head::before, #perfil.km-profile-v2 .km-rank-mascot__head::after { content: ''; position: absolute; top: 13px; width: 4px; height: 6px; border-radius: 50%; background: #18213a; }
 #perfil.km-profile-v2 .km-rank-mascot__head::before { left: 6px; }
 #perfil.km-profile-v2 .km-rank-mascot__head::after { right: 6px; }
-#perfil.km-profile-v2 .km-rank-mascot__crest { position: absolute; top: 2px; left: 11px; width: 16px; height: 7px; border: 2px solid #26304d; border-radius: 7px 7px 2px 2px; background: color-mix(in srgb, var(--mascot-color) 52%, #fff); }
+#perfil.km-profile-v2 .km-rank-mascot__crest { position: absolute; top: 2px; left: 11px; width: 16px; height: 7px; border: 2px solid #26304d; border-radius: 7px 7px 2px 2px; background: color-mix(in srgb, var(--mascot-color) 52%, var(--card-bg)); }
 #perfil.km-profile-v2 .km-rank-mascot__division { position: absolute; right: -2px; bottom: 0; display: grid; min-width: 17px; height: 15px; padding: 0 2px; place-items: center; border: 1px solid #26304d; border-radius: 6px; background: #26304d; color: #fff; font: 900 9px/1 Poppins, sans-serif; }
 #perfil.km-profile-v2 .km-rank-mascot--diamond .km-rank-mascot__crest, #perfil.km-profile-v2 .km-rank-mascot--mythic .km-rank-mascot__crest { clip-path: polygon(50% 0, 100% 58%, 72% 100%, 28% 100%, 0 58%); height: 10px; }
 #perfil.km-profile-v2 .km-rank-mascot--legendary .km-rank-mascot__crest, #perfil.km-profile-v2 .km-rank-mascot--masters .km-rank-mascot__crest, #perfil.km-profile-v2 .km-rank-mascot--pro .km-rank-mascot__crest { clip-path: polygon(0 100%, 0 20%, 30% 58%, 50% 0, 70% 58%, 100% 20%, 100% 100%); height: 11px; }
@@ -2084,7 +2084,7 @@ html[data-motion-level="off"] #perfil.km-profile-v2 :is(.km-rank-brief::before, 
 #perfil.km-profile-v2 .km-user-search__selection { display: flex; align-items: center; gap: 18px; max-width: 900px; margin-top: 15px; padding: 18px; border: 1px solid var(--border-color); border-radius: 16px; background: color-mix(in srgb, var(--accent-color) 8%, var(--card-bg)); }
 #perfil.km-profile-v2 .km-user-search__selection-copy { flex: 1 1 220px; min-width: 0; }
 #perfil.km-profile-v2 .km-user-search__selection .km-rank-mascot { transform: scale(1.35); margin: 5px 9px; }
-#perfil.km-profile-v2 .km-user-search__selection-copy small { color: var(--accent-color); font-size: .56rem; font-weight: 800; letter-spacing: .09em; }
+#perfil.km-profile-v2 .km-user-search__selection-copy small { color: var(--accent-ink); font-size: .56rem; font-weight: 800; letter-spacing: .09em; }
 #perfil.km-profile-v2 .km-user-search__selection-copy h3 { margin: 2px 0; font-size: 1rem; }
 #perfil.km-profile-v2 .km-user-search__selection-copy p { margin: 0; color: var(--text-muted); font-size: .7rem; }
 #perfil.km-profile-v2 .km-user-search__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 12px 0 0; }
@@ -2136,7 +2136,7 @@ html[data-motion-level="off"] #perfil.km-profile-v2 :is(.km-rank-brief::before, 
     font-size: 21px;
     cursor: pointer;
 }
-#perfil.km-profile-v2 .km-achievements__expand:hover { color: var(--accent-color); border-color: var(--accent-color); }
+#perfil.km-profile-v2 .km-achievements__expand:hover { color: var(--accent-ink); border-color: var(--accent-color); }
 #perfil.km-profile-v2 .km-achievements__expand:focus-visible,
 #perfil.km-profile-v2 .km-achievements__tier:focus-visible,
 #perfil.km-profile-v2 .km-achievements__grid:focus-visible { outline: 3px solid var(--accent-color); outline-offset: 2px; }

@@ -2,7 +2,7 @@
 .domain-center-hero h2 { margin: 4px 0 5px; color: var(--text-main); font-size: clamp(1.2rem, 2vw, 1.55rem); }
 .domain-center-hero p { max-width: 610px; margin: 0; color: var(--text-muted); font-size: .72rem; line-height: 1.55; }
 .domain-center-score { flex: 0 0 auto; min-width: 128px; padding: 13px 18px; display: grid; justify-items: center; border: 1px solid rgba(var(--accent-rgb), .22); border-radius: 16px; background: var(--hover-bg); }
-.domain-center-score strong { color: var(--accent-color); font-size: 2rem; line-height: 1.15; }
+.domain-center-score strong { color: var(--accent-ink); font-size: 2rem; line-height: 1.15; }
 .domain-center-score span { color: var(--text-muted); font-size: .56rem; font-weight: 700; }
 .domain-center-stats { margin-bottom: 18px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .domain-center-stat { min-width: 0; padding: 16px 18px; display: grid; gap: 5px; border: 1px solid var(--border-color); border-radius: 16px; background: var(--card-bg); }
@@ -11,7 +11,7 @@
 .domain-center-stat small { color: var(--text-muted); font-size: .62rem; line-height: 1.4; }
 .domain-center-stat.is-revisar { border-color: color-mix(in srgb, #f08d38 42%, var(--border-color)); }
 .domain-center-stat.is-revisar strong { color: #c76b20; }
-.domain-center-stat.is-dominado strong { color: var(--accent-color); }
+.domain-center-stat.is-dominado strong { color: var(--accent-ink); }
 .domain-center-subjects { min-width: 0; padding: 24px; }
 .domain-center-section-heading { margin-bottom: 16px; display: flex; justify-content: space-between; align-items: end; gap: 12px; }
 .domain-center-section-heading h3 { margin: 4px 0 0; color: var(--text-main); font-size: 1.12rem; }
@@ -34,7 +34,7 @@
 .domain-center-distribution .is-level-2 { background: color-mix(in srgb, var(--subject-color) 65%, var(--card-bg)); }
 .domain-center-distribution .is-level-3 { background: var(--subject-color); }
 .domain-center-subject > div:last-child > button { min-height: 34px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--card-bg); color: var(--text-main); font: 750 .62rem Poppins, sans-serif; cursor: pointer; }
-.domain-center-subject > div:last-child > button:first-child { border-color: rgba(var(--accent-rgb), .3); background: rgba(var(--accent-rgb), .1); color: var(--accent-color); }
+.domain-center-subject > div:last-child > button:first-child { border-color: rgba(var(--accent-rgb), .3); background: rgba(var(--accent-rgb), .1); color: var(--accent-ink); }
 .domain-center-subject > div:last-child > button:hover, .domain-center-subject > div:last-child > button:focus-visible { border-color: var(--accent-color); }
 .domain-center-empty { grid-column: 1 / -1; color: var(--text-muted); font-size: .63rem; line-height: 1.5; }
 .domain-center-empty { padding: 16px 0; }

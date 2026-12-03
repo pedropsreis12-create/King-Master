@@ -135,7 +135,7 @@
         group.innerHTML = '<h3><span aria-hidden="true">⟲</span> Cópias automáticas</h3><p class="km-settings-intro">Uma cópia por dia e outra a cada hora de uso, guardadas neste navegador. Use para desfazer uma perda de dados.</p><div id="autoBackupList" class="auto-backup-list" aria-live="polite"></div>';
         const anchor = document.getElementById('kingDataPortability');
         if (anchor) anchor.insertAdjacentElement('beforebegin', group); else panel.append(group);
-        document.getElementById('settingsToggleBtn')?.addEventListener('click', () => setTimeout(renderPanel, 50));
+        document.getElementById('kingSettingsBtn')?.addEventListener('click', () => setTimeout(renderPanel, 50));
         renderPanel();
     }
 

@@ -230,10 +230,10 @@ if (!appData.reminder || typeof appData.reminder !== 'object') appData.reminder 
 appData.reminder = { ...defaultAppData.reminder, ...appData.reminder };
 if (!Number.isFinite(Number(appData.lastModifiedAt))) appData.lastModifiedAt = 0;
 
-document.documentElement.setAttribute('data-theme', 'light');
 document.documentElement.setAttribute('data-visual', 'classic');
 document.documentElement.setAttribute('data-rank-mode', appData.rankVisualMode);
-aplicarCorDoSistema(appData.themeColor || '#007aff');
+if (appData.themeColor === "#007aff") appData.themeColor = "#1d5fd1"; // o azul antigo virou o azul novo
+aplicarCorDoSistema(appData.themeColor || '#1d5fd1');
 
 function saveAppData() { 
     window.KingTopicCore?.migrate(appData);
@@ -648,36 +648,8 @@ window.KingAccountReset = {
         saveAppData();
     }
 };
-function fecharMenuMovel() {
-    const menu = document.getElementById('mainNavigation');
-    const botao = document.getElementById('mobileNavToggle');
-    const botaoMais = document.getElementById('dockMoreButton');
-    menu?.classList.remove('mobile-open');
-    document.documentElement.classList.remove('mobile-menu-open');
-    document.body.classList.remove('mobile-menu-open');
-    if (botao) {
-        botao.setAttribute('aria-expanded', 'false');
-        botao.setAttribute('aria-label', 'Abrir menu de navegação');
-        const icone = botao.querySelector('span');
-        if (icone) icone.textContent = '☰';
-    }
-    botaoMais?.setAttribute('aria-expanded', 'false');
-}
+function fecharMenuMovel() { /* o menu móvel virou a barra de baixo: nada para fechar */ }
 
-function toggleMobileNav() {
-    const menu = document.getElementById('mainNavigation');
-    const botao = document.getElementById('mobileNavToggle');
-    const botaoMais = document.getElementById('dockMoreButton');
-    if (!menu || !botao) return;
-    const aberto = menu.classList.toggle('mobile-open');
-    document.documentElement.classList.toggle('mobile-menu-open', aberto);
-    document.body.classList.toggle('mobile-menu-open', aberto);
-    botao.setAttribute('aria-expanded', String(aberto));
-    botao.setAttribute('aria-label', aberto ? 'Fechar menu de navegação' : 'Abrir menu de navegação');
-    const icone = botao.querySelector('span');
-    if (icone) icone.textContent = aberto ? '×' : '☰';
-    botaoMais?.setAttribute('aria-expanded', String(aberto));
-}
 
 const FRASES_MOTIVACIONAIS = [
     'O resultado de amanhã começa no minuto de foco de hoje.',
@@ -879,33 +851,17 @@ function atualizarIndicadoresNavegacao() {
 }
 
 function toggleSettings() {
-    const painel = document.getElementById('settingsPanel');
-    const botao = document.getElementById('settingsToggleBtn');
-    const menu = document.getElementById('mainNavigation');
-    const revelador = document.getElementById('navReveal');
-    const aberto = painel.classList.toggle('active');
-    botao?.setAttribute('aria-expanded', String(aberto));
-    if (aberto) {
-        syncSettingsUI();
-    } else {
-        fecharMenuMovel();
-        menu?.classList.remove('is-revealed');
-        revelador?.setAttribute('aria-expanded', 'false');
-    }
+    const aberto = document.getElementById('settingsPanel').classList.toggle('active');
+    document.getElementById('kingSettingsBtn')?.setAttribute('aria-expanded', String(aberto));
+    if (aberto) syncSettingsUI();
 }
 
 function syncSettingsUI() {
-    const escuro = document.documentElement.getAttribute('data-theme') === 'dark';
-    const texto = document.getElementById('themeToggleText');
-    const dica = document.getElementById('themeToggleHint');
-    const botao = document.getElementById('themeToggleBtn');
-    const seletor = document.getElementById('colorPicker');
-    if (texto) texto.textContent = escuro ? 'Modo claro' : 'Modo escuro';
-    if (dica) dica.textContent = escuro ? 'Usar interface clara' : 'Usar interface escura';
-    if (botao) botao.classList.toggle('is-dark', escuro);
-    if (seletor) seletor.value = appData.themeColor || '#007aff';
+    const seletor = document.getElementById('colorPicker'), tema = document.getElementById('themeModeSelect');
+    if (tema) tema.value = window.KingTheme.get();
+    if (seletor) seletor.value = appData.themeColor || '#1d5fd1';
     document.querySelectorAll('.theme-circle').forEach(button => {
-        button.setAttribute('aria-pressed', String(normalizarCorCss(button.style.backgroundColor) === String(appData.themeColor || '#007aff').toLowerCase()));
+        button.setAttribute('aria-pressed', String(normalizarCorCss(button.style.backgroundColor) === String(appData.themeColor || '#1d5fd1').toLowerCase()));
     });
 }
 
@@ -915,9 +871,9 @@ function normalizarCorCss(cor) {
 }
 
 function aplicarCorDoSistema(hex) {
-    const limpa = String(hex || '#007aff').replace('#', '').padEnd(6, '0').slice(0, 6);
+    const limpa = String(hex || '#1d5fd1').replace('#', '').padEnd(6, '0').slice(0, 6);
     const componentes = [0, 2, 4].map(indice => Number.parseInt(limpa.slice(indice, indice + 2), 16));
-    if (componentes.some(Number.isNaN)) return aplicarCorDoSistema('#007aff');
+    if (componentes.some(Number.isNaN)) return aplicarCorDoSistema('#1d5fd1');
     const [r, g, b] = componentes;
     const misturar = (cor, destino, peso) => Math.round(cor * (1 - peso) + destino * peso);
     const paraHex = valores => `#${valores.map(valor => Math.max(0, Math.min(255, valor)).toString(16).padStart(2, '0')).join('')}`;
@@ -949,13 +905,6 @@ function handleColorPicker(hex) {
     setTheme('#' + hex, `${r}, ${g}, ${b}`); 
 }
 
-function toggleDarkMode() { 
-    const html = document.documentElement; 
-    html.setAttribute('data-theme', 'light'); 
-    appData.darkMode = html.getAttribute('data-theme') === 'dark'; 
-    saveAppData(); 
-    syncSettingsUI();
-}
 
 function syncVisualModeControl() {
     const isFuturistic = appData.visualMode !== 'classic';
@@ -1851,20 +1800,6 @@ function renderGamificacao(animar = false) {
     const colocarTexto = (id, texto) => { const el = document.getElementById(id); if (el) el.textContent = texto; };
     const colocarLargura = (id, valor) => { const el = document.getElementById(id); if (el) el.style.width = `${valor}%`; };
 
-    colocarTexto('nav-xp-level', `Nível ${dados.nivel}`);
-    colocarTexto('nav-xp-streak', `🔥 ${dados.sequencia}`);
-    const navFlame = document.getElementById('nav-xp-streak');
-    if (navFlame) {
-        navFlame.dataset.streakTier = dados.sequencia >= 100 ? 'legend' : dados.sequencia >= 30 ? 'strong' : dados.sequencia >= 7 ? 'steady' : 'start';
-        const milestone = `${dataLocalISO()}:${dados.sequencia}`;
-        if (animar && [7, 14, 30, 50, 100, 365].includes(dados.sequencia) && sessionStorage.getItem('kingStreakCelebrated') !== milestone) {
-            sessionStorage.setItem('kingStreakCelebrated', milestone);
-            navFlame.classList.remove('streak-milestone');
-            requestAnimationFrame(() => navFlame.classList.add('streak-milestone'));
-            setTimeout(() => navFlame.classList.remove('streak-milestone'), 900);
-        }
-    }
-    colocarLargura('nav-xp-progress', progressoNivel);
     colocarTexto('profileLeagueName', dados.liga.nome);
     colocarTexto('profileLevelTitle', `Lvl ${dados.nivel} • ${temaVisual.titulo}`);
     colocarTexto('profileNextLevel', dados.nivel >= NIVEL_MAXIMO ? 'Nível máximo alcançado' : `Faltam ${formatarNumero(etapaXp.remaining)} XP para o nível ${dados.nivel + 1}`);
@@ -2423,7 +2358,7 @@ function registrarSessao(segundos, detalhes = null) {
         materia.executedMin = (materia.executedMin || 0) + (segundos / 60);
     } else if (String(activeSubjId) === 'mixed') { nome = 'Revisão geral / questões mistas'; cor = '#607d8b'; }
     else if (String(activeSubjId) === ID_REDACAO) { nome = 'Redação'; cor = COR_REDACAO; }
-    else cor = ['#34c759', '#007aff', '#ff9500', '#ff3b30', '#af52de'][Math.floor(Math.random() * 5)];
+    else cor = ['#34c759', '#1d5fd1', '#ff9500', '#ff3b30', '#af52de'][Math.floor(Math.random() * 5)];
 
     const vinculoPorId = materia && window.KingTopicCore?.findById(appData, detalhes?.topicId);
     const topicoExistente = vinculoPorId && materia && vinculoPorId.subject.id === materia.id ? vinculoPorId.topic
@@ -3189,7 +3124,7 @@ function ajustarCargaMateria(delta) {
 function atualizarPreviewMateria() {
     const nome = document.getElementById('cycleSubject')?.value.trim() || 'Nova matéria';
     const icone = document.getElementById('cycleIcon')?.value || '●';
-    const cor = document.getElementById('cycleColor')?.value || '#007aff';
+    const cor = document.getElementById('cycleColor')?.value || '#1d5fd1';
     const prioridade = Number(document.getElementById('cyclePriority')?.value) || 2;
     const blocos = Math.min(30, Math.max(0, Number(document.getElementById('cycleWeeklyBlocks')?.value) || 0));
     const carga = formatarCargaMateria(blocos);
@@ -3226,7 +3161,7 @@ function abrirModalCiclo() {
     document.getElementById('cycleSaveHint').textContent = 'Somente o nome é obrigatório.';
     document.getElementById('cycleEditId').value = "";
     const campoAreaNova = document.getElementById('cycleArea'); if (campoAreaNova) campoAreaNova.value = window.KingEnemAreas?.current?.() || '';
-    document.getElementById('cycleColor').value = '#007aff';
+    document.getElementById('cycleColor').value = '#1d5fd1';
     document.getElementById('cycleIcon').value = '●';
     document.getElementById('cyclePriority').value = '2';
     document.getElementById('cycleWeeklyBlocks').value = '0';
@@ -3236,7 +3171,7 @@ function abrirModalCiclo() {
     document.getElementById('cycleTopicsHelp').textContent = 'Tópicos repetidos serão ignorados.';
     document.getElementById('cyclePlanDetails').open = false;
     document.getElementById('cycleTopicsDetails').open = false;
-    selecionarPresetDaCor('#007aff');
+    selecionarPresetDaCor('#1d5fd1');
     atualizarContagemTopicosMateria();
     atualizarPreviewMateria();
     modal.classList.add('active');
@@ -3257,7 +3192,7 @@ function editarMateriaCiclo(id) {
     document.getElementById('cycleEditId').value = mat.id;
     document.getElementById('cycleSubject').value = mat.subject;
     const campoArea = document.getElementById('cycleArea'); if (campoArea) campoArea.value = mat.area || '';
-    document.getElementById('cycleColor').value = mat.color || '#007aff';
+    document.getElementById('cycleColor').value = mat.color || '#1d5fd1';
     document.getElementById('cycleIcon').value = mat.schedule?.icon || '●';
     document.getElementById('cyclePriority').value = String(mat.schedule?.priority || 2);
     document.getElementById('cycleWeeklyBlocks').value = String(mat.schedule?.weeklyBlocks || 0);
@@ -3267,7 +3202,7 @@ function editarMateriaCiclo(id) {
     document.getElementById('cycleTopicsHelp').textContent = `${(mat.topicos || []).length} tópico${(mat.topicos || []).length === 1 ? '' : 's'} já cadastrado${(mat.topicos || []).length === 1 ? '' : 's'}; repetidos serão ignorados.`;
     document.getElementById('cyclePlanDetails').open = Number(mat.schedule?.weeklyBlocks) > 0;
     document.getElementById('cycleTopicsDetails').open = false;
-    selecionarPresetDaCor(mat.color || '#007aff');
+    selecionarPresetDaCor(mat.color || '#1d5fd1');
     atualizarContagemTopicosMateria();
     atualizarPreviewMateria();
     document.getElementById('cycleModal').classList.add('active');
@@ -3277,7 +3212,7 @@ function editarMateriaCiclo(id) {
 function salvarMateriaCiclo(e) {
     e.preventDefault(); 
     const idEdit = document.getElementById('cycleEditId').value;
-    const color = document.getElementById('cycleColor').value || '#007aff';
+    const color = document.getElementById('cycleColor').value || '#1d5fd1';
     const subject = document.getElementById('cycleSubject').value.trim();
     const area = ['linguagens', 'humanas', 'natureza', 'matematica', 'outra'].includes(document.getElementById('cycleArea')?.value) ? document.getElementById('cycleArea').value : '';
     const schedule = { icon: document.getElementById('cycleIcon').value || '●', priority: Math.min(3, Math.max(1, Number(document.getElementById('cyclePriority').value) || 2)), weeklyBlocks: Math.min(30, Math.max(0, Number(document.getElementById('cycleWeeklyBlocks').value) || 0)), consecutive: document.getElementById('cycleConsecutive').checked };
@@ -7233,25 +7168,6 @@ document.querySelectorAll('.modal-overlay').forEach(overlay => overlay.addEventL
 }));
 
 // INICIALIZAÇÃO DO APP
-(() => {
-    const nav = document.getElementById('mainNavigation');
-    const handle = document.getElementById('navReveal');
-    const open = () => {
-        nav.classList.add('is-revealed');
-        handle.setAttribute('aria-expanded', 'true');
-    };
-    const close = () => {
-        if (document.getElementById('settingsPanel')?.classList.contains('active')) {
-            return;
-        }
-        nav.classList.remove('is-revealed');
-        handle.setAttribute('aria-expanded', 'false');
-    };
-    handle.addEventListener('click', () => nav.classList.contains('is-revealed') ? close() : open());
-    document.addEventListener('keydown', event => { if (event.key === 'Escape' && nav.classList.contains('is-revealed')) close(); });
-    document.addEventListener('pointerdown', event => { if (!nav.contains(event.target) && !handle.contains(event.target)) close(); });
-    nav.querySelectorAll('.menu-btn[data-section],.site-brand').forEach(button => button.addEventListener('click', close));
-})();
 fecharModalDeletar(); 
 syncVisualModeControl();
 syncSettingsUI();

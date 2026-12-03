@@ -14,8 +14,8 @@
     // Aparência
     for (const selector of ['.theme-options', '.custom-color-picker']) { const node = panel.querySelector(selector); if (node) groups.look.append(node); }
     const colors = groups.look.querySelector('.theme-options');
-    move('look', 'themeToggleBtn');
-    if (colors) groups.look.prepend(document.getElementById('themeToggleBtn'), colors);
+    move('look', 'themeModeSelect');
+    if (colors) groups.look.prepend(row(document.getElementById('themeModeSelect')), colors);
     move('look', 'fontScaleSelect', 'contrastToggleBtn', 'dyslexiaToggleBtn', 'motionModeSelect', 'chartMotionSelect');
     // Estudo
     move('study', 'reviewDailyLimitSelect');

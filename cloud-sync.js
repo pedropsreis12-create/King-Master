@@ -107,14 +107,14 @@ function startRecoveryCooldown(seconds = 45) {
 
 function lockApplication(message = 'Entre para acessar seu painel.') {
     document.documentElement.classList.add('auth-pending');
-    document.querySelectorAll('nav,main,.settings-panel,.ai-qg-launcher,.ai-qg-panel').forEach(element => element.inert = true);
+    document.querySelectorAll('nav,main,.settings-panel,.qg-timer,.ai-qg-panel').forEach(element => element.inert = true);
     if (authGate) authGate.setAttribute('aria-hidden', 'false');
     setAuthFeedback(message);
 }
 
 function unlockApplication(user) {
     document.documentElement.classList.remove('auth-pending');
-    document.querySelectorAll('nav,main,.settings-panel,.ai-qg-launcher,.ai-qg-panel').forEach(element => element.inert = false);
+    document.querySelectorAll('nav,main,.settings-panel,.qg-timer,.ai-qg-panel').forEach(element => element.inert = false);
     if (authGate) authGate.setAttribute('aria-hidden', 'true');
     window.dispatchEvent(new CustomEvent('king-master-auth-ready', { detail: { uid: user.uid } }));
 }
@@ -1246,7 +1246,7 @@ Formate com parágrafos curtos, listas e negrito quando ajudam. Use títulos cur
         if (signingOut || !currentUser) return;
         signingOut = true;
         [signOutButton, profileSignOutButton].forEach(button => { if (button) button.disabled = true; });
-        const appSurfaces = document.querySelectorAll('nav,main,.settings-panel,.ai-qg-launcher,.ai-qg-panel');
+        const appSurfaces = document.querySelectorAll('nav,main,.settings-panel,.qg-timer,.ai-qg-panel');
         appSurfaces.forEach(element => { element.inert = true; });
         const user = currentUser;
         clearTimeout(uploadTimer);

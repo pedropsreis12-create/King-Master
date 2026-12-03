@@ -9,7 +9,7 @@ const [html, script, schedule, core, subjectLab, cloud, icons] = await Promise.a
   readFile(new URL('../schedule-core.js', import.meta.url), 'utf8'),
   readFile(new URL('../subject-lab.js', import.meta.url), 'utf8'),
   readFile(new URL('../cloud-sync.js', import.meta.url), 'utf8'),
-  readFile(new URL('../sidebar-icons.js', import.meta.url), 'utf8')
+  readFile(new URL('../king-base.js', import.meta.url), 'utf8')
 ]);
 
 test('personal development area left the site, its saved data stays readable', () => {

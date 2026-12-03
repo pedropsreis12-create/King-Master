@@ -3,18 +3,19 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 
-const [html, script, usability, style, sidebarIcons, sidebarIconStyles] = await Promise.all([
+const [html, script, usability, style, base, baseCss, theme] = await Promise.all([
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../script.js', import.meta.url), 'utf8'),
   readFile(new URL('../usability.css', import.meta.url), 'utf8'),
   readFile(new URL('../style.css', import.meta.url), 'utf8'),
-  readFile(new URL('../sidebar-icons.js', import.meta.url), 'utf8'),
-  readFile(new URL('../sidebar-icons.css', import.meta.url), 'utf8')
+  readFile(new URL('../king-base.js', import.meta.url), 'utf8'),
+  readFile(new URL('../king-base.css', import.meta.url), 'utf8'),
+  readFile(new URL('../king-theme.js', import.meta.url), 'utf8')
 ]);
 
 test('primary navigation is grouped by study intent and identifies the current destination', () => {
-  const menu = html.match(/<div class="nav-tabs"[\s\S]*?<div class="nav-tools">/)?.[0] || '';
-  assert.deepEqual([...menu.matchAll(/class="menu-btn(?: active)?" data-section="([^"]+)"/g)].map(m => m[1]), ['dashboard', 'planejamento', 'revisoes', 'simulados', 'historico']);
+  const menu = html.match(/<div class="nav-tabs"[\s\S]*?<\/nav>/)?.[0] || '';
+  assert.deepEqual([...menu.matchAll(/class="menu-btn(?: active)?" data-section="([^"]+)"/g)].map(m => m[1]), ['dashboard', 'planejamento', 'question-timer', 'revisoes', 'historico']);
   assert.match(html, /data-section="dashboard"[^>]+aria-controls="dashboard"[^>]+aria-current="page"/);
   assert.match(script, /b\.dataset\.section === sectionId/);
   assert.match(script, /setAttribute\('aria-current', 'page'\)/);
@@ -25,8 +26,8 @@ test('mobile keeps the same five tabs', () => {
   assert.ok(dock);
   assert.equal((dock.match(/class="dock-btn/g) || []).length, 5);
   assert.doesNotMatch(dock, /dockMoreButton/);
-  assert.match(usability, /grid-template-columns:\s*repeat\(5,minmax\(0,1fr\)\)/);
-  assert.match(usability, /body > main \{ padding-bottom: 104px !important; \}/);
+  assert.match(baseCss, /\.mobile-dock \{[^}]*repeat\(5, minmax\(0, 1fr\)\)/);
+  assert.match(baseCss, /body > main \{ padding: 16px 22px 160px !important; \}/);
 });
 
 test('only actionable due counts become navigation badges', () => {
@@ -44,19 +45,46 @@ test('discard confirmation stays above the session form that opened it', () => {
   assert.match(style, /body:has\(#deleteConfirmModal\.active\)[^{]+\{[^}]*pointer-events:\s*none/);
 });
 
-test('sidebar keeps the approved coherent vector icon family', () => {
-  assert.match(html, /sidebar-icons\.css\?v=20260922-personal-v1/);
-  assert.match(html, /sidebar-icons\.js\?v=[^" ]+/);
-  for (const section of ['dashboard', 'agendamento', 'cronograma', 'planejamento', 'revisoes', 'caderno-erros', 'question-timer', 'simulados', 'redacao', 'historico', 'perfil', 'notes']) {
-    assert.match(sidebarIcons, new RegExp(`(?:'${section}'|${section}):`));
-  }
-  assert.match(sidebarIcons, /viewBox="0 0 24 24"/);
-  assert.match(sidebarIconStyles, /\.nav-item-icon svg/);
+test('menu, dock and top bar use one icon family that really exists', () => {
+  const icons = JSON.parse(base.match(/const ICONS = (\{[\s\S]*?\});\n/)[1]);
+  const used = [...html.matchAll(/data-ph="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(used.length >= 14);
+  for (const name of used) assert.ok(icons[name], name);
+  assert.doesNotMatch(html, /sidebar-icons/);
 });
 
-test('sidebar and settings use an opaque surface', () => {
-  assert.match(usability, /--menu-surface: #f8faff/);
-  assert.match(usability, /#mainNavigation,\.settings-panel \{ background-color: var\(--menu-surface\)/);
+test('the base defines every colour token for light and dark, and loads last', () => {
+  const block = re => [...baseCss.match(re)[1].matchAll(/(--[\w-]+):/g)].map(m => m[1]);
+  const light = block(/html:root, html:root\[data-theme\][^{]*\{([\s\S]*?)\n\}/), dark = block(/html:root\[data-theme="dark"\][^{]*\{([\s\S]*?)\n\}/);
+  for (const token of ['--bg-body', '--card-bg', '--hover-bg', '--border-color', '--text-main', '--text-muted', '--ok', '--bad', '--warn']) { assert.ok(light.includes(token), token); assert.ok(dark.includes(token), token); }
+  const sheets = [...html.matchAll(/rel="stylesheet" href="([\w-]+\.css)/g)].map(m => m[1]);
+  assert.equal(sheets.at(-1), 'king-base.css');
+});
+
+test('theme follows the saved choice or the device and survives blocked storage', () => {
+  const run = (saved, darkDevice) => {
+    const attrs = {}, window = { matchMedia: () => ({ matches: darkDevice, addEventListener() {} }), dispatchEvent() {} };
+    const localStorage = { getItem: () => { if (saved === 'blocked') throw new Error('x'); return saved; }, setItem: (k, v) => { saved = v; } };
+    runInNewContext(theme, { window, localStorage, CustomEvent: class {}, document: { documentElement: { setAttribute: (k, v) => { attrs[k] = v; } } } });
+    return { theme: window.KingTheme, attrs };
+  };
+  assert.equal(run(null, true).attrs['data-theme'], 'light');
+  assert.equal(run('auto', true).attrs['data-theme'], 'dark');
+  assert.equal(run('blocked', false).attrs['data-theme'], 'light');
+  const t = run('light', false); t.theme.toggle();
+  assert.equal(t.attrs['data-theme'], 'dark');
+  t.theme.set('verde');
+  assert.equal(t.theme.get(), 'dark');
+});
+
+test('the ten subjects have a fixed colour and a 3D icon file', async () => {
+  const window = {}, document = { querySelectorAll: () => [], getElementById: () => ({ style: {} }) };
+  runInNewContext(base, { window, document });
+  const { SUBJECTS, key } = window.KingBase;
+  assert.equal(Object.keys(SUBJECTS).length, 10);
+  assert.equal(new Set(Object.values(SUBJECTS).map(s => s[1])).size, 10);
+  for (const s of Object.values(SUBJECTS)) assert.ok((await readFile(new URL(`../assets/icones/${s[2]}.png`, import.meta.url))).length > 1000);
+  assert.deepEqual(['Física', 'Educação Física', 'Língua Portuguesa', 'REDAÇÃO', 'Biologia II', 'Música'].map(key), ['fisica', 'linguagens', 'linguagens', 'redacao', 'biologia', '']);
 });
 
 test('notes tab is hidden without destroying previously saved topics and annotations', async () => {

@@ -9,6 +9,8 @@ const [html, script, usability, productivity] = await Promise.all([
   readFile(new URL('../productivity.js', import.meta.url), 'utf8')
 ]);
 
+const baseCss = await readFile(new URL('../king-base.css', import.meta.url), 'utf8');
+
 test('subjects expose accessible content and mastery views with useful summaries', () => {
   assert.match(html, /role="tablist" aria-label="Visualização das matérias"/);
   assert.match(html, /id="tab-checklist" role="tab" aria-selected="true"/);
@@ -183,6 +185,5 @@ test('deleting a subject removes its linked study records instead of creating a 
 test('navigation uses a compact brand and hides its scrollbar without disabling scrolling', () => {
   assert.match(html, /class="site-brand"/);
   assert.match(html, /class="site-brand-mark[ "]/);
-  assert.match(usability, /#mainNavigation \{ scrollbar-width: none/);
-  assert.match(usability, /#mainNavigation::-webkit-scrollbar \{ display: none/);
+  assert.match(baseCss, /\.qg-side \{[^}]*overflow-y: auto; scrollbar-width: none/);
 });

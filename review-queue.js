@@ -235,7 +235,7 @@
         limitSelect.innerHTML = Array.from({ length: 10 }, (_, index) => `<option value="${index + 3}">${index + 3} por dia</option>`).join('');
         const sync = () => { limitSelect.value = String(Core.limit(log().reviewDailyLimit)); };
         sync();
-        document.getElementById('settingsToggleBtn')?.addEventListener('click', sync);
+        document.getElementById('kingSettingsBtn')?.addEventListener('click', sync);
         limitSelect.addEventListener('change', () => { log().reviewDailyLimit = Core.limit(limitSelect.value); saveAppData(); renderizarRevisoes(); });
     }
     window.KingReviewQueue = { render, rate, view, tab, limitReached: () => doneToday() >= dayLimit() };

@@ -18,7 +18,6 @@
     if (colors) groups.look.prepend(row(document.getElementById('themeModeSelect')), colors);
     move('look', 'fontScaleSelect', 'contrastToggleBtn', 'dyslexiaToggleBtn', 'motionModeSelect', 'chartMotionSelect');
     // Estudo
-    move('study', 'reviewDailyLimitSelect');
     const studyForm = document.createElement('div');
     studyForm.className = 'ks-form';
     groups.study.append(studyForm);

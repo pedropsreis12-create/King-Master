@@ -13,38 +13,38 @@
     <link rel="apple-touch-icon" href="assets/app-icon-192.png?v=20261126-logo-v1">
     <link rel="manifest" href="manifest.webmanifest?v=20261202-plano-v1">
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-    <script src="king-theme.js?v=20261203-v5"></script>
-    <script src="firebase-config.js?v=20261203-v5"></script>
-    <script src="auth-warmup.js?v=20261203-v5"></script>
+    <script src="king-theme.js?v=20261203-v6"></script>
+    <script src="firebase-config.js?v=20261203-v6"></script>
+    <script src="auth-warmup.js?v=20261203-v6"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&display=block" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261203-v5">
-    <link rel="stylesheet" href="study-insights.css?v=20261203-v5">
-    <link rel="stylesheet" href="usability.css?v=20261203-v5">
-    <link rel="stylesheet" href="subject-lab.css?v=20261203-v5">
-    <link rel="stylesheet" href="schedule.css?v=20261203-v5">
-    <link rel="stylesheet" href="schedule-planner.css?v=20261203-v5">
-    <link rel="stylesheet" href="quick-improvements.css?v=20261203-v5">
-    <link rel="stylesheet" href="notes-workspace.css?v=20261203-v5">
-    <link rel="stylesheet" href="flashcards.css?v=20261203-v5">
-    <link rel="stylesheet" href="subject-picker.css?v=20261203-v5">
-    <link rel="stylesheet" href="mock-exams.css?v=20261203-v5">
-    <link rel="stylesheet" href="adaptive-design.css?v=20261203-v5">
-    <link rel="stylesheet" href="profile-overhaul.css?v=20261203-v5">
-    <link rel="stylesheet" href="agenda-workspace.css?v=20261203-v5">
-    <link rel="stylesheet" href="practice.css?v=20261203-v5">
-    <link rel="stylesheet" href="error-ai.css?v=20261203-v5">
-    <link rel="stylesheet" href="auth-refresh.css?v=20261203-v5">
-    <link rel="stylesheet" href="effects-performance.css?v=20261203-v5">
-    <link rel="stylesheet" href="enem-theme.css?v=20261203-v5">
-    <link rel="stylesheet" href="review-queue.css?v=20261203-v5">
-    <link rel="stylesheet" href="king-plan.css?v=20261203-v5">
-    <link rel="stylesheet" href="materias.css?v=20261203-v5">
-    <link rel="stylesheet" href="questoes.css?v=20261203-v5">
-    <link rel="stylesheet" href="estudo.css?v=20261203-v5">
-    <link rel="stylesheet" href="king-base.css?v=20261203-v5">
+    <link rel="stylesheet" href="style.css?v=20261203-v6">
+    <link rel="stylesheet" href="study-insights.css?v=20261203-v6">
+    <link rel="stylesheet" href="usability.css?v=20261203-v6">
+    <link rel="stylesheet" href="subject-lab.css?v=20261203-v6">
+    <link rel="stylesheet" href="schedule.css?v=20261203-v6">
+    <link rel="stylesheet" href="schedule-planner.css?v=20261203-v6">
+    <link rel="stylesheet" href="quick-improvements.css?v=20261203-v6">
+    <link rel="stylesheet" href="notes-workspace.css?v=20261203-v6">
+    <link rel="stylesheet" href="flashcards.css?v=20261203-v6">
+    <link rel="stylesheet" href="subject-picker.css?v=20261203-v6">
+    <link rel="stylesheet" href="mock-exams.css?v=20261203-v6">
+    <link rel="stylesheet" href="adaptive-design.css?v=20261203-v6">
+    <link rel="stylesheet" href="profile-overhaul.css?v=20261203-v6">
+    <link rel="stylesheet" href="agenda-workspace.css?v=20261203-v6">
+    <link rel="stylesheet" href="practice.css?v=20261203-v6">
+    <link rel="stylesheet" href="auth-refresh.css?v=20261203-v6">
+    <link rel="stylesheet" href="effects-performance.css?v=20261203-v6">
+    <link rel="stylesheet" href="enem-theme.css?v=20261203-v6">
+    <link rel="stylesheet" href="king-plan.css?v=20261203-v6">
+    <link rel="stylesheet" href="materias.css?v=20261203-v6">
+    <link rel="stylesheet" href="questoes.css?v=20261203-v6">
+    <link rel="stylesheet" href="erros.css?v=20261203-v6">
+    <link rel="stylesheet" href="revisoes.css?v=20261203-v6">
+    <link rel="stylesheet" href="estudo.css?v=20261203-v6">
+    <link rel="stylesheet" href="king-base.css?v=20261203-v6">
     <style>
         .disciplinas-grid { align-items: start !important; }
 
@@ -182,7 +182,6 @@
                 <button class="settings-theme-toggle toggle-btn" id="autoReviewToggleBtn" type="button"><span><strong>Revisão automática</strong><small>Vem marcada ao concluir uma sessão</small></span><i></i></button>
                 <button class="settings-theme-toggle toggle-btn" id="autoErrorFlashcardsToggleBtn" type="button" aria-pressed="true"><span><strong>Flashcards dos erros</strong><small>Ao diagnosticar um erro com IA, sugerir criar um cartão junto do registro</small></span><i></i></button>
                 <label class="settings-select-row"><span><strong>Primeira revisão</strong><small>Prazo sugerido depois do estudo</small></span><select id="autoReviewDelaySelect"><option value="1">No dia seguinte</option><option value="3">Depois de 3 dias</option><option value="7">Depois de 7 dias</option><option value="14">Depois de 14 dias</option><option value="30">Depois de 30 dias</option></select></label>
-                <label class="settings-select-row"><span><strong>Limite diário de revisões</strong><small>O que passar fica para o dia seguinte</small></span><select id="reviewDailyLimitSelect"></select></label>
                 <label class="settings-select-row" hidden style="display:none"><span><strong>Intervalos da trilha de revisões</strong><small>De 2 a 6 etapas, entre 1 e 120 dias. Ex.: 1, 7, 15, 30.</small></span><input id="reviewTrailIntervals" class="cycle-input" type="text" inputmode="numeric" maxlength="24" value="1, 7, 15, 30" aria-label="Intervalos da trilha em dias"></label>
                 <button type="button" class="cycle-btn settings-full-button" onclick="KingStudyEvolution.openProfile()">Personalizar meu plano</button>
                 <details class="notebook-color-settings"><summary>Legenda das cores do caderno</summary><div><label>Amarelo<input class="cycle-input" data-notebook-color-label="amarelo" maxlength="30"></label><label>Verde<input class="cycle-input" data-notebook-color-label="verde" maxlength="30"></label><label>Azul<input class="cycle-input" data-notebook-color-label="azul" maxlength="30"></label><label>Rosa<input class="cycle-input" data-notebook-color-label="rosa" maxlength="30"></label></div></details>
@@ -422,41 +421,8 @@
             <div class="agenda-list workspace-list" id="agendamentoList"></div>
         </section>
 
-        <section id="revisoes" class="content-section review-inbox-section">
-            <div class="workspace-heading">
-                <div>
-                    <span class="workspace-kicker">CAPTURE AGORA, RETOME NO MOMENTO CERTO</span>
-                    <h1>Revisões</h1>
-                    <p>Guarde dificuldades em poucos segundos e volte nelas sem bagunçar seu cronograma.</p>
-                </div>
-                <div class="cycle-btn-group">
-                    <button class="cycle-btn" onclick="abrirModalTagsRevisao()">Gerenciar tags</button>
-                    <button class="cycle-btn primary" onclick="abrirModalRevisao()">+ Revisar depois</button>
-                </div>
-            </div>
-            <div class="review-tabs" id="reviewTabs" role="group" aria-label="Visualização das revisões"><button type="button" data-review-tab="fila" aria-pressed="true">Fila de hoje</button><button type="button" data-review-tab="todas" aria-pressed="false">Todas</button></div>
-            <div id="reviewQueuePanel"></div>
-            <div id="reviewAllPanel" hidden>
-            <div class="stats-grid revision-summary-grid">
-                <div class="stat-card"><div class="stat-label">Hoje</div><div class="stat-value" id="rev-hoje" style="color:#ff9500;">0</div><small id="rev-hoje-tempo">aprox. 0 min</small></div>
-                <div class="stat-card"><div class="stat-label">Pendentes</div><div class="stat-value" id="rev-pendentes">0</div><small>fila ativa</small></div>
-                <div class="stat-card"><div class="stat-label">Próximas</div><div class="stat-value" id="rev-proximas" style="color:var(--accent-ink);">0</div><small>datas futuras</small></div>
-                <div class="stat-card"><div class="stat-label">Concluídas</div><div class="stat-value" id="rev-concluidas" style="color:#34c759;">0</div><small>histórico preservado</small></div>
-            </div>
-            <div class="review-today-callout" id="reviewTodayCallout" hidden><span aria-hidden="true">↻</span><div><strong id="reviewTodayCalloutTitle">Revisões para hoje</strong><small>Uma fila curta, separada do cronograma.</small></div><button type="button" class="cycle-btn primary" onclick="iniciarFilaRevisoesHoje()">Iniciar revisões</button></div>
-            <div class="workspace-toolbar">
-                <label class="review-origin-filter">Origem<select id="reviewOriginFilter" onchange="filtrarOrigemRevisoes(this.value)"><option value="todas">Todas</option><option value="trilhas">Trilhas</option><option value="sessoes">Sessões</option><option value="erros">Erros</option><option value="flashcards">Flashcards</option><option value="manuais">Manuais</option></select></label>
-                <div class="filter-chips" aria-label="Filtrar revisões">
-                    <button type="button" data-review-filter="hoje" aria-pressed="false" onclick="filtrarRevisoes('hoje')">Hoje</button>
-                    <button type="button" data-review-filter="pendentes" aria-pressed="true" onclick="filtrarRevisoes('pendentes')">Pendentes</button>
-                    <button type="button" data-review-filter="proximas" aria-pressed="false" onclick="filtrarRevisoes('proximas')">Próximas</button>
-                    <button type="button" data-review-filter="concluidas" aria-pressed="false" onclick="filtrarRevisoes('concluidas')">Concluídas</button>
-                </div>
-                <span class="workspace-result-count" id="revisoesResultado" aria-live="polite">0 revisões</span>
-            </div>
-            <div class="revision-list workspace-list" id="revisoesList"></div>
-            </div>
-        </section>
+        <section id="revisoes" class="content-section"><div id="revisoesRoot"></div></section>
+        <section id="mapa-memoria" class="content-section" aria-hidden="true"><div id="mapaRoot"></div></section>
 
         <section id="flashcards" class="content-section flash-section" aria-hidden="true">
             <div class="workspace-heading flash-heading"><div><span class="workspace-kicker">RECUPERAÇÃO ATIVA</span><h1>Flashcards</h1><p>Cartões curtos, ligados às suas matérias e revisados no momento certo.</p></div><div class="cycle-btn-group"><button type="button" class="cycle-btn" id="flashGenerateOpen">✦ Gerar com IA</button><button type="button" class="cycle-btn primary" id="flashDeckOpen">+ Novo deck</button></div></div>
@@ -464,44 +430,7 @@
             <div class="flash-layout"><aside class="widget flash-decks"><div class="flash-pane-heading"><h2>Meus decks</h2><span id="flashDeckCount">0</span></div><div id="flashDeckList"></div></aside><div class="widget flash-workspace"><div class="flash-pane-heading"><div><span class="workspace-kicker" id="flashCurrentSubject">ESCOLHA UM DECK</span><h2 id="flashCurrentDeck">Seu espaço de cartões</h2><p id="flashCurrentMeta">Selecione ou crie um deck para começar.</p></div><div class="flash-pane-actions"><button type="button" class="cycle-btn" id="flashEditDeck" hidden>Editar deck</button><button type="button" class="cycle-btn primary" id="flashStart" hidden>Revisar agora</button></div></div><div class="flash-filters" id="flashFilters" hidden><label>Buscar cartão<input id="flashSearch" type="search" placeholder="Pergunta ou resposta"></label><label>Mostrar<select id="flashStatusFilter"><option value="all">Todos</option><option value="due">Pendentes</option><option value="new">Novos</option><option value="hard">Difíceis</option><option value="mastered">Dominados</option></select></label></div><div id="flashCardList" class="flash-card-list"></div><form id="flashCardForm" class="flash-card-form" hidden><input type="hidden" id="flashCardId"><div class="flash-form-head"><strong id="flashCardFormTitle">Adicionar cartão</strong><small>Uma pergunta por cartão. Salve e continue sem fechar.</small></div><label>Frente · pergunta<textarea id="flashFront" maxlength="400" rows="2" required placeholder="Ex.: Qual é a função dos ribossomos?"></textarea></label><label>Verso · resposta<textarea id="flashBack" maxlength="800" rows="2" required placeholder="Ex.: Sintetizar proteínas."></textarea></label><label>Deck de destino<select id="flashCardDeck" required></select></label><div class="flash-form-actions"><button type="button" class="cycle-btn" id="flashCancelEdit">Limpar</button><button type="submit" class="cycle-btn primary">Salvar cartão e continuar</button></div></form></div></div>
         </section>
 
-        <section id="caderno-erros" class="content-section error-notebook-section">
-            <div class="error-notebook-heading">
-                <div>
-                    <span class="error-notebook-kicker">APRENDER COM O QUE QUASE TE PEGOU</span>
-                    <h1>Caderno de Erros</h1>
-                    <p>Registre em 10 segundos agora; detalhe depois.</p>
-                </div>
-                <div class="cycle-btn-group">
-                    <button class="cycle-btn error-review-button" type="button" onclick="iniciarRevisaoCadernoErros()"><span aria-hidden="true">↻</span> Revisar agora <b id="errorReviewCountBadge">0</b></button>
-                    <button class="cycle-btn primary" type="button" onclick="abrirModalCadernoErro()">+ Registro detalhado</button>
-                </div>
-            </div>
-
-            <section class="eq-panel" id="errorQuick" aria-label="Registro rápido de erro"></section>
-            <div id="errorCompleteBox"></div>
-            <div id="errorTriggerBank"></div>
-
-            <div class="error-notebook-stats" aria-label="Resumo do caderno de erros">
-                <article><span class="error-stat-icon due" aria-hidden="true">↻</span><div><small>PARA REVISAR</small><strong id="errorStatDue">0</strong><em>hoje ou atrasados</em></div></article>
-                <article><span class="error-stat-icon active" aria-hidden="true">◎</span><div><small>EM APRENDIZADO</small><strong id="errorStatActive">0</strong><em>em repetição espaçada</em></div></article>
-                <article><span class="error-stat-icon mastered" aria-hidden="true">✓</span><div><small>DOMINADOS</small><strong id="errorStatMastered">0</strong><em>fora da fila de revisões</em></div></article>
-                <article class="error-stat-pattern"><span class="error-stat-icon pattern" aria-hidden="true">⌁</span><div><small>PADRÃO MAIS COMUM</small><strong id="errorStatPattern">—</strong><em id="errorStatPatternHint">registre para descobrir</em></div></article>
-            </div>
-
-            <div class="widget error-notebook-workspace">
-                <div class="error-workspace-heading">
-                    <div><span>SEU MAPA DE AJUSTES</span><h2>Erros registrados</h2></div>
-                    <span id="errorResultsCount" aria-live="polite">0 registros</span>
-                </div>
-                <div class="error-filter-bar">
-                    <label class="error-search-field"><span aria-hidden="true">⌕</span><input id="errorSearchInput" type="search" placeholder="Buscar por matéria, assunto ou questão" oninput="atualizarFiltrosCadernoErros()" aria-label="Buscar no caderno de erros"></label>
-                    <label><span class="sr-only">Filtrar por matéria</span><select class="cycle-input" id="errorSubjectFilter" onchange="atualizarFiltrosCadernoErros()"><option value="todas">Todas as matérias</option></select></label>
-                    <label><span class="sr-only">Filtrar por causa</span><select class="cycle-input" id="errorTypeFilter" onchange="atualizarFiltrosCadernoErros()"><option value="todos">Todas as causas</option><option value="conteudo">Lacuna de conteúdo</option><option value="interpretacao">Interpretação</option><option value="calculo">Cálculo ou execução</option><option value="atencao">Atenção</option><option value="estrategia">Estratégia ou tempo</option></select></label>
-                    <label><span class="sr-only">Filtrar por status</span><select class="cycle-input" id="errorStatusFilter" onchange="atualizarFiltrosCadernoErros()"><option value="ativos">Em aprendizado</option><option value="devidos">Para revisar</option><option value="dominados">Dominados</option><option value="todos">Todos</option></select></label>
-                </div>
-                <div class="error-notebook-list" id="errorNotebookList" aria-live="polite"></div>
-            </div>
-        </section>
+        <section id="caderno-erros" class="content-section"><div id="errosRoot"></div></section>
 
         <section id="question-timer" class="content-section" aria-hidden="true"><div id="bancoRoot"></div></section>
         <section id="treinar" class="content-section" aria-hidden="true"><div id="treinarRoot"></div></section>
@@ -874,90 +803,6 @@
             </div>
         </div>
 
-        <div class="modal-overlay" id="reviewDetailModal">
-            <div class="modal-box modal-wide review-detail-modal" role="dialog" aria-modal="true" aria-labelledby="reviewDetailTitle">
-                <button type="button" class="modal-close" onclick="fecharModal('reviewDetailModal')" aria-label="Fechar">×</button>
-                <div id="reviewDetailContent"></div>
-            </div>
-        </div>
-        <div class="modal-overlay" id="errorNotebookModal">
-            <div class="modal-box modal-wide error-editor-modal">
-                <button type="button" class="modal-close" onclick="fecharModal('errorNotebookModal')" aria-label="Fechar">×</button>
-                <div class="error-modal-heading">
-                    <span class="error-notebook-kicker">DIAGNÓSTICO CURTO, APRENDIZADO LONGO</span>
-                    <div class="cycle-modal-title" id="errorNotebookModalTitle">Registrar um erro</div>
-                    <p>Guarde apenas o que ajuda você a reconhecer e vencer esse erro na próxima questão.</p>
-                </div>
-                <form id="errorNotebookForm" onsubmit="salvarCadernoErro(event)">
-                    <input type="hidden" id="errorNotebookEditId">
-                    <fieldset class="error-form-step">
-                        <legend><b>1</b><span><strong>Onde aconteceu?</strong><small>Localize o padrão sem burocracia.</small></span></legend>
-                        <div class="form-grid two">
-                            <div class="cycle-form-group"><label class="cycle-label" for="errorSubjectInput">Matéria</label><select class="cycle-input" id="errorSubjectInput"><option value="">Selecione uma matéria cadastrada</option></select></div>
-                            <div class="cycle-form-group"><label class="cycle-label" for="errorTopicInput">Assunto</label><input class="cycle-input" id="errorTopicInput" maxlength="80" placeholder="Ex.: Função do 2º grau" autocomplete="off"></div>
-                        </div>
-                        <div class="form-grid two">
-                            <div class="cycle-form-group"><label class="cycle-label" for="errorSourceInput">Origem <span>(opcional)</span></label><input class="cycle-input" id="errorSourceInput" maxlength="80" placeholder="Ex.: ENEM 2022, questão 137" autocomplete="off"></div>
-                            <div class="cycle-form-group"><label class="cycle-label" for="errorTypeInput">Por que você errou?</label><select class="cycle-input" id="errorTypeInput" required><option value="" selected>Escolha a causa principal</option><option value="conteudo">Lacuna de conteúdo</option><option value="interpretacao">Interpretação</option><option value="calculo">Cálculo ou execução</option><option value="atencao">Atenção</option><option value="estrategia">Estratégia ou tempo</option></select></div>
-                        </div>
-                    </fieldset>
-                    <fieldset class="error-form-step">
-                        <legend><b>2</b><span><strong>O que deu errado?</strong><small>Compare sua tentativa com a resposta certa.</small></span></legend>
-                        <div class="cycle-form-group"><label class="cycle-label" for="errorQuestionInput">Questão ou ponto que te pegou</label><textarea class="cycle-input" id="errorQuestionInput" rows="3" maxlength="1200" placeholder="Cole o enunciado ou escreva a ideia central da questão." onpaste="colarImagensCadernoErro(event)"></textarea></div>
-                        <div class="error-image-attach" id="errorImageDropzone" ondragover="prepararDropImagensCadernoErro(event)" ondragleave="encerrarDropImagensCadernoErro(event)" ondrop="receberDropImagensCadernoErro(event)">
-                            <input type="file" id="errorImageInput" accept="image/png,image/jpeg,image/webp" multiple hidden onchange="selecionarImagensCadernoErro(event)">
-                            <label for="errorImageInput" class="error-image-picker"><span aria-hidden="true">▧</span><strong>Anexar imagens da questão</strong><small>Escolha, cole ou arraste até 4 imagens • PNG, JPG ou WebP</small></label>
-                            <span class="error-image-counter" id="errorImageCounter">0/4</span>
-                        </div>
-                        <div class="error-image-preview" id="errorImagePreview"></div>
-                        <p class="error-image-status" id="errorImageStatus" role="status"></p>
-                        <div class="error-ai-tools"><button type="button" class="cycle-btn" id="errorAiSuggestButton" onclick="sugerirErroComIa()">✦ Ler questão com IA</button><small>A IA sugere campos para você conferir; nada é salvo automaticamente.</small></div>
-                        <div class="error-ai-preview" id="errorAiPreview" hidden></div>
-                        <label class="error-ai-flashcard-option" id="errorAiFlashcardOption" hidden><input type="checkbox" id="errorAiFlashcardCheck" checked><span>Criar flashcard deste conceito ao salvar</span></label>
-                        <div class="form-grid two">
-                            <div class="cycle-form-group"><label class="cycle-label" for="errorAttemptInput">Minha resposta <span>(opcional)</span></label><textarea class="cycle-input" id="errorAttemptInput" rows="3" maxlength="700" placeholder="O que você respondeu ou pensou?"></textarea></div>
-                            <div class="cycle-form-group"><label class="cycle-label" for="errorCorrectInput">Resposta correta <span>(opcional)</span></label><textarea class="cycle-input" id="errorCorrectInput" rows="3" maxlength="900" placeholder="Explique com suas palavras, sem copiar uma resolução enorme."></textarea></div>
-                        </div>
-                    </fieldset>
-                    <fieldset class="error-form-step">
-                        <legend><b>3</b><span><strong>Como evitar a repetição?</strong><small>Transforme o erro em uma ação concreta.</small></span></legend>
-                        <div class="cycle-form-group"><label class="cycle-label" for="errorRuleInput">Regra anti-erro</label><input class="cycle-input" id="errorRuleInput" maxlength="240" placeholder="Ex.: antes da conta, verificar o que aumenta e o que diminui."></div>
-                        <div class="error-image-attach" id="errorRuleImageDropzone" ondragover="prepararDropImagensCadernoErro(event)" ondragleave="encerrarDropImagensCadernoErro(event)" ondrop="receberDropImagensCadernoErro(event, 'rule')">
-                            <input type="file" id="errorRuleImageInput" accept="image/png,image/jpeg,image/webp" multiple hidden onchange="selecionarImagensCadernoErro(event, 'rule')">
-                            <label for="errorRuleImageInput" class="error-image-picker"><span aria-hidden="true">▧</span><strong>Anexar imagens da regra anti-erro</strong><small>Fórmula, mapa mental, resolução ou lembrete visual • até 4 imagens</small></label>
-                            <span class="error-image-counter" id="errorRuleImageCounter">0/4</span>
-                        </div>
-                        <div class="error-image-preview" id="errorRuleImagePreview"></div>
-                        <p class="error-image-status" id="errorRuleImageStatus" role="status"></p>
-                        <div class="cycle-form-group"><label class="cycle-label" for="errorReviewDateInput">Próxima revisão</label><input type="date" class="cycle-input" id="errorReviewDateInput" required><small class="field-help">Escolha quando este erro deve aparecer na fila. Depois, o intervalo se ajusta conforme seu resultado.</small></div>
-                    </fieldset>
-                    <div class="cycle-modal-actions"><button type="button" class="cycle-btn" onclick="fecharModal('errorNotebookModal')">Cancelar</button><button type="submit" class="cycle-btn primary">Salvar no caderno</button></div>
-                </form>
-            </div>
-        </div>
-
-        <div class="modal-overlay" id="errorReviewModal">
-            <div class="modal-box modal-wide error-review-modal">
-                <button type="button" class="modal-close" onclick="fecharModal('errorReviewModal')" aria-label="Fechar revisão">×</button>
-                <div class="error-review-topline"><span id="errorReviewPosition">REVISÃO ATIVA</span><span id="errorReviewStage">Etapa 1 de 5</span></div>
-                <div class="error-review-context"><span id="errorReviewSubject">Matéria</span><i aria-hidden="true">•</i><span id="errorReviewTopic">Assunto</span></div>
-                <h2 id="errorReviewQuestion">Questão</h2>
-                <div class="error-review-images" id="errorReviewImages"></div>
-                <div class="error-review-attempt" id="errorReviewPreviousAttempt"><small>SUA TENTATIVA ANTERIOR</small><p></p></div>
-                <label class="error-recall-field" for="errorRecallInput"><strong>Tente responder sem olhar</strong><small>Escrever força a recuperação da memória. Sua resposta não será salva.</small><textarea class="cycle-input" id="errorRecallInput" rows="4" placeholder="Reconstrua a resposta ou o caminho da solução..."></textarea></label>
-                <button type="button" class="cycle-btn primary error-reveal-button" id="errorRevealButton" onclick="revelarCorrecaoCadernoErro()">Revelar correção</button>
-                <section class="error-review-answer" id="errorReviewAnswer" hidden aria-live="polite">
-                    <div><small>RESPOSTA CORRETA</small><p id="errorReviewCorrect"></p></div>
-                    <div><small>PADRÃO DO ERRO</small><p id="errorReviewCause"></p></div>
-                    <blockquote><small>REGRA ANTI-ERRO</small><strong id="errorReviewRule"></strong><div class="error-review-images" id="errorReviewRuleImages" hidden></div></blockquote>
-                    <div class="error-review-rating">
-                        <p>Como foi lembrar sem olhar?</p>
-                        <div><button type="button" class="error-rating again" onclick="avaliarRevisaoCadernoErro('again')"><span>×</span><strong>Errei de novo</strong><small>volta amanhã</small></button><button type="button" class="error-rating almost" onclick="avaliarRevisaoCadernoErro('almost')"><span>~</span><strong>Quase consegui</strong><small>reforço em breve</small></button><button type="button" class="error-rating remembered" onclick="avaliarRevisaoCadernoErro('remembered')"><span>✓</span><strong>Lembrei sozinho</strong><small>avança um nível</small></button></div>
-                    </div>
-                </section>
-            </div>
-        </div>
-
         <div class="modal-overlay error-image-viewer" id="errorImageViewerModal">
             <div class="modal-box error-image-viewer-box">
                 <button type="button" class="modal-close" onclick="fecharModal('errorImageViewerModal')" aria-label="Fechar imagem">×</button>
@@ -1154,72 +999,70 @@
         </div>
     </div>
     <audio id="alarmAudio"></audio>
-    <script src="timer-recovery.js?v=20261203-v5"></script>
-    <script src="schedule-core.js?v=20261203-v5"></script>
-    <script src="schedule-planner.js?v=20261203-v5"></script>
-    <script src="flashcards-core.js?v=20261203-v5"></script>
-    <script src="mock-exam-core.js?v=20261203-v5"></script>
-    <script src="practice-core.js?v=20261203-v5"></script>
-    <script src="subject-picker.js?v=20261203-v5"></script>
-    <script src="habit-core.js?v=20261203-v5"></script>
-    <script src="rank-system-v2.js?v=20261203-v5"></script>
-    <script src="topic-core.js?v=20261203-v5"></script>
-    <script src="review-trail-core.js?v=20261203-v5"></script>
-    <script src="review-queue-core.js?v=20261203-v5"></script>
-    <script src="checklist-core.js?v=20261203-v5"></script>
-    <script src="checklist-data.js?v=20261203-v5"></script>
-    <script src="memoria-core.js?v=20261203-v5"></script>
-    <script src="trainer-core.js?v=20261203-v5"></script>
-    <script src="today-core.js?v=20261203-v5"></script>
-    <script src="progress-core.js?v=20261203-v5"></script>
-    <script src="error-quick-core.js?v=20261203-v5"></script>
-    <script src="study-totals-core.js?v=20261203-v5"></script>
-    <script src="study-evolution-core.js?v=20261203-v5"></script>
-    <script src="enem-areas.js?v=20261203-v5"></script>
-    <script src="subject-icons.js?v=20261203-v5"></script>
-    <script src="king-base.js?v=20261203-v5"></script>
-    <script src="king-ui.js?v=20261203-v5"></script>
-    <script src="account-reset.js?v=20261203-v5"></script>
-    <script src="script.js?v=20261203-v5"></script>
-    <script src="materias.js?v=20261203-v5"></script>
-    <script src="estudo.js?v=20261203-v5"></script>
-    <script src="timer-olho.js?v=20261203-v5"></script>
-    <script src="enem-tools.js?v=20261203-v5"></script>
-    <script src="metas.js?v=20261203-v5"></script>
-    <script src="profile-enem.js?v=20261203-v5"></script>
-    <script src="temas-redacao.js?v=20261203-v5"></script>
-    <script src="auto-backup.js?v=20261203-v5"></script>
-    <script src="study-evolution.js?v=20261203-v5"></script>
-    <script src="agenda-workspace.js?v=20261203-v5"></script>
-    <script src="schedule.js?v=20261203-v5"></script>
-    <script src="subject-lab.js?v=20261203-v5"></script>
-    <script type="module" src="syllabus-pdf.js?v=20261203-v5"></script>
-    <script src="study-insights.js?v=20261203-v5"></script>
-    <script src="academic-context.js?v=20261203-v5"></script>
-    <script src="ai-assistant.js?v=20261203-v5"></script>
-    <script src="flashcards.js?v=20261203-v5"></script>
-    <script src="mock-exams.js?v=20261203-v5"></script>
-    <script src="practice.js?v=20261203-v5"></script>
-    <script src="review-queue.js?v=20261203-v5"></script>
-    <script src="error-quick.js?v=20261203-v5"></script>
-    <script src="questoes-assuntos.js?v=20261203-v5"></script>
-    <script src="questoes-banco.js?v=20261203-v5"></script>
-    <script src="questoes-core.js?v=20261203-v5"></script>
-    <script src="erros-core.js?v=20261203-v5"></script>
-    <script src="erros.js?v=20261203-v5"></script>
-    <script src="questoes.js?v=20261203-v5"></script>
-    <script src="exam-import.js?v=20261203-v5"></script>
-    <script src="today.js?v=20261203-v5"></script>
-    <script src="progress.js?v=20261203-v5"></script>
-    <script src="king-settings.js?v=20261203-v5"></script>
-    <script src="king-nav.js?v=20261203-v5"></script>
-    <script src="productivity.js?v=20261203-v5"></script>
-    <script src="accessibility-v2.js?v=20261203-v5"></script>
-    <script src="data-portability.js?v=20261203-v5"></script>
-    <script src="modal-accessibility.js?v=20261203-v5"></script>
-    <script src="cloud-state.js?v=20261203-v5"></script>
-    <script type="module" src="cloud-sync.js?v=20261203-v5"></script>
-    <script type="module" src="public-ranking.js?v=20261203-v5"></script>
-    <script type="module" src="master-access.js?v=20261203-v5"></script>
+    <script src="timer-recovery.js?v=20261203-v6"></script>
+    <script src="schedule-core.js?v=20261203-v6"></script>
+    <script src="schedule-planner.js?v=20261203-v6"></script>
+    <script src="flashcards-core.js?v=20261203-v6"></script>
+    <script src="mock-exam-core.js?v=20261203-v6"></script>
+    <script src="practice-core.js?v=20261203-v6"></script>
+    <script src="subject-picker.js?v=20261203-v6"></script>
+    <script src="habit-core.js?v=20261203-v6"></script>
+    <script src="rank-system-v2.js?v=20261203-v6"></script>
+    <script src="topic-core.js?v=20261203-v6"></script>
+    <script src="review-trail-core.js?v=20261203-v6"></script>
+    <script src="revisoes-core.js?v=20261203-v6"></script>
+    <script src="erros-core.js?v=20261203-v6"></script>
+    <script src="checklist-core.js?v=20261203-v6"></script>
+    <script src="checklist-data.js?v=20261203-v6"></script>
+    <script src="memoria-core.js?v=20261203-v6"></script>
+    <script src="trainer-core.js?v=20261203-v6"></script>
+    <script src="today-core.js?v=20261203-v6"></script>
+    <script src="progress-core.js?v=20261203-v6"></script>
+    <script src="study-totals-core.js?v=20261203-v6"></script>
+    <script src="study-evolution-core.js?v=20261203-v6"></script>
+    <script src="enem-areas.js?v=20261203-v6"></script>
+    <script src="subject-icons.js?v=20261203-v6"></script>
+    <script src="king-base.js?v=20261203-v6"></script>
+    <script src="king-ui.js?v=20261203-v6"></script>
+    <script src="account-reset.js?v=20261203-v6"></script>
+    <script src="script.js?v=20261203-v6"></script>
+    <script src="materias.js?v=20261203-v6"></script>
+    <script src="estudo.js?v=20261203-v6"></script>
+    <script src="timer-olho.js?v=20261203-v6"></script>
+    <script src="enem-tools.js?v=20261203-v6"></script>
+    <script src="metas.js?v=20261203-v6"></script>
+    <script src="profile-enem.js?v=20261203-v6"></script>
+    <script src="temas-redacao.js?v=20261203-v6"></script>
+    <script src="auto-backup.js?v=20261203-v6"></script>
+    <script src="study-evolution.js?v=20261203-v6"></script>
+    <script src="agenda-workspace.js?v=20261203-v6"></script>
+    <script src="schedule.js?v=20261203-v6"></script>
+    <script src="subject-lab.js?v=20261203-v6"></script>
+    <script type="module" src="syllabus-pdf.js?v=20261203-v6"></script>
+    <script src="study-insights.js?v=20261203-v6"></script>
+    <script src="academic-context.js?v=20261203-v6"></script>
+    <script src="ai-assistant.js?v=20261203-v6"></script>
+    <script src="flashcards.js?v=20261203-v6"></script>
+    <script src="mock-exams.js?v=20261203-v6"></script>
+    <script src="practice.js?v=20261203-v6"></script>
+    <script src="questoes-assuntos.js?v=20261203-v6"></script>
+    <script src="questoes-banco.js?v=20261203-v6"></script>
+    <script src="questoes-core.js?v=20261203-v6"></script>
+    <script src="erros.js?v=20261203-v6"></script>
+    <script src="questoes.js?v=20261203-v6"></script>
+    <script src="revisoes.js?v=20261203-v6"></script>
+    <script src="exam-import.js?v=20261203-v6"></script>
+    <script src="today.js?v=20261203-v6"></script>
+    <script src="progress.js?v=20261203-v6"></script>
+    <script src="king-settings.js?v=20261203-v6"></script>
+    <script src="king-nav.js?v=20261203-v6"></script>
+    <script src="productivity.js?v=20261203-v6"></script>
+    <script src="accessibility-v2.js?v=20261203-v6"></script>
+    <script src="data-portability.js?v=20261203-v6"></script>
+    <script src="modal-accessibility.js?v=20261203-v6"></script>
+    <script src="cloud-state.js?v=20261203-v6"></script>
+    <script type="module" src="cloud-sync.js?v=20261203-v6"></script>
+    <script type="module" src="public-ranking.js?v=20261203-v6"></script>
+    <script type="module" src="master-access.js?v=20261203-v6"></script>
 </body>
 </html>

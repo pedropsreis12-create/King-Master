@@ -35,7 +35,7 @@
         const today = iso(), plan = planFor(today), todayHistory = historyOf(today), open = plan.itens.filter(item => item.estado !== 'adiado' && !Core.done(item, todayHistory));
         const current = open[0], subject = current && subjectOf(current), total = Check.progress(appData.cycleItems);
         let queue = null;
-        try { queue = window.KingReviewQueue?.view(); } catch { /* a fila aparece quando as revisões carregarem */ }
+        try { queue = window.KingRevisoes?.view(); } catch { /* a fila aparece quando as revisões carregarem */ }
         const reviewTotal = queue ? queue.doneToday + queue.today.length : 0;
         const week = (appData.weeklyChart || []).reduce((n, s) => n + (Number(s) || 0), 0), streak = calcularSequenciaAtual(), closed = closure(today);
         box.innerHTML = `<div class="td-progress"><span>Conteúdos concluídos: <b>${total.done} de ${total.total}</b></span><div class="king-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total.total}" aria-valuenow="${total.done}" aria-label="Conteúdos concluídos"><i style="width:${total.total ? total.done / total.total * 100 : 0}%"></i></div></div>
@@ -102,7 +102,7 @@
 
     /* ---------- Relatório do dia ---------- */
     function report(date = iso(), notes = closure(date)?.notas || '') {
-        const sum = daySummary(date), pending = Core.pending(planFor(date), historyOf(date)), causes = Object.fromEntries(window.KingErrorQuickCore.CAUSES);
+        const sum = daySummary(date), pending = Core.pending(planFor(date), historyOf(date)), causes = Object.fromEntries(window.KingErrosCore.CAUSES);
         const learned = [...sum.errors.map(e => e.regra || e.gatilho).filter(Boolean), ...historyOf(date).map(h => h.comentario).filter(text => text && !/banco de questões|^Verificação|^Registro manual/.test(text))];
         UI.print(`Relatório de ${br(date)}`, `<h1>Relatório do dia ${br(date)}</h1><p>${hm(sum.seconds)} de estudo (teoria ${hm(sum.types.teoria)}, questões ${hm(sum.types.questoes)}, revisão ${hm(sum.types.revisao)}) · ${sum.reviews} revisões</p>
             <h2>Acertos por assunto</h2>${sum.topics.length ? `<table><tr><th>Matéria</th><th>Assunto</th><th>Tempo</th><th>Acertos</th></tr>${sum.topics.map(t => `<tr><td>${esc(t.subject)}</td><td>${esc(t.name)}</td><td>${hm(t.seconds)}</td><td>${t.questions ? `${t.hits}/${t.questions} (${Math.round(t.hits / t.questions * 100)}%)` : '—'}</td></tr>`).join('')}</table>` : '<p>Nenhum estudo registrado.</p>'}
@@ -117,7 +117,7 @@
         if (!('Notification' in window) || Notification.permission !== 'granted') return;
         const fire = async (field, body) => { const reg = await navigator.serviceWorker?.ready; await reg?.showNotification('King Master', { body, icon: './assets/app-icon-192.png', tag: `${field}-${today}` }); localStorage.setItem(`king-${field}`, today); };
         if (p.closeDayReminder && clock >= (p.closeDayTime || '21:30') && !closure(today) && localStorage.getItem('king-closeDay') !== today) await fire('closeDay', 'Feche o dia e deixe amanhã montado.');
-        const overdue = p.overdueReminder && clock >= (appData.reminder?.time || '19:00') && localStorage.getItem('king-overdue') !== today ? window.KingReviewQueue?.view().overdue || 0 : 0;
+        const overdue = p.overdueReminder && clock >= (appData.reminder?.time || '19:00') && localStorage.getItem('king-overdue') !== today ? window.KingRevisoes?.view().overdue || 0 : 0;
         if (overdue) await fire('overdue', `${overdue} ${overdue === 1 ? 'revisão vencida' : 'revisões vencidas'}.`);
     }
     box.addEventListener('click', event => {

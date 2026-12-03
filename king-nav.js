@@ -4,7 +4,7 @@
         dashboard: [['dashboard', 'Hoje'], ['cronograma', 'Cronograma'], ['agendamento', 'Agenda'], ['metas', 'Metas']],
         planejamento: [['planejamento', 'Matérias']],
         'question-timer': [['question-timer', 'Banco'], ['treinar', 'Treinar'], ['listas', 'Listas'], ['simulados', 'Simulados'], ['redacao', 'Redação']],
-        revisoes: [['revisoes', 'Sessão do dia'], ['caderno-erros', 'Caderno de Erros'], ['flashcards', 'Flashcards']],
+        revisoes: [['revisoes', 'Sessão do dia'], ['caderno-erros', 'Caderno de Erros'], ['mapa-memoria', 'Mapa da memória'], ['flashcards', 'Flashcards']],
         historico: [['historico', 'Desempenho']]
     };
     const groupOf = section => Object.keys(GROUPS).find(id => GROUPS[id].some(([name]) => name === section)) || '';

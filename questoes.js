@@ -85,6 +85,18 @@
         return false;
     }
 
+    /* Uma questão dentro de outra tela (sessão de revisão). */
+    function embed(node, entry, { onAnswer, onDone } = {}) {
+        const c = fresh(), from = Date.now(), { subject } = place(entry);
+        const draw = () => { node.innerHTML = `<article class="qs-focus" ${subject ? window.KingMaterias.color(subject) : ''}>${head(entry, c.q, 0, c.done)}${body(entry, c, false)}${c.q && !c.done ? `<div class="qg-row"><button type="button" class="qg-btn" data-embed${c.choice === null ? ' disabled' : ''}>Responder</button></div>` : ''}</article>`; };
+        node.onclick = event => {
+            if (event.target.closest('[data-embed]')) { c.done = true; const ok = grade(entry, c, { seconds: Math.min(600, Math.round((Date.now() - from) / 1000)), onAnswer }); draw(); onDone?.(ok); return; }
+            const target = event.target.closest('[data-alt],[data-cut],[data-cause],[data-qs]');
+            if (target) act(target, entry, c, draw);
+        };
+        draw(); load(entry, c, draw);
+    }
+
     /* ---------- listas ---------- */
     const isSaved = id => Boolean(QB.banco().salvas[id]) || lists().some(list => list.ids.includes(id));
     function chooseList(entry, after) {
@@ -494,7 +506,7 @@
         if (event.detail === 'listas') renderLists();
         if (event.detail === 'simulados') renderExams();
     });
-    window.KingTreino = { openTopic, start, poolFor, trainWeakest, weakest, printList, mistakesExam, enem, place, refresh: () => { state.loaded = false; const id = document.querySelector('.content-section.active')?.id; if (id === 'question-timer') loadBank(); if (id === 'treinar') loadTrain(); } };
+    window.KingTreino = { openTopic, start, embed, poolFor, trainWeakest, weakest, printList, mistakesExam, enem, place, refresh: () => { state.loaded = false; const id = document.querySelector('.content-section.active')?.id; if (id === 'question-timer') loadBank(); if (id === 'treinar') loadTrain(); } };
     refreshActive();
     if (document.getElementById('question-timer').classList.contains('active')) loadBank();
 })();

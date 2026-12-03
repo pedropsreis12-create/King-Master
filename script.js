@@ -794,22 +794,16 @@ function showSection(sectionId) {
 }
 
 function atualizarIndicadoresNavegacao() {
-    const hoje = typeof dataLocalISO === 'function' ? dataLocalISO() : new Date().toISOString().slice(0, 10);
-    const compromissosHoje = (Array.isArray(appData.agendamentoItems) ? appData.agendamentoItems : [])
-        .filter(item => !item.completed && item.date === hoje).length;
-    const revisoesDevidas = (Array.isArray(appData.revisoesItems) ? appData.revisoesItems : [])
-        .filter(item => ['pendente', 'fraco'].includes(item.status) && (!item.dataAlvo || item.dataAlvo <= hoje)).length;
-    const errosDevidos = (Array.isArray(appData.cadernoErrosItems) ? appData.cadernoErrosItems : [])
-        .filter(item => item?.status !== 'dominado' && (!item?.proximaRevisao || item.proximaRevisao <= hoje)).length;
-    const aplicar = (id, total) => {
+    const hoje = dataLocalISO();
+    const compromissosHoje = (Array.isArray(appData.agendamentoItems) ? appData.agendamentoItems : []).filter(item => !item.completed && item.date === hoje).length;
+    const revisoes = window.KingRevisoes?.view().today.length || 0;
+    const erros = (appData.cadernoErrosItems || []).filter(item => item?.status !== 'dominado' && (!item?.proximaRevisao || item.proximaRevisao <= hoje)).length;
+    for (const [id, total] of [['navAgendaBadge', compromissosHoje], ['navReviewBadge', revisoes], ['navErrorBadge', erros]]) {
         const badge = document.getElementById(id);
-        if (!badge) return;
+        if (!badge) continue;
         badge.textContent = total > 99 ? '99+' : String(total);
         badge.hidden = total < 1;
-    };
-    aplicar('navAgendaBadge', compromissosHoje);
-    aplicar('navReviewBadge', revisoesDevidas);
-    aplicar('navErrorBadge', errosDevidos);
+    }
 }
 
 function toggleSettings() {
@@ -2171,28 +2165,6 @@ function iniciarTrilhaAssunto(materia, topico, intervaloInicial = null) {
     return true;
 }
 
-function darBaixaTrilha(revisao, resultado, notas = '') {
-    const vinculo = encontrarAssuntoDaTrilha(revisao);
-    if (!vinculo) return false;
-    if (window.KingReviewQueue) return window.KingReviewQueue.rate(revisao.id, resultado === 'bom' ? 'facil' : 'esqueci', { forgot: notas });
-    const { subject: materia, topic: topico } = vinculo;
-    const ativa = window.KingReviewTrailCore.active(topico);
-    if (!ativa || ativa.numero !== Number(revisao.trilhaEtapa)) return false;
-    const baixa = window.KingReviewTrailCore.resolve(topico, resultado, dataLocalISO(), dataProvaParaTrilha(), notas);
-    if (!baixa) return false;
-    topico.concluido = Number(topico.nivelDominio) >= 3;
-    revisao.status = baixa.weak ? 'fraco' : 'revisado';
-    revisao.dataAlvo = baixa.weak ? baixa.step.dataPrevista : revisao.dataAlvo;
-    revisao.prioridade = baixa.weak ? 'alta' : revisao.prioridade;
-    revisao.revisadoEm = baixa.weak ? null : Date.now();
-    revisao.atualizadoEm = Date.now();
-    revisao.historicoRevisoes = [...(revisao.historicoRevisoes || []), { acao: baixa.weak ? 'ainda-fraca' : 'concluida', em: Date.now(), dataAlvo: revisao.dataAlvo }].slice(-20);
-    if (!baixa.weak && baixa.next) sincronizarEspelhoTrilha(materia, topico);
-    saveAppData(); renderizarRevisoes();
-    showToast(baixa.finished ? `Trilha concluída: ${topico.nome} está consolidado.` : (baixa.weak ? 'Ainda fraco: tente novamente amanhã.' : `R${baixa.next.numero} agendada.`));
-    return true;
-}
-
 function atualizarTopicoAposEstudo(materia, assunto, topicId = '') {
     if (!materia || !assunto) return null;
     if (!Array.isArray(materia.topicos)) materia.topicos = [];
@@ -2700,8 +2672,6 @@ function atualizarSeletorDeMaterias() {
 }
 
 let filtroAgendamentoAtual = 'todos';
-let filtroRevisoesAtual = 'pendentes';
-let filtroOrigemRevisoesAtual = 'todas';
 let filtroSimuladosAtual = 'todas';
 let filtroHistoricoAtual = { busca: '', periodo: 'tudo' };
 
@@ -3295,27 +3265,6 @@ function normalizarRevisaoTexto(valor) {
     return (valor || '').trim().toLocaleLowerCase('pt-PT');
 }
 
-function localizarCadernoDaRevisao(revisao) {
-    if (!revisao?.assunto) return null;
-    const porId = window.KingTopicCore?.findById(appData, revisao.topicId);
-    if (porId) return { materia: porId.subject, indice: porId.index, topico: porId.topic };
-    const ids = new Set((revisao.materiaIds || []).map(String));
-    const materias = appData.cycleItems.filter(materia => ids.has(String(materia.id))
-        || normalizarRevisaoTexto(materia.subject) === normalizarRevisaoTexto(revisao.materia));
-    for (const materia of materias) {
-        const indice = (materia.topicos || []).findIndex(topico => normalizarRevisaoTexto(topico.nome) === normalizarRevisaoTexto(revisao.assunto));
-        if (indice >= 0) return { materia, indice, topico: materia.topicos[indice] };
-    }
-    return null;
-}
-
-function abrirCadernoDaRevisao(id) {
-    const revisao = appData.revisoesItems.find(item => Number(item.id) === Number(id));
-    const vinculo = localizarCadernoDaRevisao(revisao);
-    if (!vinculo) return showToast('Este assunto ainda não está cadastrado na matéria.', true);
-    window.KingMaterias?.open(vinculo.materia.id, vinculo.topico.id);
-}
-
 function escaparRevisaoHtml(valor) {
     return String(valor || '').replace(/[&<>"']/g, caractere => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
@@ -3526,7 +3475,6 @@ function sincronizarPrazoRevisaoRapida() {
 }
 
 function abrirModalRevisao(id = null) {
-    if (id && appData.revisoesItems.find(revisao => revisao.id === Number(id))?.origem === 'trilha') return abrirDetalheRevisao(id);
     if (isRunning && currentMode === 'estudo') toggleTimer();
     const form = document.getElementById('formAddRevisao');
     const select = document.getElementById('revisaoMateria');
@@ -3676,20 +3624,6 @@ async function salvarRevisao(e) {
     }
 }
 
-function marcarRevisao(id, novoStatus) {
-    const item = appData.revisoesItems.find(revisao => revisao.id === id);
-    if (!item) return;
-    if (item.origem === 'trilha' && darBaixaTrilha(item, novoStatus === 'revisado' ? 'bom' : 'fraco')) return;
-    if (window.KingReviewQueue?.rate(id, novoStatus === 'revisado' ? 'facil' : 'esqueci')) return;
-    item.status = novoStatus;
-    item.atualizadoEm = Date.now();
-    item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: novoStatus === 'revisado' ? 'concluida' : 'ainda-fraca', em: Date.now(), dataAlvo: item.dataAlvo }].slice(-20);
-    if (novoStatus === 'revisado') item.revisadoEm = Date.now();
-    saveAppData();
-    renderizarRevisoes();
-    showToast(novoStatus === 'fraco' ? 'Revisão voltou à fila como ainda fraca.' : 'Revisão concluída e preservada no histórico.');
-}
-
 function marcarRevisaoDominada(id) {
     const item = appData.revisoesItems.find(revisao => revisao.id === Number(id));
     if (!item || item.dominadoEm) return;
@@ -3733,46 +3667,6 @@ function adiarRevisao(id, dias = 1) {
     item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: 'adiada', dias: Number(dias) || 1, em: Date.now(), dataAlvo: item.dataAlvo }].slice(-20);
     saveAppData(); renderizarRevisoes();
     showToast(`Revisão adiada para ${new Date(`${item.dataAlvo}T12:00:00`).toLocaleDateString('pt-BR')}.`);
-}
-
-function revisarNovamenteRevisao(id) {
-    const item = appData.revisoesItems.find(revisao => revisao.id === Number(id));
-    if (!item) return;
-    if (item.dominadoEm && item.origem === 'trilha') {
-        const vinculo = encontrarAssuntoDaTrilha(item);
-        const topico = vinculo?.topic;
-        if (!topico?.trilha) return showToast('Não foi possível encontrar a trilha deste assunto.', true);
-        topico.trilha.encerradaEm = '';
-        topico.trilha.motivoEncerramento = '';
-        let etapa = window.KingReviewTrailCore?.active(topico);
-        if (!etapa) {
-            etapa = topico.trilha.etapas?.at(-1);
-            if (etapa) { etapa.status = 'pendente'; etapa.dataPrevista = dataRevisaoComDias(1); etapa.concluidaEm = ''; }
-        } else {
-            etapa.dataPrevista = dataRevisaoComDias(1);
-        }
-        if (!etapa) return showToast('Esta trilha não possui etapas para reabrir.', true);
-        const espelho = sincronizarEspelhoTrilha(vinculo.subject, topico);
-        appData.revisoesItems.filter(revisao => revisao.origem === 'trilha' && String(revisao.topicId) === String(item.topicId))
-            .forEach(revisao => { revisao.dominadoEm = null; });
-        if (espelho) {
-            espelho.dominadoEm = null;
-            espelho.atualizadoEm = Date.now();
-            espelho.historicoRevisoes = [...(espelho.historicoRevisoes || []), { acao: 'reaberta', em: Date.now(), dataAlvo: etapa.dataPrevista }].slice(-20);
-        }
-        saveAppData(); renderizarRevisoes();
-        showToast('Trilha reaberta para amanhã.');
-        return;
-    }
-    if (item.origem === 'trilha') return abrirDetalheRevisao(id);
-    item.status = 'pendente';
-    item.dominadoEm = null;
-    item.dataAlvo = dataRevisaoComDias(1);
-    item.ultimaRevisaoEm = dataLocalISO();
-    item.atualizadoEm = Date.now();
-    item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: 'reaberta', em: Date.now(), dataAlvo: item.dataAlvo }].slice(-20);
-    saveAppData(); renderizarRevisoes();
-    showToast('Revisão reaberta para amanhã.');
 }
 
 function abrirReagendamentoRevisao(id) {
@@ -3896,11 +3790,6 @@ function revisaoEstaAtiva(item) {
     return item?.status !== 'revisado';
 }
 
-function revisoesParaHoje() {
-    const hoje = dataLocalISO();
-    return appData.revisoesItems.filter(item => revisaoEstaAtiva(item) && item.dataAlvo && item.dataAlvo <= hoje);
-}
-
 function formatarPrazoRevisao(item) {
     if (item.dominadoEm) return 'Sem novas revisões';
     if (!item.dataAlvo) return 'Sem data definida';
@@ -3915,22 +3804,14 @@ function formatarPrazoRevisao(item) {
 }
 
 function atualizarResumoRevisoesCronograma() {
-    const fila = window.KingReviewQueue?.view().today || revisoesParaHoje();
-    const minutos = window.KingReviewQueue ? fila.length * 10 : fila.reduce((total, item) => total + (Number(item.estimativaMin) || 5), 0);
-    const painel = document.getElementById('scheduleReviewQueue');
-    const titulo = document.getElementById('scheduleReviewQueueTitle');
-    if (!painel || !titulo) return;
-    painel.hidden = !fila.length;
-    titulo.textContent = fila.length ? `${pluralizar(fila.length, 'revisão', 'revisões')} para hoje · aproximadamente ${minutos} min` : 'Nenhuma revisão para hoje';
+    const painel = document.getElementById('scheduleReviewQueue'), titulo = document.getElementById('scheduleReviewQueueTitle');
+    if (!painel || !titulo || !window.KingRevisoes) return;
+    const dia = window.KingRevisoes.view();
+    painel.hidden = !dia.today.length;
+    titulo.textContent = dia.today.length ? `${pluralizar(dia.today.length, 'revisão', 'revisões')} para hoje · cerca de ${dia.minutes} min` : 'Nenhuma revisão para hoje';
 }
 
-function iniciarFilaRevisoesHoje() {
-    const temFila = revisoesParaHoje().length || obterFilaErrosDevidos().length || (appData.flashcards?.decks || []).some(deck => window.KingFlashcardsCore?.deckStats(appData, deck.id)?.due);
-    showSection('revisoes');
-    filtrarRevisoes(temFila ? 'hoje' : 'pendentes');
-    window.KingReviewQueue?.tab('fila');
-    if (!temFila) showToast('Sua fila de hoje está em dia.');
-}
+function iniciarFilaRevisoesHoje() { showSection('revisoes'); window.KingRevisoes?.start(); }
 
 async function abrirImagemRevisao(imageId, nome = 'Foto da revisão') {
     try { nome = decodeURIComponent(nome); } catch (_) { /* nome já estava legível */ }
@@ -3954,17 +3835,6 @@ async function abrirImagemRevisao(imageId, nome = 'Foto da revisão') {
     } catch (error) {
         carregando.textContent = error.message || 'Não foi possível abrir a foto.';
     }
-}
-
-function carregarMiniaturasRevisao() {
-    document.querySelectorAll('img[data-review-image-id]').forEach(img => {
-        const imageId = img.dataset.reviewImageId;
-        obterImagemRevisao(imageId).then(imagem => {
-            if (!img.isConnected) return;
-            img.src = imagem.dataUrl;
-            img.closest('.review-card-image')?.classList.add('loaded');
-        }).catch(() => { if (img.isConnected) img.alt = 'Foto indisponível'; });
-    });
 }
 
 function definirDataRevisaoFechamento(id, dias) {
@@ -4000,191 +3870,12 @@ function renderizarRevisoesFechamentoDia(dataISO = dataLocalISO()) {
     lista.innerHTML = itens.map(item => `<article><div><strong>${escaparRevisaoHtml(item.materia)} — ${escaparRevisaoHtml(item.assunto)}</strong><small>${formatarPrazoRevisao(item)}</small></div><span><button type="button" onclick="definirDataRevisaoFechamento(${item.id},1)">Amanhã</button><button type="button" onclick="definirDataRevisaoFechamento(${item.id},3)">+3 dias</button><button type="button" onclick="abrirReagendamentoRevisao(${item.id})">Outra data</button></span></article>`).join('');
 }
 
-function filtrarRevisoes(filtro = 'pendentes') {
-    filtroRevisoesAtual = ['hoje', 'pendentes', 'proximas', 'concluidas'].includes(filtro) ? filtro : 'pendentes';
-    document.querySelectorAll('[data-review-filter]').forEach(botao => botao.setAttribute('aria-pressed', String(botao.dataset.reviewFilter === filtroRevisoesAtual)));
-    renderizarRevisoes();
-}
-
-function filtrarOrigemRevisoes(origem) {
-    filtroOrigemRevisoesAtual = ['todas', 'trilhas', 'sessoes', 'erros', 'flashcards', 'manuais'].includes(origem) ? origem : 'todas';
-    renderizarRevisoes();
-}
-
 function renderizarRevisoes() {
-    const lista = document.getElementById('revisoesList');
-    if (!lista) return;
     appData.revisoesItems = appData.revisoesItems.map(normalizarItemRevisao);
-    window.KingReviewQueue?.render();
-    const hoje = dataLocalISO();
-    const pendentes = appData.revisoesItems.filter(revisaoEstaAtiva);
-    const hojeItens = pendentes.filter(item => item.dataAlvo && item.dataAlvo <= hoje);
-    const proximas = pendentes.filter(item => item.dataAlvo && item.dataAlvo > hoje);
-    const concluidas = appData.revisoesItems.filter(item => item.status === 'revisado');
-    const errosDevidos = obterFilaErrosDevidos();
-    const decksDevidos = (appData.flashcards?.decks || []).map(deck => ({ deck, count: window.KingFlashcardsCore?.deckStats(appData, deck.id)?.due || 0 })).filter(item => item.count > 0);
-    const gruposHoje = hojeItens.length + errosDevidos.length + decksDevidos.length;
-    const minutosHoje = hojeItens.reduce((total, item) => total + (Number(item.estimativaMin) || 5), 0) + errosDevidos.length * 4 + Math.ceil(decksDevidos.reduce((total, item) => total + item.count, 0) * .4);
-
-    document.getElementById('rev-hoje').textContent = gruposHoje;
-    document.getElementById('rev-hoje-tempo').textContent = `aprox. ${minutosHoje} min`;
-    document.getElementById('rev-pendentes').textContent = pendentes.length;
-    document.getElementById('rev-proximas').textContent = proximas.length;
-    document.getElementById('rev-concluidas').textContent = concluidas.length;
-    const chamadaHoje = document.getElementById('reviewTodayCallout');
-    chamadaHoje.hidden = !gruposHoje;
-    document.getElementById('reviewTodayCalloutTitle').textContent = gruposHoje ? `${pluralizar(gruposHoje, 'grupo', 'grupos')} para hoje · aproximadamente ${minutosHoje} min` : 'Nenhuma revisão para hoje';
+    window.KingRevisoes?.render();
+    window.KingRevisoes?.renderMap();
     atualizarResumoRevisoesCronograma();
-
-    if (!appData.revisoesItems.length && !errosDevidos.length && !decksDevidos.length) {
-        const resultado = document.getElementById('revisoesResultado');
-        if (resultado) resultado.textContent = '0 revisões';
-        lista.innerHTML = '<div class="workspace-empty"><b aria-hidden="true">↻</b><strong>Sua caixa está vazia</strong><p>Quando algo travar seu estudo, use “+ Revisar depois” e continue de onde parou.</p><button type="button" class="cycle-btn primary" onclick="abrirModalRevisao()">+ Revisar depois</button></div>';
-        renderDashboardRevisoes();
-        return;
-    }
-
-    const ordenados = [...appData.revisoesItems].sort((a, b) => {
-        const prioridade = item => item.status === 'fraco' ? 0 : (revisaoEstaAtiva(item) && item.dataAlvo && item.dataAlvo < hoje ? 1 : (revisaoEstaAtiva(item) ? 2 : 3));
-        const diferenca = prioridade(a) - prioridade(b);
-        if (diferenca) return diferenca;
-        const dataA = a.dataAlvo || '9999-12-31';
-        const dataB = b.dataAlvo || '9999-12-31';
-        const rank = { alta: 0, media: 1, baixa: 2 };
-        return dataA.localeCompare(dataB) || rank[a.prioridade] - rank[b.prioridade] || (b.criadoEm || b.id) - (a.criadoEm || a.id);
-    });
-
-    const visiveis = ordenados.filter(item => {
-        const origem = item.origem === 'trilha' ? 'trilhas' : item.origem?.includes('sessao') ? 'sessoes' : 'manuais';
-        if (filtroOrigemRevisoesAtual !== 'todas' && filtroOrigemRevisoesAtual !== origem) return false;
-        if (filtroRevisoesAtual === 'hoje') return revisaoEstaAtiva(item) && item.dataAlvo && item.dataAlvo <= hoje;
-        if (filtroRevisoesAtual === 'pendentes') return revisaoEstaAtiva(item);
-        if (filtroRevisoesAtual === 'proximas') return revisaoEstaAtiva(item) && item.dataAlvo && item.dataAlvo > hoje;
-        if (filtroRevisoesAtual === 'concluidas') return item.status === 'revisado';
-        return revisaoEstaAtiva(item);
-    });
-    const mostrarExtras = ['hoje', 'pendentes'].includes(filtroRevisoesAtual);
-    const mostrarErros = mostrarExtras && ['todas', 'erros'].includes(filtroOrigemRevisoesAtual);
-    const mostrarCartoes = mostrarExtras && ['todas', 'flashcards'].includes(filtroOrigemRevisoesAtual);
-    const extras = (mostrarErros ? errosDevidos.length : 0) + (mostrarCartoes ? decksDevidos.length : 0);
-    const resultado = document.getElementById('revisoesResultado');
-    if (resultado) resultado.textContent = pluralizar(visiveis.length + extras, 'grupo', 'grupos');
-    if (!visiveis.length && !extras) {
-        const mensagens = {
-            hoje: ['Nada para revisar hoje', 'Sua fila de hoje está em dia. As próximas revisões continuam guardadas.'],
-            proximas: ['Nenhuma revisão futura', 'As revisões com datas futuras aparecerão aqui.'],
-            concluidas: ['Nenhuma revisão concluída', 'As revisões finalizadas aparecerão aqui.'],
-            pendentes: ['Sua fila ativa está vazia', 'Use “+ Revisar depois” quando um conteúdo precisar voltar ao foco.']
-        };
-        const mensagem = mensagens[filtroRevisoesAtual] || ['Nenhuma revisão neste filtro', 'Escolha outra visualização.'];
-        lista.innerHTML = `<div class="workspace-empty"><b aria-hidden="true">✓</b><strong>${mensagem[0]}</strong><p>${mensagem[1]}</p><button type="button" class="cycle-btn" onclick="filtrarRevisoes('pendentes')">Ver pendentes</button></div>`;
-        renderDashboardRevisoes();
-        return;
-    }
-
-    lista.innerHTML = visiveis.map(item => {
-        const estaAtrasada = revisaoEstaAtiva(item) && item.dataAlvo && item.dataAlvo < hoje;
-        const paraHoje = revisaoEstaAtiva(item) && item.dataAlvo === hoje;
-        const revisado = item.status === 'revisado';
-        const aindaFraco = item.status === 'fraco';
-        const statusTexto = item.dominadoEm ? 'Dominado' : (revisado ? 'Concluída' : (aindaFraco ? 'Ainda fraca' : (estaAtrasada ? 'Atrasada' : (paraHoje ? 'Para hoje' : (item.dataAlvo ? 'Próxima' : 'Pendente')))));
-        const statusClasse = item.dominadoEm ? 'mastered' : (revisado ? 'done' : (aindaFraco ? 'weak' : (estaAtrasada ? 'overdue' : (paraHoje ? 'today' : ''))));
-        const prioridadeTexto = { alta: 'Alta', media: 'Média', baixa: 'Baixa' }[item.prioridade] || 'Média';
-        const origemTexto = item.scheduleBlockId ? 'Bloco do cronograma' : (item.origem?.includes('simulado') ? 'Simulado' : (item.origem?.includes('sessao') ? 'Sessão de estudo' : 'Captura rápida'));
-        const materia = appData.cycleItems.find(registro => normalizarRevisaoTexto(registro.subject) === normalizarRevisaoTexto(item.materia));
-        const materiasExtras = (item.materiaIds || []).slice(1).map(id => appData.cycleItems.find(registro => String(registro.id) === String(id))?.subject).filter(Boolean)
-            .map(nome => `<span class="review-related-subject">${escaparRevisaoHtml(nome)}</span>`).join('');
-        const cor = revisado ? '#34c759' : (aindaFraco || paraHoje ? '#ff9500' : (estaAtrasada ? '#ff3b30' : corSegura(materia?.color)));
-        const tagsHtml = (item.tags || []).map(tag => `<span class="revision-tag-chip small">${escaparRevisaoHtml(tag)}</span>`).join('');
-        const motivos = (item.motivos.length ? item.motivos.map(motivo => `<span>${escaparRevisaoHtml(REVISAO_MOTIVOS[motivo])}</span>`).join('') : '<span>Revisão programada</span>') + materiasExtras;
-        const criado = new Date(item.criadoEm).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
-        const detalhes = [item.fonte, item.numeroQuestao ? `Questão ${item.numeroQuestao}` : '', item.blocoTitulo].filter(Boolean).map(valor => `<span>${escaparRevisaoHtml(valor)}</span>`).join('');
-        const imagem = item.imagem ? `<button type="button" class="review-card-image" onclick="abrirImagemRevisao('${item.imagem.id}','${encodeURIComponent(item.imagem.name)}')" aria-label="Abrir foto de ${escaparRevisaoHtml(item.assunto)}"><img data-review-image-id="${item.imagem.id}" alt="${escaparRevisaoHtml(item.imagem.name)}" loading="lazy"><span aria-hidden="true">▧</span></button>` : '';
-        const link = item.link ? `<a class="review-source-link" href="${escaparRevisaoHtml(item.link)}" target="_blank" rel="noopener noreferrer">Abrir link ↗</a>` : '';
-        const cadernoVinculado = localizarCadernoDaRevisao(item);
-        const abrirCaderno = cadernoVinculado ? `<button class="cycle-btn review-open-notebook" onclick="abrirCadernoDaRevisao(${item.id})">Abrir caderno</button>` : '';
-        const acaoPrincipal = item.dominadoEm
-            ? `<button class="cycle-btn" onclick="revisarNovamenteRevisao(${item.id})">Voltar a revisar</button>`
-            : revisado
-            ? item.origem === 'trilha' ? `<button class="cycle-btn" onclick="abrirDetalheRevisao(${item.id})">Ver etapa</button>` : `<button class="cycle-btn primary" onclick="revisarNovamenteRevisao(${item.id})">Revisar novamente</button>`
-            : item.origem === 'trilha'
-                ? `<button class="cycle-btn primary" onclick="marcarRevisao(${item.id},'revisado')">Lembrei bem</button><button class="cycle-btn" onclick="marcarRevisao(${item.id},'fraco')">Ainda fraco</button>`
-                : `<button class="cycle-btn primary" onclick="marcarRevisao(${item.id},'revisado')">Lembrei bem</button><button class="cycle-btn" onclick="marcarRevisao(${item.id},'fraco')">Ainda fraco</button>`;
-        const etapa = item.origem === 'trilha' ? `<span class="revision-badge">R${Number(item.trilhaEtapa) || 1} de ${encontrarAssuntoDaTrilha(item)?.topic?.trilha?.etapas?.length || 4}</span>` : '';
-        return `<article class="revision-card review-inbox-card ${revisado ? 'reviewed' : ''} ${item.dominadoEm ? 'mastered' : ''}" style="--revision-color:${cor};"><div class="review-card-content">${imagem}<div class="revision-card-main"><header><div><span class="review-subject-dot" style="--subject-color:${cor}"></span><strong class="revision-card-title">${escaparRevisaoHtml(item.materia)}</strong>${etapa}<span class="revision-badge ${statusClasse}">${statusTexto}</span></div><small>${criado}</small></header><button type="button" class="review-title-button revision-card-subject" onclick="abrirDetalheRevisao(${item.id})">${escaparRevisaoHtml(item.assunto)}</button><div class="review-reasons">${motivos}</div><div class="revision-meta"><span class="revision-badge review-due-badge">${formatarPrazoRevisao(item)}</span><span class="revision-badge review-priority-badge priority-${item.prioridade}">${prioridadeTexto}</span></div></div></div><div class="review-card-footer">${acaoPrincipal}${abrirCaderno}${!item.dominadoEm ? `<button class="cycle-btn review-master-button" onclick="marcarRevisaoDominada(${item.id})" title="Parar de agendar este assunto">Dominei</button>` : ''}<details class="review-card-more"><summary>Mais opções</summary><div>${item.observacao ? `<p class="review-note">“${escaparRevisaoHtml(item.observacao)}”</p>` : ''}${detalhes || link ? `<div class="review-card-details">${detalhes}${link}</div>` : ''}${tagsHtml ? `<div class="revision-tags-inline">${tagsHtml}</div>` : ''}<small>${origemTexto} · adicionada ${criado} às ${escaparRevisaoHtml(item.horaEstudo)}</small><div class="revision-actions">${revisado ? '' : `<button class="cycle-btn" onclick="adiarRevisao(${item.id},1)">Adiar 1 dia</button><button class="cycle-btn" onclick="abrirReagendamentoRevisao(${item.id})">Alterar data</button>`}<button class="cycle-btn" onclick="KingFlashcards.fromReview(${item.id})">Criar flashcard</button><button class="cycle-btn" onclick="abrirModalRevisao(${item.id})">${item.origem === 'trilha' ? 'Detalhes' : 'Editar'}</button><button class="cycle-btn revision-delete-btn" onclick="abrirModalDeletar('revisao', ${item.id}, '${item.origem === 'trilha' ? 'Encerrar a trilha deste assunto?' : 'Excluir revisão?'}', '${item.origem === 'trilha' ? 'Esta ação encerra a trilha deste assunto. As etapas concluídas permanecem no histórico.' : 'Esta revisão e sua foto serão removidas da caixa.'}')">Excluir</button></div></div></details></div></article>`;
-    }).join('') + (mostrarErros ? errosDevidos.map(erro => `<article class="revision-card review-inbox-card review-source-extra"><div><span class="revision-badge weak">ERRO</span><strong>${escaparRevisaoHtml(erro.materia)} · ${escaparRevisaoHtml(erro.assunto)}</strong><p>${escaparRevisaoHtml(erro.regra || 'Refazer o erro e lembrar a regra anti-erro.')}</p></div><button type="button" class="cycle-btn primary" onclick="iniciarRevisaoCadernoErros(${Number(erro.id)})">Refazer</button></article>`).join('') : '')
-        + (mostrarCartoes ? decksDevidos.map(({ deck, count }) => `<article class="revision-card review-inbox-card review-source-extra"><div><span class="revision-badge">FLASHCARDS</span><strong>${escaparRevisaoHtml(deck.name)}</strong><p>${count} ${count === 1 ? 'cartão' : 'cartões'} para revisar</p></div><button type="button" class="cycle-btn primary" data-review-deck="${escaparRevisaoHtml(deck.id)}">Revisar deck</button></article>`).join('') : '');
-    carregarMiniaturasRevisao();
-    renderDashboardRevisoes();
-}
-
-document.getElementById('revisoesList')?.addEventListener('click', event => {
-    const button = event.target.closest('[data-review-deck]');
-    if (!button) return;
-    showSection('flashcards');
-    [...document.querySelectorAll('[data-flash-deck]')].find(item => item.dataset.flashDeck === button.dataset.reviewDeck)?.click();
-    window.KingFlashcards?.openReview?.();
-});
-
-function abrirDetalheRevisao(id) {
-    const item = appData.revisoesItems.find(revisao => revisao.id === Number(id));
-    if (!item) return;
-    const vinculo = localizarCadernoDaRevisao(item);
-    const topico = vinculo?.topico;
-    const materia = vinculo?.materia;
-    const tema = materia?.temas?.find(registro => String(registro.id) === String(topico?.temaId))?.nome;
-    const etapa = topico?.trilha?.etapas?.find(registro => registro.numero === Number(item.trilhaEtapa));
-    const origem = item.origem === 'trilha' ? 'Trilha do assunto' : item.origem?.includes('sessao') ? 'Sessão de estudo'
-        : item.origem?.includes('simulado') ? 'Simulado' : item.origem?.includes('erro') ? 'Caderno de Erros' : 'Revisão manual';
-    const campos = [['Matéria', item.materia], ['Tema', tema], ['Assunto', item.assunto], ['Etapa', etapa ? `R${etapa.numero} de ${topico.trilha.etapas.length}` : ''],
-        ['Estudado em', item.dataEstudo], ['Revisar em', item.dominadoEm ? 'Sem novas revisões' : item.dataAlvo], ['Situação', item.dominadoEm ? 'Dominado' : item.status === 'revisado' ? 'Concluída' : 'Pendente'],
-        ['Motivos', (item.motivos || []).map(motivo => REVISAO_MOTIVOS[motivo]).filter(Boolean).join(', ')], ['Intervalo', etapa ? `${topico.trilha.intervalos[etapa.numero - 1]} dias` : '']]
-        .filter(([, valor]) => valor);
-    const anotacoes = [...new Set([topico?.contexto, ...(topico?.trilha?.etapas || []).map(registro => registro.notas), item.observacao, item.questao,
-        ...(topico?.caderno?.paginas || []).map(pagina => pagina.titulo)].map(valor => String(valor || '').trim()).filter(Boolean))];
-    const erros = (appData.cadernoErrosItems || []).filter(erro => String(erro.topicId || '') === String(item.topicId || '#') ||
-        (!erro.topicId && normalizarRevisaoTexto(erro.materia) === normalizarRevisaoTexto(item.materia) && normalizarRevisaoTexto(erro.assunto) === normalizarRevisaoTexto(item.assunto)));
-    const decks = (appData.flashcards?.decks || []).filter(deck => String(deck.topicId || '') === String(item.topicId || '#') ||
-        (!deck.topicId && normalizarRevisaoTexto(deck.topic) === normalizarRevisaoTexto(item.assunto) &&
-            (deck.subjectIds || [deck.subjectId]).map(String).includes(String(materia?.id))));
-    const totalCartoes = (appData.flashcards?.cards || []).filter(card => decks.some(deck => deck.id === card.deckId)).length;
-    document.getElementById('reviewDetailContent').innerHTML = `<div class="review-detail-heading"><span class="workspace-kicker">${escaparRevisaoHtml(origem)}</span><h2 id="reviewDetailTitle">${escaparRevisaoHtml(item.assunto)}</h2><p>Relembre antes de conferir suas anotações.</p></div>
-        <dl class="review-detail-grid">${campos.map(([rotulo, valor]) => `<div><dt>${rotulo}</dt><dd>${escaparRevisaoHtml(valor)}</dd></div>`).join('')}</dl>
-        <section><h3>Tudo o que você anotou</h3>${anotacoes.length ? `<ul class="review-detail-notes">${anotacoes.map(valor => `<li>${escaparRevisaoHtml(valor)}</li>`).join('')}</ul>` : '<p>Sem anotações ainda. Você pode adicionar no caderno deste assunto.</p>'}</section>
-        <section><h3>Como revisar (5 a 10 min)</h3><ol><li>Sem olhar nada, escreva ou fale o que lembra.</li><li>Abra o caderno e compare.</li><li>Resolva 3 a 5 questões.</li><li>Volte aqui e dê baixa com sinceridade.</li></ol></section>
-        <div class="review-detail-actions">${vinculo ? `<button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal');abrirCadernoDaRevisao(${item.id})">Abrir caderno do assunto</button><button type="button" class="cycle-btn" onclick="abrirTreinoDaRevisao(${item.id})">Treinar 10 questões</button>` : ''}<button type="button" class="cycle-btn" onclick="abrirErrosDaRevisao(${item.id})">Erros deste assunto (${erros.length})</button><button type="button" class="cycle-btn" onclick="abrirFlashcardsDaRevisao(${item.id})">Flashcards deste assunto (${totalCartoes})</button></div>
-        <div class="cycle-modal-actions">${item.dominadoEm ? `<button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal');revisarNovamenteRevisao(${item.id})">Voltar a revisar</button>` : item.status === 'revisado' ? '' : `<button type="button" class="cycle-btn primary" onclick="fecharModal('reviewDetailModal');marcarRevisao(${item.id},'revisado')">Lembrei bem</button><button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal');marcarRevisao(${item.id},'fraco')">Ainda fraco</button><button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal');marcarRevisaoDominada(${item.id})">Dominei · não revisar mais</button><button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal');adiarRevisao(${item.id},1)">Adiar 1 dia</button>`}<button type="button" class="cycle-btn" onclick="fecharModal('reviewDetailModal')">Fechar</button></div>`;
-    document.getElementById('reviewDetailModal').classList.add('active');
-}
-
-function abrirErrosDaRevisao(id) {
-    const item = appData.revisoesItems.find(revisao => revisao.id === Number(id));
-    if (!item) return;
-    fecharModal('reviewDetailModal');
-    showSection('caderno-erros');
-    const busca = document.getElementById('errorSearchInput');
-    if (busca) { busca.value = item.assunto; atualizarFiltrosCadernoErros(); }
-}
-
-function abrirFlashcardsDaRevisao(id) {
-    const item = appData.revisoesItems.find(revisao => revisao.id === Number(id));
-    if (!item) return;
-    const vinculo = localizarCadernoDaRevisao(item);
-    const deck = (appData.flashcards?.decks || []).find(registro => String(registro.topicId || '') === String(item.topicId || '#') ||
-        (!registro.topicId && normalizarRevisaoTexto(registro.topic) === normalizarRevisaoTexto(item.assunto) &&
-            (registro.subjectIds || [registro.subjectId]).map(String).includes(String(vinculo?.materia?.id))));
-    fecharModal('reviewDetailModal');
-    showSection('flashcards');
-    if (deck) [...document.querySelectorAll('[data-flash-deck]')].find(button => button.dataset.flashDeck === deck.id)?.click();
-    else showToast('Ainda não há um deck deste assunto. Crie um aqui para revisar.', false);
-}
-
-function abrirTreinoDaRevisao(id) {
-    const item = appData.revisoesItems.find(revisao => revisao.id === Number(id));
-    const vinculo = localizarCadernoDaRevisao(item);
-    if (!vinculo) return;
-    fecharModal('reviewDetailModal');
-    window.KingPractice?.open({ subjectId: vinculo.materia.id, topic: vinculo.topico.nome });
+    atualizarIndicadoresNavegacao();
 }
 
 const CADERNO_ERROS_TIPOS = {
@@ -4194,20 +3885,13 @@ const CADERNO_ERROS_TIPOS = {
     atencao: { nome: 'Atenção', curto: 'Atenção', icone: '!' },
     estrategia: { nome: 'Estratégia ou tempo', curto: 'Estratégia', icone: '⌁' }
 };
-const CADERNO_ERROS_INTERVALOS = [1, 3, 7, 14, 30];
-let cadernoErrosFiltros = { busca: '', materia: 'todas', tipo: 'todos', status: 'ativos' };
-let cadernoErroEmRevisaoId = null;
-let cadernoErroImagensRascunho = [];
-let cadernoErroProcessandoImagens = false;
-let cadernoErroImagensOriginais = [];
 const cadernoErroImagemCache = new Map();
-let sugestaoErroIa = null;
-
 function normalizarItemCadernoErro(item) {
+    item = window.KingErrosCore.migrate(item || {});
     const agora = Date.now();
     const tipo = CADERNO_ERROS_TIPOS[item?.tipo] ? item.tipo : 'conteudo';
-    const etapa = Math.max(0, Math.min(CADERNO_ERROS_INTERVALOS.length, Number(item?.etapaRevisao) || 0));
-    const status = item?.status === 'dominado' || etapa >= CADERNO_ERROS_INTERVALOS.length ? 'dominado' : 'aprendendo';
+    const etapa = Math.max(0, Math.min(3, Number(item?.etapaRevisao) || 0));
+    const status = item?.status === 'dominado' ? 'dominado' : 'aprendendo';
     return {
         id: Number(item?.id) || agora,
         materia: String(item?.materia || 'Sem matéria').slice(0, 50),
@@ -4233,7 +3917,9 @@ function normalizarItemCadernoErro(item) {
             width: Math.max(1, Math.min(2400, Number(imagem.width) || 1)),
             height: Math.max(1, Math.min(2400, Number(imagem.height) || 1))
         })).filter(imagem => imagem.id),
+        ciclo: 1,
         etapaRevisao: etapa,
+        ...(Number(item?.recaidas) ? { recaidas: Number(item.recaidas) } : {}),
         proximaRevisao: status === 'dominado' ? '' : (item?.proximaRevisao || dataLocalISO()),
         status,
         revisoes: Math.max(0, Number(item?.revisoes) || 0),
@@ -4248,46 +3934,6 @@ function normalizarItemCadernoErro(item) {
 function obterItensCadernoErros() {
     appData.cadernoErrosItems = (Array.isArray(appData.cadernoErrosItems) ? appData.cadernoErrosItems : []).map(normalizarItemCadernoErro);
     return appData.cadernoErrosItems;
-}
-
-function obterFilaErrosDevidos() {
-    const hoje = dataLocalISO();
-    return obterItensCadernoErros()
-        .filter(item => item.status !== 'dominado' && (!item.proximaRevisao || item.proximaRevisao <= hoje))
-        .sort((a, b) => (a.proximaRevisao || '').localeCompare(b.proximaRevisao || '') || a.etapaRevisao - b.etapaRevisao || a.atualizadoEm - b.atualizadoEm);
-}
-
-function marcarErroDominado(id) {
-    const item = obterItensCadernoErros().find(registro => registro.id === Number(id));
-    if (!item || item.status === 'dominado') return;
-    const agora = Date.now();
-    item.status = 'dominado';
-    item.proximaRevisao = '';
-    item.dominadoEm = agora;
-    item.atualizadoEm = agora;
-    item.historicoRevisoes = [...item.historicoRevisoes, { em: agora, resultado: 'dominado-manual', etapa: item.etapaRevisao }].slice(-12);
-    saveAppData();
-    renderizarCadernoErros();
-    renderizarRevisoes();
-    atualizarIndicadoresNavegacao();
-    showToast('Erro dominado. Ele saiu da fila de revisões.');
-}
-
-function reativarErroDominado(id) {
-    const item = obterItensCadernoErros().find(registro => registro.id === Number(id));
-    if (!item || item.status !== 'dominado') return;
-    const agora = Date.now();
-    item.etapaRevisao = Math.min(item.etapaRevisao, CADERNO_ERROS_INTERVALOS.length - 1);
-    item.status = 'aprendendo';
-    item.proximaRevisao = dataCadernoErroComDias(1);
-    item.dominadoEm = null;
-    item.atualizadoEm = agora;
-    item.historicoRevisoes = [...item.historicoRevisoes, { em: agora, resultado: 'reaberto', etapa: item.etapaRevisao }].slice(-12);
-    saveAppData();
-    renderizarCadernoErros();
-    renderizarRevisoes();
-    atualizarIndicadoresNavegacao();
-    showToast('Erro reaberto para revisar amanhã.');
 }
 
 function dataCadernoErroComDias(dias) {
@@ -4307,13 +3953,6 @@ function formatarDataCadernoErro(valor) {
     if (diferenca === 0) return 'Revisar hoje';
     if (diferenca === 1) return 'Revisar amanhã';
     return `Revisar em ${data.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')}`;
-}
-
-function definirStatusImagemCadernoErro(mensagem = '', erro = false, contexto = 'question') {
-    const status = document.getElementById(contexto === 'rule' ? 'errorRuleImageStatus' : 'errorImageStatus');
-    if (!status) return;
-    status.textContent = mensagem;
-    status.classList.toggle('error', erro);
 }
 
 function identificadorImagemCadernoErro() {
@@ -4360,111 +3999,7 @@ async function otimizarImagemCadernoErro(file, contexto = 'question') {
     return { id: identificadorImagemCadernoErro(), name: file.name || (contexto === 'rule' ? 'Imagem da regra anti-erro' : 'Imagem da questão'), context: contexto === 'rule' ? 'rule' : 'question', type: 'image/webp', width: largura, height: altura, dataUrl, nova: true };
 }
 
-async function processarImagensCadernoErro(files, contexto = 'question') {
-    contexto = contexto === 'rule' ? 'rule' : 'question';
-    if (cadernoErroProcessandoImagens) return definirStatusImagemCadernoErro('Aguarde o preparo das imagens selecionadas.', false, contexto);
-    const imagens = [...(files || [])].filter(file => file?.type?.startsWith('image/'));
-    if (!imagens.length) return definirStatusImagemCadernoErro('Nenhuma imagem compatível foi encontrada.', true, contexto);
-    const novas = imagens.filter(file => !cadernoErroImagensRascunho.some(imagem => imagem.context === contexto && imagem.fingerprint === `${file.name}:${file.size}:${file.lastModified}`));
-    if (!novas.length) return definirStatusImagemCadernoErro('Essa imagem já foi anexada.', false, contexto);
-    const vagas = 4 - cadernoErroImagensRascunho.filter(imagem => imagem.context === contexto).length;
-    if (vagas <= 0) return definirStatusImagemCadernoErro('Você já anexou o limite de 4 imagens nesta parte.', true, contexto);
-    cadernoErroProcessandoImagens = true;
-    definirStatusImagemCadernoErro('Otimizando as imagens para a nuvem…', false, contexto);
-    try {
-        for (const file of novas.slice(0, vagas)) cadernoErroImagensRascunho.push({ ...await otimizarImagemCadernoErro(file, contexto), fingerprint: `${file.name}:${file.size}:${file.lastModified}` });
-        renderizarPreviaImagensCadernoErro();
-        definirStatusImagemCadernoErro(`${Math.min(imagens.length, vagas)} ${Math.min(imagens.length, vagas) === 1 ? 'imagem pronta' : 'imagens prontas'} para salvar.`, false, contexto);
-        if (imagens.length > vagas) showToast(`O limite é de 4 imagens por registro. ${imagens.length - vagas} não ${imagens.length - vagas === 1 ? 'foi adicionada' : 'foram adicionadas'}.`, true);
-    } catch (error) {
-        definirStatusImagemCadernoErro(error.message || 'Não foi possível preparar a imagem.', true, contexto);
-    } finally { cadernoErroProcessandoImagens = false; }
-}
-
-function selecionarImagensCadernoErro(event, contexto = 'question') {
-    processarImagensCadernoErro(event.target.files, contexto);
-    event.target.value = '';
-}
-
-function colarImagensCadernoErro(event) {
-    const imagens = [...(event.clipboardData?.items || [])].filter(item => item.type.startsWith('image/')).map(item => item.getAsFile()).filter(Boolean);
-    if (!imagens.length) return;
-    event.preventDefault();
-    processarImagensCadernoErro(imagens);
-}
-
-function prepararDropImagensCadernoErro(event) {
-    event.preventDefault();
-    event.currentTarget.classList.add('dragging');
-}
-
-function encerrarDropImagensCadernoErro(event) {
-    if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.classList.remove('dragging');
-}
-
-function receberDropImagensCadernoErro(event, contexto = 'question') {
-    event.preventDefault();
-    event.currentTarget.classList.remove('dragging');
-    processarImagensCadernoErro(event.dataTransfer?.files, contexto);
-}
-
-function removerImagemCadernoErro(indice) {
-    const contexto = cadernoErroImagensRascunho[Number(indice)]?.context || 'question';
-    cadernoErroImagensRascunho.splice(Number(indice), 1);
-    renderizarPreviaImagensCadernoErro();
-    definirStatusImagemCadernoErro('Imagem retirada. A alteração será confirmada ao salvar.', false, contexto);
-}
-
-function criarBotaoImagemCadernoErro(imagem, indice = null, removivel = false) {
-    const figura = document.createElement('figure');
-    figura.className = 'error-image-thumb';
-    const botao = document.createElement('button');
-    botao.type = 'button';
-    botao.className = 'error-image-open';
-    botao.dataset.imageId = imagem.id;
-    botao.setAttribute('aria-label', `Abrir ${imagem.name}`);
-    botao.onclick = () => abrirImagemCadernoErro(imagem.id);
-    const img = document.createElement('img');
-    img.alt = imagem.name;
-    img.loading = 'lazy';
-    if (imagem.dataUrl) {
-        img.src = imagem.dataUrl;
-        botao.classList.add('loaded');
-    }
-    const placeholder = document.createElement('span');
-    placeholder.className = 'error-image-placeholder';
-    placeholder.textContent = '▧';
-    botao.append(img, placeholder);
-    const legenda = document.createElement('figcaption');
-    legenda.textContent = imagem.name;
-    figura.append(botao, legenda);
-    if (removivel) {
-        const remover = document.createElement('button');
-        remover.type = 'button';
-        remover.className = 'error-image-remove';
-        remover.setAttribute('aria-label', `Remover ${imagem.name}`);
-        remover.textContent = '×';
-        remover.onclick = () => removerImagemCadernoErro(indice);
-        figura.append(remover);
-    }
-    return figura;
-}
-
-function renderizarPreviaImagensCadernoErro() {
-    ['question', 'rule'].forEach(contexto => {
-        const container = document.getElementById(contexto === 'rule' ? 'errorRuleImagePreview' : 'errorImagePreview');
-        const contador = document.getElementById(contexto === 'rule' ? 'errorRuleImageCounter' : 'errorImageCounter');
-        const imagens = cadernoErroImagensRascunho.map((imagem, indice) => ({ imagem, indice })).filter(item => item.imagem.context === contexto);
-        if (contador) contador.textContent = `${imagens.length}/4`;
-        if (!container) return;
-        container.replaceChildren(...imagens.map(item => criarBotaoImagemCadernoErro(item.imagem, item.indice, true)));
-        carregarImagensCadernoErro(container);
-    });
-}
-
 async function obterImagemCadernoErro(imageId) {
-    const rascunho = cadernoErroImagensRascunho.find(imagem => imagem.id === imageId && imagem.dataUrl);
-    if (rascunho) return rascunho;
     if (cadernoErroImagemCache.has(imageId)) return cadernoErroImagemCache.get(imageId);
     if (!window.kingCloud?.getErrorImage) throw new Error('A nuvem de imagens ainda está sendo preparada.');
     const imagem = await window.kingCloud.getErrorImage(imageId);
@@ -4513,367 +4048,12 @@ async function abrirImagemCadernoErro(imageId) {
     }
 }
 
-function abrirModalCadernoErro(id = null) {
-    const form = document.getElementById('errorNotebookForm');
-    if (!form) return;
-    form.reset();
-    sugestaoErroIa = null;
-    const opcaoFlashcard = document.getElementById('errorAiFlashcardOption');
-    if (opcaoFlashcard) opcaoFlashcard.hidden = true;
-    const criarFlashcard = document.getElementById('errorAiFlashcardCheck');
-    if (criarFlashcard) criarFlashcard.checked = appData.autopilot?.autoErrorFlashcards !== false;
-    const previaIa = document.getElementById('errorAiPreview');
-    if (previaIa) { previaIa.hidden = true; previaIa.replaceChildren(); }
-    const item = id ? obterItensCadernoErros().find(registro => registro.id === Number(id)) : null;
-    cadernoErroImagensRascunho = (item?.imagens || []).map(imagem => ({ ...imagem, nova: false }));
-    cadernoErroImagensOriginais = (item?.imagens || []).map(imagem => imagem.id);
-    definirStatusImagemCadernoErro('');
-    definirStatusImagemCadernoErro('', false, 'rule');
-    renderizarPreviaImagensCadernoErro();
-    document.getElementById('errorNotebookEditId').value = item?.id || '';
-    document.getElementById('errorNotebookModalTitle').textContent = item ? 'Editar registro' : 'Registrar um erro';
-    document.getElementById('errorReviewDateInput').value = item?.proximaRevisao || dataLocalISO();
-    const materias = [...new Set([...appData.cycleItems.map(materia => materia.subject), ...(item?.materia ? [item.materia] : [])].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    document.getElementById('errorSubjectInput').innerHTML = '<option value="">Selecione uma matéria cadastrada</option>' + materias.map(materia => `<option value="${escaparRevisaoHtml(materia)}">${escaparRevisaoHtml(materia)}</option>`).join('');
-    if (item) {
-        document.getElementById('errorSubjectInput').value = item.materia;
-        document.getElementById('errorTopicInput').value = item.assunto;
-        document.getElementById('errorSourceInput').value = item.origem;
-        document.getElementById('errorTypeInput').value = item.tipo;
-        document.getElementById('errorQuestionInput').value = item.questao;
-        document.getElementById('errorAttemptInput').value = item.minhaResposta;
-        document.getElementById('errorCorrectInput').value = item.respostaCorreta;
-        document.getElementById('errorRuleInput').value = item.regra;
-    }
-    document.getElementById('errorNotebookModal').classList.add('active');
-    setTimeout(() => document.getElementById('errorSubjectInput')?.focus(), 80);
-}
-
-async function sugerirErroComIa() {
-    const button = document.getElementById('errorAiSuggestButton');
-    const preview = document.getElementById('errorAiPreview');
-    const images = cadernoErroImagensRascunho.filter(item => item.context !== 'rule' && item.nova && item.dataUrl).slice(0, 4).map(item => item.dataUrl);
-    const question = document.getElementById('errorQuestionInput').value.trim();
-    if (question.length < 20 && !images.length) return showToast('Cole a questão ou anexe uma foto antes de pedir a leitura.', true);
-    if (button.disabled) return;
-    button.disabled = true; button.textContent = 'Lendo questão…';
-    preview.hidden = false; preview.replaceChildren();
-    const status = document.createElement('p'); status.textContent = 'Analisando a questão. Seus campos atuais não serão alterados.'; preview.append(status);
-    try {
-        await window.kingGeminiReady;
-        if (!window.kingGemini?.diagnoseError) throw new Error('A IA não está disponível agora. Continue o registro manualmente.');
-        sugestaoErroIa = await window.kingGemini.diagnoseError({
-            question, images, topic: document.getElementById('errorTopicInput').value,
-            attempt: document.getElementById('errorAttemptInput').value,
-            correct: document.getElementById('errorCorrectInput').value,
-            subjects: appData.cycleItems.map(item => item.subject)
-        });
-        const flashcard = window.KingFlashcardsCore?.normalizeCandidate?.({ front: sugestaoErroIa.flashcardFront, back: sugestaoErroIa.flashcardBack });
-        const opcaoFlashcard = document.getElementById('errorAiFlashcardOption');
-        if (opcaoFlashcard) opcaoFlashcard.hidden = !flashcard;
-        preview.replaceChildren();
-        const heading = document.createElement('h3'); heading.textContent = 'Sugestão da IA para conferir'; preview.append(heading);
-        for (const [label, value] of [['Matéria', sugestaoErroIa.subject], ['Assunto', sugestaoErroIa.topic], ['Questão', sugestaoErroIa.question], ['Resposta', sugestaoErroIa.answer], ['Regra anti-erro', sugestaoErroIa.rule]]) {
-            if (!value) continue;
-            const row = document.createElement('p');
-            const strong = document.createElement('strong'); strong.textContent = `${label}: `;
-            row.append(strong, document.createTextNode(value)); preview.append(row);
-        }
-        const caution = document.createElement('p'); caution.className = 'error-ai-caution';
-        caution.textContent = sugestaoErroIa.uncertain ? 'Há trechos incertos. Confira a imagem e o gabarito antes de aceitar.' : 'A IA pode errar. Confira o gabarito e escolha você mesmo por que errou.';
-        preview.append(caution);
-        if (flashcard) {
-            const suggestion = document.createElement('p');
-            suggestion.textContent = `Flashcard sugerido: ${flashcard.front} — ${flashcard.back}`;
-            preview.append(suggestion);
-        }
-        const actions = document.createElement('div'); actions.className = 'error-ai-preview-actions';
-        const apply = document.createElement('button'); apply.type = 'button'; apply.className = 'cycle-btn primary'; apply.textContent = 'Usar nos campos vazios'; apply.onclick = aplicarSugestaoErroIa;
-        const dismiss = document.createElement('button'); dismiss.type = 'button'; dismiss.className = 'cycle-btn'; dismiss.textContent = 'Ignorar'; dismiss.onclick = () => { sugestaoErroIa = null; preview.hidden = true; preview.replaceChildren(); document.getElementById('errorAiFlashcardOption').hidden = true; };
-        actions.append(apply, dismiss); preview.append(actions);
-    } catch (error) {
-        sugestaoErroIa = null;
-        document.getElementById('errorAiFlashcardOption').hidden = true;
-        status.textContent = String(error?.message || 'Não foi possível analisar agora.').slice(0, 250);
-    } finally {
-        button.disabled = false; button.textContent = '✦ Ler questão com IA';
-    }
-}
-
-function aplicarSugestaoErroIa() {
-    if (!sugestaoErroIa) return;
-    const subject = document.getElementById('errorSubjectInput');
-    const matched = [...subject.options].find(option => option.value && option.value.toLocaleLowerCase('pt-BR') === sugestaoErroIa.subject.toLocaleLowerCase('pt-BR'));
-    if (!subject.value && matched) subject.value = matched.value;
-    for (const [id, value] of [['errorTopicInput', sugestaoErroIa.topic], ['errorQuestionInput', sugestaoErroIa.question],
-        ['errorCorrectInput', sugestaoErroIa.answer], ['errorRuleInput', sugestaoErroIa.rule]]) {
-        const field = document.getElementById(id);
-        if (field && !field.value.trim() && value) field.value = value;
-    }
-    document.getElementById('errorAiPreview').hidden = true;
-    showToast('Sugestões aplicadas aos campos vazios. Confira e escolha a causa do erro antes de salvar.');
-}
-
-async function salvarCadernoErro(event) {
-    event.preventDefault();
-    if (document.querySelector('#errorNotebookForm button[type="submit"]')?.disabled) return;
-    const idEditado = Number(document.getElementById('errorNotebookEditId').value) || null;
-    const idRegistro = idEditado || Date.now();
-    const submit = document.querySelector('#errorNotebookForm button[type="submit"]');
-    const dados = {
-        materia: document.getElementById('errorSubjectInput').value.trim() || 'Sem matéria',
-        assunto: document.getElementById('errorTopicInput').value.trim() || 'Assunto não informado',
-        origem: document.getElementById('errorSourceInput').value.trim(),
-        tipo: document.getElementById('errorTypeInput').value,
-        questao: document.getElementById('errorQuestionInput').value.trim(),
-        minhaResposta: document.getElementById('errorAttemptInput').value.trim(),
-        respostaCorreta: document.getElementById('errorCorrectInput').value.trim(),
-        regra: document.getElementById('errorRuleInput').value.trim(),
-        proximaRevisao: document.getElementById('errorReviewDateInput').value,
-        atualizadoEm: Date.now()
-    };
-    if (!dados.questao && !cadernoErroImagensRascunho.length) return showToast('Escreva a questão ou anexe uma imagem.', true);
-    if (!CADERNO_ERROS_TIPOS[dados.tipo]) return showToast('Escolha por que você errou antes de salvar.', true);
-    if (!dataISOParaLocal(dados.proximaRevisao) || dataLocalISO(dataISOParaLocal(dados.proximaRevisao)) !== dados.proximaRevisao) return showToast('Escolha uma data válida para a próxima revisão.', true);
-    if (submit) { submit.disabled = true; submit.textContent = cadernoErroImagensRascunho.some(imagem => imagem.nova) ? 'Enviando imagens…' : 'Salvando…'; }
-    const errosAntes = structuredClone(appData.cadernoErrosItems);
-    const flashcardsAntes = structuredClone(appData.flashcards);
-    try {
-        const imagensSalvas = [];
-        for (const imagem of cadernoErroImagensRascunho) {
-            if (!imagem.nova) {
-                imagensSalvas.push({ id: imagem.id, name: imagem.name, context: imagem.context || 'question', type: imagem.type, width: imagem.width, height: imagem.height });
-                continue;
-            }
-            if (!window.kingCloud?.saveErrorImage) throw new Error('A nuvem de imagens ainda não está disponível. Aguarde um instante e tente novamente.');
-            definirStatusImagemCadernoErro(`Enviando ${imagensSalvas.length + 1} de ${cadernoErroImagensRascunho.length}…`);
-            const salva = await window.kingCloud.saveErrorImage({ ...imagem, errorId: idRegistro });
-            imagensSalvas.push(salva);
-            cadernoErroImagemCache.set(salva.id, { ...salva, dataUrl: imagem.dataUrl });
-        }
-        dados.imagens = imagensSalvas;
-        if (idEditado) {
-            const indice = obterItensCadernoErros().findIndex(item => item.id === idEditado);
-            if (indice < 0) return;
-            appData.cadernoErrosItems[indice] = normalizarItemCadernoErro({ ...appData.cadernoErrosItems[indice], ...dados, pendente: !dados.regra || !dados.respostaCorreta });
-        } else {
-            appData.cadernoErrosItems.push(normalizarItemCadernoErro({ id: idRegistro, ...dados, pendente: !dados.regra || !dados.respostaCorreta, etapaRevisao: 0, status: 'aprendendo', criadoEm: Date.now() }));
-        }
-        let flashcardCriado = false;
-        if (sugestaoErroIa && document.getElementById('errorAiFlashcardCheck')?.checked && !document.getElementById('errorAiFlashcardOption')?.hidden) {
-            const materia = window.KingFlashcardsCore && appData.cycleItems.find(item => window.KingFlashcardsCore.key(item.subject) === window.KingFlashcardsCore.key(dados.materia));
-            if (materia && window.KingFlashcardsCore?.addFromError) {
-                const added = window.KingFlashcardsCore.addFromError(appData, {
-                    errorId: idRegistro, subjectId: materia.id, subject: materia.subject, topic: dados.assunto,
-                    front: sugestaoErroIa.flashcardFront, back: sugestaoErroIa.flashcardBack,
-                    makeId: prefix => `${prefix}-${crypto.randomUUID()}`
-                });
-                flashcardCriado = added.created;
-            }
-        }
-        saveAppData();
-        const removidas = cadernoErroImagensOriginais.filter(imageId => !imagensSalvas.some(imagem => imagem.id === imageId));
-        removidas.forEach(imageId => {
-            cadernoErroImagemCache.delete(imageId);
-            window.kingCloud?.deleteErrorImage?.(imageId).catch(() => {});
-        });
-        renderizarCadernoErros();
-        fecharModal('errorNotebookModal');
-        showToast(flashcardCriado ? 'Erro guardado e flashcard criado.' : idEditado ? 'Registro atualizado.' : 'Erro guardado e pronto para revisão.');
-    } catch (error) {
-        appData.cadernoErrosItems = errosAntes;
-        appData.flashcards = flashcardsAntes;
-        definirStatusImagemCadernoErro(error.message || 'Não foi possível salvar as imagens.', true);
-        showToast('Não foi possível salvar o registro com as imagens. Seus campos continuam aqui para tentar novamente.', true);
-    } finally {
-        if (submit) { submit.disabled = false; submit.textContent = 'Salvar no caderno'; }
-    }
-}
-
-function atualizarFiltrosCadernoErros() {
-    cadernoErrosFiltros = {
-        busca: document.getElementById('errorSearchInput')?.value.trim() || '',
-        materia: document.getElementById('errorSubjectFilter')?.value || 'todas',
-        tipo: document.getElementById('errorTypeFilter')?.value || 'todos',
-        status: document.getElementById('errorStatusFilter')?.value || 'ativos'
-    };
-    renderizarCadernoErros();
-}
-
 function htmlMiniaturasCadernoErro(imagens = [], contexto = 'card') {
     if (!imagens.length) return '';
     return `<div class="error-saved-images ${contexto}">${imagens.map(imagem => `<button type="button" class="error-image-open" data-image-id="${escaparRevisaoHtml(imagem.id)}" onclick="abrirImagemCadernoErro(this.dataset.imageId)" aria-label="Abrir ${escaparRevisaoHtml(imagem.name)}"><img alt="${escaparRevisaoHtml(imagem.name)}" loading="lazy"><span class="error-image-placeholder" aria-hidden="true">▧</span></button>`).join('')}</div>`;
 }
 
-function renderizarCadernoErros() {
-    const lista = document.getElementById('errorNotebookList');
-    if (!lista) return;
-    const itens = obterItensCadernoErros();
-    window.KingErrorQuick?.renderLists();
-    const devidos = obterFilaErrosDevidos();
-    const ativos = itens.filter(item => item.status !== 'dominado');
-    const dominados = itens.filter(item => item.status === 'dominado');
-    const contagemTipos = itens.reduce((acc, item) => ({ ...acc, [item.tipo]: (acc[item.tipo] || 0) + 1 }), {});
-    const tipoRecorrente = Object.entries(contagemTipos).sort((a, b) => b[1] - a[1])[0];
-
-    document.getElementById('errorStatDue').textContent = devidos.length;
-    document.getElementById('errorStatActive').textContent = ativos.length;
-    document.getElementById('errorStatMastered').textContent = dominados.length;
-    document.getElementById('errorReviewCountBadge').textContent = devidos.length;
-    document.getElementById('errorStatPattern').textContent = tipoRecorrente ? CADERNO_ERROS_TIPOS[tipoRecorrente[0]].curto : '—';
-    document.getElementById('errorStatPatternHint').textContent = tipoRecorrente ? `${tipoRecorrente[1]} ${tipoRecorrente[1] === 1 ? 'registro' : 'registros'} com essa causa` : 'registre para descobrir';
-
-    const filtroMateria = document.getElementById('errorSubjectFilter');
-    if (filtroMateria) {
-        const valorAtual = cadernoErrosFiltros.materia;
-        const materias = [...new Set(itens.map(item => item.materia).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-        filtroMateria.innerHTML = '<option value="todas">Todas as matérias</option>' + materias.map(materia => `<option value="${escaparRevisaoHtml(materia)}">${escaparRevisaoHtml(materia)}</option>`).join('');
-        filtroMateria.value = materias.includes(valorAtual) ? valorAtual : 'todas';
-        cadernoErrosFiltros.materia = filtroMateria.value;
-    }
-
-    const hoje = dataLocalISO();
-    const busca = normalizarRevisaoTexto(cadernoErrosFiltros.busca);
-    const filtrados = itens.filter(item => {
-        const correspondeBusca = !busca || normalizarRevisaoTexto([item.materia, item.assunto, item.questao, item.regra, item.origem].join(' ')).includes(busca);
-        const correspondeMateria = cadernoErrosFiltros.materia === 'todas' || item.materia === cadernoErrosFiltros.materia;
-        const correspondeTipo = cadernoErrosFiltros.tipo === 'todos' || item.tipo === cadernoErrosFiltros.tipo;
-        const correspondeStatus = cadernoErrosFiltros.status === 'todos'
-            || (cadernoErrosFiltros.status === 'ativos' && item.status !== 'dominado')
-            || (cadernoErrosFiltros.status === 'dominados' && item.status === 'dominado')
-            || (cadernoErrosFiltros.status === 'devidos' && item.status !== 'dominado' && (!item.proximaRevisao || item.proximaRevisao <= hoje));
-        return correspondeBusca && correspondeMateria && correspondeTipo && correspondeStatus;
-    }).sort((a, b) => {
-        const prioridade = item => item.status === 'dominado' ? 3 : ((!item.proximaRevisao || item.proximaRevisao <= hoje) ? 0 : 1);
-        return prioridade(a) - prioridade(b) || (a.proximaRevisao || '9999-12-31').localeCompare(b.proximaRevisao || '9999-12-31') || b.atualizadoEm - a.atualizadoEm;
-    });
-
-    document.getElementById('errorResultsCount').textContent = `${filtrados.length} ${filtrados.length === 1 ? 'registro' : 'registros'}`;
-    if (!itens.length) {
-        lista.innerHTML = '<div class="error-empty-state"><span aria-hidden="true">↯</span><h3>Seu primeiro erro pode virar seu próximo acerto</h3><p>Registre uma questão que te confundiu. O King Master transforma a correção em revisões curtas e espaçadas.</p><button type="button" class="cycle-btn primary" onclick="abrirModalCadernoErro()">Registrar primeiro erro</button></div>';
-        return;
-    }
-    if (!filtrados.length) {
-        lista.innerHTML = '<div class="error-empty-state compact"><span aria-hidden="true">⌕</span><h3>Nenhum registro encontrado</h3><p>Tente retirar um filtro ou buscar outro termo.</p><button type="button" class="cycle-btn" onclick="limparFiltrosCadernoErros()">Limpar filtros</button></div>';
-        return;
-    }
-
-    lista.innerHTML = filtrados.map(item => {
-        const tipo = CADERNO_ERROS_TIPOS[item.tipo];
-        const dominado = item.status === 'dominado';
-        const devido = !dominado && (!item.proximaRevisao || item.proximaRevisao <= hoje);
-        const progresso = Array.from({ length: CADERNO_ERROS_INTERVALOS.length }, (_, indice) => `<i class="${indice < item.etapaRevisao ? 'done' : ''}"></i>`).join('');
-        const origem = item.origem ? `<span class="error-card-source">${escaparRevisaoHtml(item.origem)}</span>` : '';
-        const dataClasse = dominado ? 'mastered' : (devido ? 'due' : 'scheduled');
-        const dataTexto = dominado ? 'Dominado' : formatarDataCadernoErro(item.proximaRevisao);
-        const imagensQuestao = htmlMiniaturasCadernoErro(item.imagens.filter(imagem => imagem.context !== 'rule'), 'card');
-        const imagensRegra = htmlMiniaturasCadernoErro(item.imagens.filter(imagem => imagem.context === 'rule'), 'card rule');
-        return `<article class="error-card ${dominado ? 'mastered' : ''}">
-            <div class="error-card-rail"><span>${tipo.icone}</span></div>
-            <div class="error-card-body">
-                <div class="error-card-top"><div><span class="error-card-subject">${escaparRevisaoHtml(item.materia)}</span><i>•</i><span>${escaparRevisaoHtml(item.assunto)}</span></div><span class="error-card-date ${dataClasse}">${dataTexto}</span></div>
-                <h3>${escaparRevisaoHtml(item.questao) || 'Questão na imagem'}</h3>${imagensQuestao}
-                <div class="error-card-diagnosis"><span><small>PADRÃO DO ERRO</small>${escaparRevisaoHtml(tipo.nome)}</span><span><small>REGRA ANTI-ERRO</small>${escaparRevisaoHtml(item.regra) || 'A completar'}${imagensRegra}</span></div>
-                <div class="error-card-footer"><div><span class="error-type-chip">${tipo.nome}</span>${origem}<span class="error-memory-progress" title="${item.etapaRevisao} de ${CADERNO_ERROS_INTERVALOS.length} etapas concluídas">${progresso}</span></div><div class="error-card-actions"><button type="button" class="cycle-btn ${devido ? 'primary' : ''}" onclick="iniciarRevisaoCadernoErros(${item.id})">${dominado ? 'Treinar de novo' : 'Revisar'}</button>${dominado ? `<button type="button" class="cycle-btn" onclick="reativarErroDominado(${item.id})">Voltar a revisar</button>` : `<button type="button" class="cycle-btn error-master-button" onclick="marcarErroDominado(${item.id})" title="Tirar este erro da fila de revisões">Dominei</button>`}<button type="button" class="cycle-btn" onclick="KingErrorQuick.twins(${item.id})">Questões-gêmeas</button><button type="button" class="cycle-btn" onclick="KingFlashcards.fromError(${item.id})">✦ Criar flashcard</button><button type="button" class="cycle-btn" onclick="abrirModalCadernoErro(${item.id})">Editar</button><button type="button" class="error-card-delete" onclick="abrirModalDeletar('cadernoErro', ${item.id}, 'Excluir este erro?', 'O registro e todo o histórico de revisão serão removidos.')" aria-label="Excluir registro">×</button></div></div>
-            </div>
-        </article>`;
-    }).join('');
-    carregarImagensCadernoErro(lista);
-}
-
-function limparFiltrosCadernoErros() {
-    const busca = document.getElementById('errorSearchInput');
-    const materia = document.getElementById('errorSubjectFilter');
-    const tipo = document.getElementById('errorTypeFilter');
-    const status = document.getElementById('errorStatusFilter');
-    if (busca) busca.value = '';
-    if (materia) materia.value = 'todas';
-    if (tipo) tipo.value = 'todos';
-    if (status) status.value = 'ativos';
-    cadernoErrosFiltros = { busca: '', materia: 'todas', tipo: 'todos', status: 'ativos' };
-    renderizarCadernoErros();
-}
-
-function iniciarRevisaoCadernoErros(id = null) {
-    const itens = obterItensCadernoErros();
-    const fila = obterFilaErrosDevidos();
-    const item = id ? itens.find(registro => registro.id === Number(id)) : fila[0];
-    if (!item) return showToast('Sua fila está em dia. Volte quando houver uma revisão.', false);
-    cadernoErroEmRevisaoId = item.id;
-    const tipo = CADERNO_ERROS_TIPOS[item.tipo];
-    const posicao = id ? 'REVISÃO LIVRE' : `1 DE ${fila.length} PARA HOJE`;
-    document.getElementById('errorReviewPosition').textContent = posicao;
-    document.getElementById('errorReviewStage').textContent = item.status === 'dominado' ? 'Treino de manutenção' : `Etapa ${Math.min(item.etapaRevisao + 1, CADERNO_ERROS_INTERVALOS.length)} de ${CADERNO_ERROS_INTERVALOS.length}`;
-    document.getElementById('errorReviewSubject').textContent = item.materia;
-    document.getElementById('errorReviewTopic').textContent = item.assunto;
-    document.getElementById('errorReviewQuestion').textContent = item.questao || 'Questão na imagem';
-    const imagensRevisao = document.getElementById('errorReviewImages');
-    const imagensQuestao = item.imagens.filter(imagem => imagem.context !== 'rule');
-    imagensRevisao.innerHTML = htmlMiniaturasCadernoErro(imagensQuestao, 'review');
-    imagensRevisao.hidden = !imagensQuestao.length;
-    carregarImagensCadernoErro(imagensRevisao);
-    const tentativa = document.querySelector('#errorReviewPreviousAttempt p');
-    tentativa.textContent = item.minhaResposta || 'Você não registrou uma resposta anterior.';
-    document.getElementById('errorReviewCorrect').textContent = item.respostaCorreta || 'Nenhuma resposta correta foi registrada.';
-    document.getElementById('errorReviewCause').textContent = tipo.nome;
-    document.getElementById('errorReviewRule').textContent = item.regra || 'Regra ainda não escrita.';
-    const imagensRegra = document.getElementById('errorReviewRuleImages');
-    if (imagensRegra) {
-        const regra = item.imagens.filter(imagem => imagem.context === 'rule');
-        imagensRegra.innerHTML = htmlMiniaturasCadernoErro(regra, 'review rule');
-        imagensRegra.hidden = !regra.length;
-        carregarImagensCadernoErro(imagensRegra);
-    }
-    document.getElementById('errorRecallInput').value = '';
-    document.getElementById('errorReviewAnswer').hidden = true;
-    document.getElementById('errorRevealButton').hidden = false;
-    document.getElementById('errorReviewModal').classList.add('active');
-    setTimeout(() => document.getElementById('errorRecallInput')?.focus(), 80);
-}
-
-function revelarCorrecaoCadernoErro() {
-    document.getElementById('errorRevealButton').hidden = true;
-    document.getElementById('errorReviewAnswer').hidden = false;
-    requestAnimationFrame(() => document.getElementById('errorReviewAnswer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
-}
-
-function avaliarRevisaoCadernoErro(resultado) {
-    const item = obterItensCadernoErros().find(registro => registro.id === cadernoErroEmRevisaoId);
-    if (!item || !['again', 'almost', 'remembered'].includes(resultado)) return;
-    let dias = 1;
-    if (resultado === 'again') {
-        item.etapaRevisao = 0;
-        item.status = 'aprendendo';
-    } else if (resultado === 'almost') {
-        item.etapaRevisao = Math.max(0, item.etapaRevisao - 1);
-        item.status = 'aprendendo';
-        dias = CADERNO_ERROS_INTERVALOS[item.etapaRevisao];
-    } else {
-        item.etapaRevisao = Math.min(CADERNO_ERROS_INTERVALOS.length, item.etapaRevisao + 1);
-        item.status = item.etapaRevisao >= CADERNO_ERROS_INTERVALOS.length ? 'dominado' : 'aprendendo';
-        dias = CADERNO_ERROS_INTERVALOS[Math.min(item.etapaRevisao, CADERNO_ERROS_INTERVALOS.length - 1)];
-    }
-    item.proximaRevisao = item.status === 'dominado' ? '' : dataCadernoErroComDias(dias);
-    item.dominadoEm = item.status === 'dominado' ? item.dominadoEm || Date.now() : null;
-    item.revisoes += 1;
-    item.ultimaRevisaoEm = Date.now();
-    item.atualizadoEm = Date.now();
-    item.historicoRevisoes = [...item.historicoRevisoes, { em: Date.now(), resultado, etapa: item.etapaRevisao }].slice(-12);
-    saveAppData();
-    renderizarCadernoErros();
-    renderizarRevisoes();
-    atualizarIndicadoresNavegacao();
-
-    const proximo = window.KingReviewQueue?.limitReached() ? null : obterFilaErrosDevidos().find(registro => registro.id !== item.id);
-    if (proximo) {
-        iniciarRevisaoCadernoErros(proximo.id);
-        showToast(resultado === 'remembered' ? 'Boa recuperação. Próximo registro.' : 'Diagnóstico salvo. Próximo registro.');
-    } else {
-        fecharModal('errorReviewModal');
-        cadernoErroEmRevisaoId = null;
-        showToast(item.status === 'dominado' ? '✓ Erro dominado após várias recuperações.' : `Próxima revisão: ${formatarDataCadernoErro(item.proximaRevisao)}.`);
-    }
-}
+function renderizarCadernoErros() { window.KingErros?.render(); }
 
 const SIMULADO_FORMATOS = {
     area: { total: 45, area: '' },

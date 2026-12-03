@@ -6,10 +6,10 @@ import { runInNewContext } from 'node:vm';
 const [html, script, usability, style, base, baseCss, theme] = await Promise.all([
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../script.js', import.meta.url), 'utf8'),
-  readFile(new URL('../usability.css', import.meta.url), 'utf8'),
-  readFile(new URL('../style.css', import.meta.url), 'utf8'),
+  readFile(new URL('../base.css', import.meta.url), 'utf8'),
+  readFile(new URL('../base.css', import.meta.url), 'utf8'),
   readFile(new URL('../king-base.js', import.meta.url), 'utf8'),
-  readFile(new URL('../king-base.css', import.meta.url), 'utf8'),
+  readFile(new URL('../base.css', import.meta.url), 'utf8'),
   readFile(new URL('../king-theme.js', import.meta.url), 'utf8')
 ]);
 
@@ -44,12 +44,12 @@ test('menu, dock and top bar use one icon family that really exists', () => {
   assert.doesNotMatch(html, /sidebar-icons/);
 });
 
-test('the base defines every colour token for light and dark, and loads last', () => {
+test('the base defines every colour token for light and dark, and loads first', () => {
   const block = re => [...baseCss.match(re)[1].matchAll(/(--[\w-]+):/g)].map(m => m[1]);
   const light = block(/html:root, html:root\[data-theme\][^{]*\{([\s\S]*?)\n\}/), dark = block(/html:root\[data-theme="dark"\][^{]*\{([\s\S]*?)\n\}/);
   for (const token of ['--bg-body', '--card-bg', '--hover-bg', '--border-color', '--text-main', '--text-muted', '--ok', '--bad', '--warn']) { assert.ok(light.includes(token), token); assert.ok(dark.includes(token), token); }
   const sheets = [...html.matchAll(/rel="stylesheet" href="([\w-]+\.css)/g)].map(m => m[1]);
-  assert.equal(sheets.at(-1), 'king-base.css');
+  assert.equal(sheets[0], 'base.css');
 });
 
 test('theme follows the saved choice or the device and survives blocked storage', () => {
@@ -79,7 +79,7 @@ test('the ten subjects have a fixed colour and a 3D icon file', async () => {
 });
 
 test('notes tab is hidden without destroying previously saved topics and annotations', async () => {
-  const notesCss = await readFile(new URL('../notes-workspace.css', import.meta.url), 'utf8');
+  const notesCss = await readFile(new URL('../notas.css', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /data-section="notas"[^>]+aria-controls="notas"/);
   assert.match(html, /<section id="notas" class="content-section notes-section">/);
   assert.match(html, /id="quickNoteBooksList"/);
@@ -90,7 +90,7 @@ test('notes tab is hidden without destroying previously saved topics and annotat
 });
 
 test('free color controls share a visible, accessible picker treatment', async () => {
-  const notesCss = await readFile(new URL('../notes-workspace.css', import.meta.url), 'utf8');
+  const notesCss = await readFile(new URL('../notas.css', import.meta.url), 'utf8');
   for (const id of ['colorPicker']) assert.match(html, new RegExp(`type="color" id="${id}"`));
   assert.match(html, /class="color-choice-control"/);
   assert.match(notesCss, /\.color-choice-control:focus-within/);

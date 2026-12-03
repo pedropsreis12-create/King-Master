@@ -7,7 +7,7 @@ const nav = await readFile(new URL('../king-nav.js', import.meta.url), 'utf8');
 const [html, script, style, cloud, rules] = await Promise.all([
     readFile(new URL('../index.html', import.meta.url), 'utf8'),
     readFile(new URL('../script.js', import.meta.url), 'utf8'),
-    readFile(new URL('../style.css', import.meta.url), 'utf8'),
+    readFile(new URL('../base.css', import.meta.url), 'utf8'),
     readFile(new URL('../cloud-sync.js', import.meta.url), 'utf8'),
     readFile(new URL('../firestore.rules', import.meta.url), 'utf8')
 ]);

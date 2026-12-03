@@ -211,7 +211,7 @@ test('reorganização no meio da semana não ocupa horários já passados', () =
 
 test('clique direito mostra editar e excluir nos blocos, com confirmação e sem recalcular horários', () => {
     const ui = fs.readFileSync(new URL('../schedule.js', import.meta.url), 'utf8');
-    const css = fs.readFileSync(new URL('../schedule.css', import.meta.url), 'utf8');
+    const css = fs.readFileSync(new URL('../cronograma.css', import.meta.url), 'utf8');
     assert.match(ui, /addEventListener\('contextmenu', openBlockContextMenu\)/);
     assert.match(ui, /closest\?\.\('\[data-drop-block-id\]'\)/);
     assert.match(ui, /data-action="edit"/);
@@ -225,7 +225,7 @@ test('clique direito mostra editar e excluir nos blocos, com confirmação e sem
 test('seleção múltipla permite excluir só os blocos marcados da semana', () => {
     const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     const ui = fs.readFileSync(new URL('../schedule.js', import.meta.url), 'utf8');
-    const css = fs.readFileSync(new URL('../schedule.css', import.meta.url), 'utf8');
+    const css = fs.readFileSync(new URL('../cronograma.css', import.meta.url), 'utf8');
     assert.match(html, /id="scheduleSelectBlocksButton"/);
     assert.match(html, /id="scheduleSelectionBar" hidden/);
     assert.match(html, /id="scheduleDeleteSelectedButton"[^>]*disabled/);

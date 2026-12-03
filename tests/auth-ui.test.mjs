@@ -6,20 +6,20 @@ const [html, cloud, script, usability, resetPage, resetScript, vite, resetEmail,
     readFile(new URL('../index.html', import.meta.url), 'utf8'),
     readFile(new URL('../cloud-sync.js', import.meta.url), 'utf8'),
     readFile(new URL('../script.js', import.meta.url), 'utf8'),
-    readFile(new URL('../usability.css', import.meta.url), 'utf8'),
+    readFile(new URL('../base.css', import.meta.url), 'utf8'),
     readFile(new URL('../recuperar.html', import.meta.url), 'utf8'),
     readFile(new URL('../password-reset.js', import.meta.url), 'utf8'),
     readFile(new URL('../vite.config.js', import.meta.url), 'utf8'),
     readFile(new URL('../email-templates/password-reset.html', import.meta.url), 'utf8'),
     readFile(new URL('../firebase.json', import.meta.url), 'utf8'),
-    readFile(new URL('../auth-refresh.css', import.meta.url), 'utf8')
+    readFile(new URL('../entrada.css', import.meta.url), 'utf8')
 ]);
 
 test('student entry keeps the existing auth flow in a responsive branded shell', () => {
     assert.match(html, /class="auth-shell"/);
     assert.match(html, /class="auth-brand"/);
     assert.doesNotMatch(html, /class="auth-showcase"/);
-    assert.match(html, /href="auth-refresh\.css/);
+    assert.match(html, /href="entrada\.css/);
     assert.match(html, /id="authGateEyebrow"/);
     assert.match(cloud, /authMode === 'signup' \? 'Comece por aqui'/);
     assert.match(cloud, /aria-labelledby', open \? 'authRecoveryTitle' : 'authGateTitle'/);

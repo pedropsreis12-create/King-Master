@@ -5,11 +5,11 @@ import { readFile } from 'node:fs/promises';
 const [html, script, usability, productivity] = await Promise.all([
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../script.js', import.meta.url), 'utf8'),
-  readFile(new URL('../usability.css', import.meta.url), 'utf8'),
+  readFile(new URL('../base.css', import.meta.url), 'utf8'),
   readFile(new URL('../productivity.js', import.meta.url), 'utf8')
 ]);
 
-const baseCss = await readFile(new URL('../king-base.css', import.meta.url), 'utf8');
+const baseCss = await readFile(new URL('../base.css', import.meta.url), 'utf8');
 
 test('new workspaces reflow without trapping mobile content', () => {
   assert.match(usability, /\.learning-insight-grid \{ grid-template-columns: 1fr; \}/);

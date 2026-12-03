@@ -6,7 +6,7 @@ const [html, script, schedule, style, cloud, rules] = await Promise.all([
     readFile(new URL('../index.html', import.meta.url), 'utf8'),
     readFile(new URL('../script.js', import.meta.url), 'utf8'),
     readFile(new URL('../schedule.js', import.meta.url), 'utf8'),
-    readFile(new URL('../usability.css', import.meta.url), 'utf8'),
+    readFile(new URL('../base.css', import.meta.url), 'utf8'),
     readFile(new URL('../cloud-sync.js', import.meta.url), 'utf8'),
     readFile(new URL('../firestore.rules', import.meta.url), 'utf8')
 ]);

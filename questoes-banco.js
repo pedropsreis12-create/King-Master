@@ -98,7 +98,7 @@
     let resumo = null;
     async function carregarResumo() {
         if (resumo) return resumo;
-        try { resumo = (await (await fetch(`dados/questoes/resumo.json?v=${VERSAO_INDICE}`)).json()).total || {}; } catch { resumo = {}; }
+        try { resumo = (await (await fetch(`dados/questoes/resumo.json?v=${VERSAO_INDICE}`)).json()).total || {}; } catch { return Object.fromEntries(Object.keys(DISC).map(d => [d, 0])); }
         return resumo;
     }
     async function carregarIndice(disc) {
@@ -220,7 +220,31 @@
         return b;
     };
     const conteudos = new Map(); // id -> questão pronta
+    // Cópia neste aparelho: questão já aberta abre de novo mesmo sem internet ou com a fonte fora do ar.
+    const LIMITE_COPIAS = 3000, LIMITE_ESPERA = 12000;
+    let copias = null;
+    const pedido = req => new Promise((ok, falha) => { req.onsuccess = () => ok(req.result); req.onerror = () => falha(req.error); });
+    function abrirCopias() {
+        return copias ||= new Promise((ok, falha) => {
+            const req = indexedDB.open('king-questoes', 1);
+            req.onupgradeneeded = () => req.result.createObjectStore('q', { keyPath: 'id' }).createIndex('em', 'em');
+            req.onsuccess = () => ok(req.result);
+            req.onerror = () => falha(req.error);
+        }).catch(erro => { copias = null; throw erro; });
+    }
+    async function lerCopia(id) {
+        try { return (await pedido((await abrirCopias()).transaction('q').objectStore('q').get(id)))?.q || null; } catch { return null; }
+    }
+    async function guardarCopia(id, q) {
+        try {
+            const loja = (await abrirCopias()).transaction('q', 'readwrite').objectStore('q');
+            await pedido(loja.put({ id, q, em: Date.now() }));
+            let sobra = await pedido(loja.count()) - LIMITE_COPIAS;
+            if (sobra > 0) loja.index('em').openCursor().onsuccess = evento => { const c = evento.target.result; if (c && sobra-- > 0) { c.delete(); c.continue(); } };
+        } catch { /* sem espaço ou sem IndexedDB: segue só com a internet */ }
+    }
 
+    const espera = () => AbortSignal.timeout ? { signal: AbortSignal.timeout(LIMITE_ESPERA) } : {};
     // ----- Texto de cada questão, baixado só quando o cartão aparece -----
     async function buscarConteudo(e) {
         if (e.fonte === 'ia') {
@@ -233,13 +257,13 @@
         }
         if (e.fonte === 'enem') {
             const [ano, n, lingua] = String(e.ref).split('-');
-            const r = await fetch(`${ENEM_API}/exams/${ano}/questions/${n}${lingua ? `?language=${lingua}` : ''}`);
+            const r = await fetch(`${ENEM_API}/exams/${ano}/questions/${n}${lingua ? `?language=${lingua}` : ''}`, espera());
             if (r.status === 429) throw new Error('pausa');
             if (!r.ok) throw new Error('falhou');
             return normalizarEnem(await r.json());
         }
         const ds = e.fonte === 'vest' ? 'dataset=CEIA-POSITIVO/vestibular-gen_qa&config=default&split=train' : 'dataset=portuguese-benchmark-datasets/BLUEX&config=default&split=questions';
-        const r = await fetch(`${HF}?${ds}&offset=${e.ref}&length=1`);
+        const r = await fetch(`${HF}?${ds}&offset=${e.ref}&length=1`, espera());
         if (r.status === 429) throw new Error('pausa');
         if (!r.ok) throw new Error('falhou');
         const row = (await r.json())?.rows?.[0]?.row;
@@ -250,8 +274,10 @@
     async function conteudo(e) {
         const pronto = conteudos.get(e.id);
         if (pronto && !pronto.erro) return pronto;
+        const daInternet = !['ia', 'imp'].includes(e.fonte), copia = daInternet ? await lerCopia(e.id) : null;
+        if (copia) { conteudos.set(e.id, copia); return copia; }
         for (let vez = 0; ; vez++) {
-            try { const q = await buscarConteudo(e); if (q) conteudos.set(e.id, q); return q; }
+            try { const q = await buscarConteudo(e); if (q) { conteudos.set(e.id, q); if (daInternet && !q.erro) guardarCopia(e.id, q); } return q; }
             catch (erro) { if (erro?.message !== 'pausa' || vez >= 2) throw erro; await new Promise(ok => setTimeout(ok, 1500 * (vez + 1))); }
         }
     }

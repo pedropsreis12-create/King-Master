@@ -137,3 +137,7 @@ html.tr-open { overflow: hidden; }
 :is(#simulados, #redacao) .stat-value { color: var(--text-main) !important; font: 800 1.6rem var(--qg-head); }
 :is(#simulados, #redacao) .workspace-kicker { display: none; }
 :is(#simulados, #redacao) .widget { border: 1px solid var(--border-color); border-radius: 16px; background: var(--card-bg); box-shadow: none; }
+.qs-fail { display: grid; justify-items: start; gap: 10px; padding: 8px 0; }
+.qs-fail > [data-ph] { color: var(--warn); font-size: 26px; }
+.qs-fail p { margin: 0; }
+.qs-card[hidden] { display: none; }

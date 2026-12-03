@@ -146,8 +146,16 @@ self.addEventListener('fetch', event => {
         return;
     }
 
-    if (!['script', 'style', 'image', 'font', 'manifest'].includes(request.destination)) return;
     const cacheKey = new Request(`${url.origin}${url.pathname}`);
+    // Índice do banco de questões: rede primeiro, cópia guardada quando faltar internet.
+    if (url.pathname.includes('/dados/')) {
+        event.respondWith(fetch(request).then(response => {
+            if (response.ok) { const copy = response.clone(); caches.open('king-dados').then(cache => cache.put(cacheKey, copy)); }
+            return response;
+        }).catch(async () => (await (await caches.open('king-dados')).match(cacheKey)) || Response.error()));
+        return;
+    }
+    if (!['script', 'style', 'image', 'font', 'manifest'].includes(request.destination)) return;
 
     // Código e estilos precisam priorizar a versão publicada; o cache é apenas
     // uma saída offline. Isso evita que um arquivo antigo sobreviva a um deploy.

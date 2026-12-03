@@ -3,7 +3,7 @@
     const key = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').trim();
     const MAX_ITEMS = 8;
     /* blocks: blocos do cronograma do dia; isDone(topic): conteúdo já concluído. */
-    function build({ date, blocks = [], subjects = [], carried = [], isDone }) {
+    function build({ date, blocks = [], subjects = [], carried = [], generic = true, isDone }) {
         const items = [], used = new Set();
         const add = (subject, topic, extra) => {
             if (!subject || items.length >= MAX_ITEMS) return;
@@ -20,10 +20,10 @@
             if (!subject) continue;
             const named = (subject.topicos || []).find(t => key(t.nome) === key(block.topic) && !isDone(t));
             const again = items.find(i => String(i.subjectId) === String(subject.id) && !i.blockId);
-            if (again) { again.blockId = block.id; again.inicio = block.start; again.min = Number(block.duration) || again.min; continue; }
-            add(subject, named || next(subject), { min: Number(block.duration) || 50, inicio: block.start || '', blockId: block.id, tipo: ['questoes', 'revisao'].includes(block.type) ? block.type : 'teoria' });
+            if (again && block.status !== 'completed') { again.blockId = block.id; again.inicio = block.start; again.min = Number(block.duration) || again.min; continue; }
+            add(subject, named || next(subject), { min: Number(block.duration) || 50, inicio: block.start || '', blockId: block.id, ...(block.status === 'completed' ? { estado: 'feito' } : {}), tipo: ['questoes', 'revisao'].includes(block.type) ? block.type : 'teoria' });
         }
-        if (!blocks.length) {
+        if (!blocks.length && generic) {
             const share = s => { const t = s.topicos || []; return t.length ? t.filter(isDone).length / t.length : 1; };
             for (const subject of [...subjects].filter(s => next(s)).sort((a, b) => share(a) - share(b) || (Number(b.schedule?.priority) || 0) - (Number(a.schedule?.priority) || 0))) if (items.length < 3 && !items.some(i => String(i.subjectId) === String(subject.id))) add(subject, next(subject));
         }

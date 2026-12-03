@@ -40,9 +40,9 @@
         const { subject, name } = place(entry);
         return `<header class="qs-head">${subject ? B.icon(subject.subject, 30) : ''}<div class="qg-sp"><b>${number ? `${number}. ` : ''}${esc(q?.rotulo || `${entry.prova || 'Questão'}${entry.ano ? ` ${entry.ano}` : ''}`)}</b><small>${[subject?.subject, reveal ? name : '', Core.DIF[entry.dif]].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" class="qs-star" data-qs="save" aria-pressed="${isSaved(entry.id)}" aria-label="Guardar em uma lista">${B.ph('star')}</button></header>`;
     }
-    function body(entry, c, hide) {
+    function body(entry, c, hide, skip = true) {
         const q = c.q;
-        if (c.error) return `<p class="qg-muted">${esc(c.error)}</p><button type="button" class="qg-btn light" data-qs="retry">Tentar de novo</button>`;
+        if (c.error) return `<div class="qs-fail" role="status">${B.ph('warning')}<p>${esc(c.error)}</p><div class="qg-row">${skip ? `<button type="button" class="qg-btn" data-qs="skip">Pular para a próxima ${B.ph('caret-right')}</button>` : ''}<button type="button" class="qg-btn light" data-qs="retry">Tentar de novo</button></div></div>`;
         if (!q) return '<div class="qs-load"><i></i><i></i><i></i></div>';
         const done = c.done && !hide;
         return `<div class="qs-stem">${QB.corpo(q)}${q.introducao ? `<p>${esc(q.introducao)}</p>` : ''}</div><div class="qs-alts" role="group" aria-label="Alternativas">${q.alternativas.map((a, k) => `<div class="qs-alt${done ? k === q.correta ? ' ok' : k === c.choice ? ' no' : '' : c.choice === k ? ' sel' : ''}${c.cut.has(k) ? ' cut' : ''}"><button type="button" data-alt="${k}" aria-pressed="${c.choice === k}"${done ? ' disabled' : ''}><b>${a.letra || LETTERS[k]}</b><span>${a.imagem ? `<img src="${esc(a.imagem)}" alt="Alternativa ${LETTERS[k]}">` : esc(a.texto)}</span></button>${done ? '' : `<button type="button" class="qs-cut" data-cut="${k}" aria-pressed="${c.cut.has(k)}" aria-label="Riscar alternativa ${LETTERS[k]}">${B.ph('scissors')}</button>`}</div>`).join('')}</div>${done ? result(entry, c) : ''}`;
@@ -57,7 +57,7 @@
     async function load(entry, c, redraw) {
         c.error = '';
         try { c.q = await QB.conteudo(entry); if (!c.q) throw new Error(); }
-        catch (error) { c.error = error.message === 'pausa' ? 'A fonte pediu uma pausa. Espere alguns segundos.' : 'Não foi possível abrir esta questão.'; }
+        catch (error) { c.error = error.message === 'pausa' ? 'A fonte das questões pediu uma pausa. Espere alguns segundos.' : navigator.onLine === false ? 'Você está sem internet e esta questão ainda não foi aberta neste aparelho.' : 'O site que guarda esta questão não respondeu.'; }
         redraw();
     }
     /* Corrige uma questão: banco, conteúdo, histórico e caderno de erros. */
@@ -88,7 +88,7 @@
     /* Uma questão dentro de outra tela (sessão de revisão). */
     function embed(node, entry, { onAnswer, onDone } = {}) {
         const c = fresh(), from = Date.now(), { subject } = place(entry);
-        const draw = () => { node.innerHTML = `<article class="qs-focus" ${subject ? window.KingMaterias.color(subject) : ''}>${head(entry, c.q, 0, c.done)}${body(entry, c, false)}${c.q && !c.done ? `<div class="qg-row"><button type="button" class="qg-btn" data-embed${c.choice === null ? ' disabled' : ''}>Responder</button></div>` : ''}</article>`; };
+        const draw = () => { node.innerHTML = `<article class="qs-focus" ${subject ? window.KingMaterias.color(subject) : ''}>${head(entry, c.q, 0, c.done)}${body(entry, c, false, false)}${c.q && !c.done ? `<div class="qg-row"><button type="button" class="qg-btn" data-embed${c.choice === null ? ' disabled' : ''}>Responder</button></div>` : ''}</article>`; };
         node.onclick = event => {
             if (event.target.closest('[data-embed]')) { c.done = true; const ok = grade(entry, c, { seconds: Math.min(600, Math.round((Date.now() - from) / 1000)), onAnswer }); draw(); onDone?.(ok); return; }
             const target = event.target.closest('[data-alt],[data-cut],[data-cause],[data-qs]');
@@ -197,10 +197,13 @@
         state.f.page = page.page;
         for (const entry of visible) { const c = card(entry.id); if (!c.q && !c.error && !c.asked) { c.asked = true; ease(() => load(entry, c, () => redrawCard(entry.id))); } }
     }
-    const cardHtml = (entry, number) => { const c = card(entry.id), { subject } = place(entry); return `<article class="qs-card" data-id="${esc(entry.id)}" ${subject ? window.KingMaterias.color(subject) : ''}>${head(entry, c.q, number)}${body(entry, c)}${c.q && !c.done ? `<footer><button type="button" class="qg-btn" data-bk="answer"${c.choice === null ? ' disabled' : ''}>Responder</button>${past(entry) ? `<small class="qg-muted">${esc(past(entry))}</small>` : ''}${['ia', 'imp'].includes(entry.fonte) ? `<span class="qg-sp"></span><button type="button" class="qs-star" data-bk="delete" aria-label="Apagar questão">${B.ph('trash')}</button>` : ''}</footer>` : c.done ? '<footer><button type="button" class="qs-link" data-bk="again">Refazer</button></footer>' : ''}</article>`; };
-    function redrawCard(id) {
+    /* Fonte fora do ar: um aviso só, no lugar de vários cartões iguais. */
+    const failed = () => visible.filter(entry => card(entry.id).error);
+    const cardHtml = (entry, number) => { const c = card(entry.id), { subject } = place(entry), bad = c.error ? failed() : []; if (c.error && bad[0] !== entry) return `<article class="qs-card" data-id="${esc(entry.id)}" hidden></article>`; if (bad.length > 1) return `<article class="qs-card" data-id="${esc(entry.id)}">${body(entry, { ...c, error: `${bad.length} questões desta página não abriram. ${c.error}` })}</article>`; return `<article class="qs-card" data-id="${esc(entry.id)}" ${subject ? window.KingMaterias.color(subject) : ''}>${head(entry, c.q, number)}${body(entry, c)}${c.q && !c.done ? `<footer><button type="button" class="qg-btn" data-bk="answer"${c.choice === null ? ' disabled' : ''}>Responder</button>${past(entry) ? `<small class="qg-muted">${esc(past(entry))}</small>` : ''}${['ia', 'imp'].includes(entry.fonte) ? `<span class="qg-sp"></span><button type="button" class="qs-star" data-bk="delete" aria-label="Apagar questão">${B.ph('trash')}</button>` : ''}</footer>` : c.done ? '<footer><button type="button" class="qs-link" data-bk="again">Refazer</button></footer>' : ''}</article>`; };
+    function redrawCard(id, again) {
         const node = [...bankBox.querySelectorAll('.qs-card')].find(x => x.dataset.id === id), at = visible.findIndex(e => e.id === id);
         if (!node || at < 0) return;
+        if (!again) for (const other of failed()) if (other.id !== id) redrawCard(other.id, true);
         const number = (state.f.page - 1) * state.f.size + at + 1, focus = node.contains(document.activeElement) && document.activeElement.dataset.alt;
         node.outerHTML = cardHtml(visible[at], number);
         if (focus !== undefined && focus !== false) [...bankBox.querySelectorAll('.qs-card')].find(x => x.dataset.id === id)?.querySelector(`[data-alt="${focus}"]`)?.focus({ preventScroll: true });
@@ -228,6 +231,12 @@
         if (action === 'answer' && c.choice !== null && !c.done) { c.done = true; grade(entry, c); return redrawCard(entry.id); }
         if (action === 'again') { const q = c.q; cards.set(entry.id, { ...fresh(), q, asked: true }); return redrawCard(entry.id); }
         if (action === 'delete') { const bank = QB.banco(), before = [bank.geradas, bank.importadas]; QB.excluir(entry.id); loadBank(); return mostrarDesfazer('Questão apagada.', () => { [bank.geradas, bank.importadas] = before; saveAppData(); loadBank(); }); }
+        if (button.dataset.qs === 'retry') { for (const other of failed()) { const x = card(other.id); x.error = ''; redrawCard(other.id); ease(() => load(other, x, () => redrawCard(other.id))); } return; }
+        if (button.dataset.qs === 'skip') {
+            const good = [...bankBox.querySelectorAll('.qs-card:not([hidden])')].find(x => x !== node && node.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING), more = bankBox.querySelector('[aria-current="page"] + [data-page], [aria-current="page"] + span + [data-page]');
+            if (good) return good.scrollIntoView({ block: 'start' });
+            return more ? more.click() : showToast('Não há mais questões nesta lista. Tente de novo em alguns minutos.');
+        }
         act(button, entry, c, () => redrawCard(entry.id));
     });
 
@@ -404,6 +413,7 @@
         else if (action === 'answer') answerNow();
         else if (action === 'next') next();
         else if (action === 'skip') next();
+        else if (button.dataset.qs === 'skip') hidden() && r.index + 1 === r.entries.length ? deliver() : next();
         else if (action === 'prev') show(Math.max(0, r.index - 1));
         else if (action === 'go') show(Number(button.dataset.i));
         else if (action === 'sheet') { r.sheet = !r.sheet; drawRun(); }

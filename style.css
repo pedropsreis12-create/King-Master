@@ -676,8 +676,8 @@ html[data-visual="classic"] .widget:hover, html[data-visual="classic"] .stat-car
 .cycle-input:focus { border-color: var(--accent-color); background: var(--card-bg); box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.15); }
 
 /* TOAST E ANIMAÇÕES EXTRAS */
-.toast-notification { position: fixed; bottom: -100px; left: 50%; transform: translateX(-50%); background: var(--text-main); color: var(--bg-body); padding: 16px 32px; border-radius: 20px; font-weight: 800; box-shadow: 0 15px 40px rgba(0,0,0,0.2); z-index: 9999; transition: bottom 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55); display: flex; align-items: center; gap: 12px; font-size: 0.95rem; pointer-events: none; }
-.toast-notification.show { bottom: 50px; }
+.toast-notification { position: fixed; bottom: -100px; left: 50%; transform: translateX(-50%); background: var(--text-main); color: var(--bg-body); padding: 16px 32px; border-radius: 20px; font-weight: 800; box-shadow: 0 15px 40px rgba(0,0,0,0.2); z-index: 9999; visibility: hidden; transition: bottom 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55), visibility 0s .5s; display: flex; align-items: center; gap: 12px; font-size: 0.95rem; pointer-events: none; }
+.toast-notification.show { bottom: 50px; visibility: visible; transition-delay: 0s; }
 
 @keyframes pulseGlow { 0% { transform: scale(1); box-shadow: 0 0 20px rgba(255, 59, 48, 0.4); } 50% { transform: scale(1.05); box-shadow: 0 0 30px rgba(255, 59, 48, 0.7); } 100% { transform: scale(1); box-shadow: 0 0 20px rgba(255, 59, 48, 0.4); } }
 @keyframes pulsingGlow { to { box-shadow: 0 0 0 15px rgba(255, 59, 48, 0); } }

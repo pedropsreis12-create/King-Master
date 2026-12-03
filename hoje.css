@@ -51,10 +51,6 @@
 .hj-insight { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 14px; border: 0; background: color-mix(in srgb, var(--accent-color) 8%, var(--bg-body)); }
 .hj-insight > [data-ph] { color: var(--accent-ink); }
 .hj-insight p { flex: 1 1 240px; font-size: 1.06rem; font-weight: 600; }
-.hj-close { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 16px 20px; border-radius: 18px; background: var(--text-main); color: var(--bg-body); }
-.hj-close b, .hj-close small { display: block; }
-.hj-close b { font: 700 1.1rem var(--qg-head); }
-.hj-end { justify-content: flex-end; }
 .hj-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; }
 .hj-sum > div { display: grid; justify-items: center; padding: 14px 6px; border-radius: 14px; background: var(--hover-bg); }
 .hj-sum b { font-size: 1.5rem; }
@@ -95,3 +91,6 @@ body:has(#dashboard.active) .qg-timer { display: none; }
 .hj-left { display: grid; gap: 4px; width: 100%; text-align: center; }
 .hj-left small { color: var(--text-muted); min-height: 1.3em; }
 .hj-left .qg-bar i { animation: none; }
+.hj-close { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.hj-close b, .hj-close small { display: block; }
+.hj-close small, .hj-close > span { color: var(--text-muted); }

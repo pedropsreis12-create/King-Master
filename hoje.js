@@ -2,7 +2,7 @@
 (() => {
     const Core = window.KingHojeCore, Check = window.KingChecklistCore, UI = window.KingUI, B = window.KingBase, box = document.getElementById('hojeRoot');
     if (!Core || !Check || !UI || !box) return;
-    const { esc, hm, br } = UI, EVENING = 18;
+    const { esc, hm, br } = UI, EVENING = 17;
     const iso = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return dataLocalISO(d); };
     const shift = (date, days) => { const d = new Date(`${date}T12:00:00`); d.setDate(d.getDate() + days); return dataLocalISO(d); };
     const historyOf = date => appData.historyItems.filter(item => dataHistoricoISO(item) === date);
@@ -14,8 +14,10 @@
 
     function blocksOf(date) {
         const core = window.KingScheduleCore, d = new Date(`${date}T12:00:00`), week = core && appData.studySchedule?.weeks?.[core.monday(d)], day = d.getDay() || 7;
-        return (week?.blocks || []).filter(block => Number(block.day) === day && block.status !== 'completed' && block.status !== 'skipped');
+        return (week?.blocks || []).filter(block => Number(block.day) === day && block.status !== 'skipped');
     }
+    /* Com cronograma cadastrado, dia sem bloco é dia livre: nunca inventa bloco genérico. */
+    const hasSchedule = () => Object.values(appData.studySchedule?.weeks || {}).some(week => week?.blocks?.length);
     function carriedInto(date) {
         const yesterday = shift(date, -1);
         // Dia não fechado e sem plano salvo: o que o cronograma previa e não foi feito vira pendência.
@@ -28,8 +30,15 @@
         const since = appData.historyItems.filter(item => dataHistoricoISO(item) >= last.id);
         return (last.itens || []).filter(item => item.estado === 'adiado' ? (item.para || '') <= date : !Core.done(item, since)).map(item => ({ ...item, date: last.id }));
     }
-    const build = (date, carried = carriedInto(date)) => Core.build({ date, blocks: blocksOf(date), subjects: appData.cycleItems, carried, isDone: Check.done });
-    const planFor = date => list('dayPlans').find(plan => plan.id === date) || { ...build(date), auto: true };
+    const build = (date, carried = carriedInto(date)) => Core.build({ date, blocks: blocksOf(date), generic: !hasSchedule(), subjects: appData.cycleItems, carried, isDone: Check.done });
+    function planFor(date) {
+        const saved = list('dayPlans').find(plan => plan.id === date);
+        if (!saved) return { ...build(date), auto: true };
+        // Plano montado antes de o cronograma existir: os blocos do cronograma entram no lugar dos genéricos.
+        if (saved.itens.some(item => item.blockId) || !blocksOf(date).length) return saved;
+        const kept = saved.itens.filter(item => item.vemDe || ['feito', 'adiado'].includes(item.estado)), fresh = build(date, []).itens.filter(item => !kept.some(old => old.topicId && String(old.topicId) === String(item.topicId)));
+        return { ...saved, itens: [...kept, ...fresh] };
+    }
     function savePlan(plan) { const { auto, ...data } = plan; appData.dayPlans = [...list('dayPlans').filter(item => item.id !== plan.id), data].sort((a, b) => a.id.localeCompare(b.id)).slice(-45); saveAppData(); }
 
     /* ---------- tela ---------- */
@@ -75,13 +84,12 @@
     function render() {
         if (document.documentElement.classList.contains('auth-pending') || !document.getElementById('dashboard').classList.contains('active')) return;
         const today = iso(), plan = planFor(today), history = historyOf(today), items = plan.itens.filter(item => item.estado !== 'adiado'), open = items.filter(item => !Core.done(item, history)), current = open[0];
-        const seconds = window.KingEstudo.todaySeconds(), goal = window.KingEstudo.goal(), pct = Math.min(100, seconds / goal * 100), streak = calcularSequenciaAtual(), closed = closure(today), late = new Date().getHours() >= EVENING || (items.length > 0 && !open.length);
+        const seconds = window.KingEstudo.todaySeconds(), goal = window.KingEstudo.goal(), pct = Math.min(100, seconds / goal * 100), streak = calcularSequenciaAtual(), closed = closure(today), late = new Date().getHours() >= EVENING || seconds >= goal;
         insight = insightOf();
         const html = `<header class="hj-top"><div class="qg-sp"><h1>${hello()}</h1><p class="qg-muted">${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>${B.ring(pct, 104, `<b class="qg-n">${hm(seconds)}</b><small>de ${hm(goal).replace('h00', 'h')}</small>`)}</header>
-            ${late && !closed ? `<section class="hj-close"><span>${B.ph('moon')}</span><div class="qg-sp"><b>Fechar o dia</b><small>Veja o resumo e deixe amanhã montado.</small></div><button type="button" class="qg-btn" data-hj="close">Fechar o dia</button></section>` : ''}
             <div class="hj-first">${nowHtml(current, plan)}<div data-timer></div></div>${items.length > 1 ? `<div class="hj-blocks">${items.map(item => blockHtml(item, history, current?.id)).join('')}</div>` : ''}
             ${roadHtml(streak)}<div class="hj-grid">${reviewsHtml()}${weekHtml()}${insight ? `<section class="hj-box hj-insight">${B.ph('sparkle')}<p>${esc(insight.text)}</p>${insight.topicId ? `<button type="button" class="qs-link" data-hj="insight">Revisar agora</button>` : ''}</section>` : ''}</div>
-            <div class="qg-row hj-end">${closed ? `<button type="button" class="qs-link" data-hj="close">Rever o fechamento de hoje</button>` : late ? '' : `<button type="button" class="qs-link" data-hj="close">Fechar o dia</button>`}</div>`;
+            ${late || closed ? `<section class="hj-box hj-close"><span>${B.ph('moon')}</span><div class="qg-sp"><b>${closed ? 'Dia fechado' : 'Fechar o dia'}</b><small>${closed ? 'O amanhã já está montado.' : 'Veja o resumo e deixe amanhã montado.'}</small></div><button type="button" class="qg-btn light" data-hj="close">${closed ? 'Rever' : 'Fechar o dia'}</button></section>` : ''}`;
         box.dataset.current = current?.id || '';
         if (html === signature) return;
         signature = html; box.innerHTML = html; box.querySelector('[data-timer]').replaceWith(timer); B.hydrate(box); drawTimer(true);

@@ -33,11 +33,14 @@
         const stat = Core.itemStats(appData.historyItems, topic, item.id);
         return `<button type="button" class="qg-check" data-mt="item" data-topic="${esc(topic.id)}" data-item="${esc(item.id)}" aria-pressed="${Boolean(item.feito)}"><i>${B.ICONS.check}</i><span>${esc(item.nome)}</span><small>${[time(stat.seconds), stat.pct === null ? '' : `${stat.pct}%`].filter(Boolean).join(' · ')}</small></button>`;
     }
+    /* Cartões que o aluno deixou abertos, guardados neste aparelho. */
+    const OPEN = 'qg_materias_abertos';
+    let openCards; try { openCards = new Set(JSON.parse(localStorage.getItem(OPEN) || '[]')); } catch { openCards = new Set(); }
     function card(subject, topic) {
-        const stat = Core.stats(appData.historyItems, subject, topic), items = Core.items(topic), force = memory(topic);
-        return `<article class="qg-topic" data-card="${esc(topic.id)}"><header>${topicIcon(subject, topic, 44)}<h3><button type="button" data-mt="topic" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}">${esc(topic.nome)}</button></h3>${time(stat.seconds) ? `<span class="qg-pill">${B.ph('clock')} ${time(stat.seconds)}</span>` : ''}<span class="qg-pill">${items.length} ${items.length === 1 ? 'TÓPICO' : 'TÓPICOS'}</span>${pill(statusOf(topic, stat))}</header>
-            <div class="qg-checks">${items.map(item => check(topic, item)).join('') || '<p class="qg-muted">Sem assuntos ainda.</p>'}</div>
-            <footer><span>Tempo <b>${time(stat.seconds) || '0 min'}</b></span><span>Questões <b>${stat.questions}</b></span><span>Acerto <b>${stat.pct === null ? '–' : `${stat.pct}%`}</b></span><span>Memória <b>${force === null ? '–' : `${force}%`}</b></span></footer></article>`;
+        const stat = Core.stats(appData.historyItems, subject, topic), items = Core.items(topic), force = memory(topic), on = openCards.has(String(topic.id));
+        return `<article class="qg-topic${on ? '' : ' shut'}" data-card="${esc(topic.id)}"><header>${topicIcon(subject, topic, 44)}<h3><button type="button" data-mt="fold" data-topic="${esc(topic.id)}" aria-expanded="${on}">${esc(topic.nome)}</button></h3><span class="qg-pill">${items.length} ${items.length === 1 ? 'TÓPICO' : 'TÓPICOS'}</span>${pill(statusOf(topic, stat))}<span class="mt-caret">${B.ph('caret-down')}</span></header>
+            <div class="qg-checks"${on ? '' : ' hidden'}>${items.map(item => check(topic, item)).join('') || '<p class="qg-muted">Sem assuntos ainda.</p>'}</div>
+            <footer><span>Tempo <b>${time(stat.seconds) || '0 min'}</b></span><span>Questões <b>${stat.questions}</b></span><span>Acerto <b>${stat.pct === null ? '–' : `${stat.pct}%`}</b></span><span>Memória <b>${force === null ? '–' : `${force}%`}</b></span><button type="button" class="qs-link" data-mt="topic" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}">Abrir conteúdo</button></footer></article>`;
     }
     function subjectPage(subject) {
         const p = Core.progress([subject]), topics = (subject.topicos || []).filter(topic => !state.filter || (status => state.filter === 'concluido' ? ['concluido', 'dominado'].includes(status) : status === state.filter)(statusOf(topic, Core.stats(appData.historyItems, subject, topic))));
@@ -82,7 +85,7 @@
         Core.setItem(topic, before.id, { feito: !before.feito, feitoEm: before.feito ? null : Date.now() });
         try { save(); } catch { Core.setItem(topic, before.id, { feito: before.feito, feitoEm: before.feitoEm || null }); return showToast('Não foi possível salvar.', true); }
         button.setAttribute('aria-pressed', String(!before.feito));
-        const card = button.closest('[data-card]'), status = statusOf(topic, Core.stats(appData.historyItems, subject, topic)), node = card?.querySelector('.qg-pill:last-of-type');
+        const card = button.closest('[data-card]'), status = statusOf(topic, Core.stats(appData.historyItems, subject, topic)), node = card?.querySelector('header .qg-pill:nth-of-type(2)');
         if (node) { node.className = `qg-pill ${status}`; node.textContent = Core.STATUS[status]; }
         if (!before.feito && !Core.done(topic) && Core.items(topic).every(item => item.feito)) suggest(subject, topic);
     }
@@ -108,6 +111,15 @@
     }
 
     box.addEventListener('click', event => {
+        // A faixa inteira abre e fecha o cartão.
+        const strip = event.target.closest('.mt-list .qg-topic > header'), fold = strip?.querySelector('[data-mt="fold"]');
+        if (fold) {
+            const card = strip.parentElement, id = card.dataset.card, on = card.classList.contains('shut');
+            card.classList.toggle('shut', !on); card.querySelector('.qg-checks').hidden = !on; fold.setAttribute('aria-expanded', String(on));
+            on ? openCards.add(id) : openCards.delete(id);
+            try { localStorage.setItem(OPEN, JSON.stringify([...openCards].slice(-400))); } catch { /* vale só nesta visita */ }
+            return;
+        }
         const button = event.target.closest('[data-mt]');
         if (!button) return;
         const action = button.dataset.mt, { subject, topic } = find(state.subject, state.topic);

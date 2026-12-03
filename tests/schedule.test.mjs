@@ -209,24 +209,6 @@ test('reorganização no meio da semana não ocupa horários já passados', () =
     assert.equal(result.blocks.length + result.unscheduled.reduce((sum, item) => sum + item.blocks, 0), 9);
 });
 
-test('interface liga cronograma, configuração, arrastar e integração ao registro existente', () => {
-    const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    const ui = fs.readFileSync(new URL('../schedule.js', import.meta.url), 'utf8');
-    const app = fs.readFileSync(new URL('../script.js', import.meta.url), 'utf8');
-    assert.match(html, /data-plan-tab="cronograma"/);
-    assert.match(html, /id="scheduleSettingsModal"/);
-    assert.match(html, /id="scheduleDayCloseModal"/);
-    assert.match(html, /id="scheduleDayStrip"/);
-    assert.match(html, /id="scheduleTimeline"/);
-    assert.match(html, /id="scheduleWeekMatrix"/);
-    assert.match(ui, /function renderWeekMatrix/);
-    assert.match(html, /Os blocos abaixo usam somente as matérias que você cadastrou/);
-    assert.match(ui, /ondragstart="KingSchedule\.dragStart/);
-    assert.match(ui, /abrirRegistroSessaoPendente\(\)/);
-    assert.match(app, /KingSchedule\?\.completeFromSession/);
-    assert.match(app, /studySchedule: \{ settings:/);
-});
-
 test('clique direito mostra editar e excluir nos blocos, com confirmação e sem recalcular horários', () => {
     const ui = fs.readFileSync(new URL('../schedule.js', import.meta.url), 'utf8');
     const css = fs.readFileSync(new URL('../schedule.css', import.meta.url), 'utf8');

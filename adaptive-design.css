@@ -359,20 +359,6 @@ html[data-a11y-motion="reduced"] *::after {
     transition-duration: .01ms !important;
 }
 
-html[data-a11y-motion="reduced"] :is(
-    .rank-world-particles,
-    .rank-world-energy,
-    .rank-world-rays,
-    .rank-world-orbit,
-    .rank-world-glyph,
-    .background-orb,
-    .avatar-energy,
-    .avatar-orbit,
-    .league-orb
-) {
-    display: none !important;
-}
-
 @media (prefers-reduced-motion: reduce) {
     html:not([data-a11y-motion="full"]) *,
     html:not([data-a11y-motion="full"]) *::before,
@@ -439,3 +425,11 @@ html[data-a11y-motion="reduced"] :is(
 
 }
 
+
+html[data-a11y-dyslexia="true"] :is(.workspace-kicker, .qg-kick, .cycle-label, .stat-label, th) { letter-spacing: .035em !important; text-transform: none !important; }
+html[data-a11y-contrast="true"] :is(nav, .widget, .modal-box, .settings-panel, .ai-qg-panel, dialog, input, select, textarea, button) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html[data-a11y-contrast="true"] a { text-decoration-thickness: .12em; text-underline-offset: .17em; }
+html[data-chart-motion="none"] :is(.dp-track i, .qg-bar i, .qg-ring circle + circle) { animation: none !important; transition: none !important; }
+html[data-chart-motion="low"] :is(.dp-track i, .qg-bar i, .qg-ring circle + circle) { animation-duration: .3s; }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion-choice="full"]) :is(.ai-qg-launcher-orb, .ai-qg-message, .ai-qg-thinking i, .ai-qg-voice.listening, .dp-track i) { animation: none !important; } }
+.workspace-kicker { color: var(--accent-ink); }

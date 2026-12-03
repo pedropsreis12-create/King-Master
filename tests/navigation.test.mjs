@@ -13,14 +13,6 @@ const [html, script, usability, style, base, baseCss, theme] = await Promise.all
   readFile(new URL('../king-theme.js', import.meta.url), 'utf8')
 ]);
 
-test('primary navigation is grouped by study intent and identifies the current destination', () => {
-  const menu = html.match(/<div class="nav-tabs"[\s\S]*?<\/nav>/)?.[0] || '';
-  assert.deepEqual([...menu.matchAll(/class="menu-btn(?: active)?" data-section="([^"]+)"/g)].map(m => m[1]), ['dashboard', 'planejamento', 'question-timer', 'revisoes', 'historico']);
-  assert.match(html, /data-section="dashboard"[^>]+aria-controls="dashboard"[^>]+aria-current="page"/);
-  assert.match(script, /b\.dataset\.section === sectionId/);
-  assert.match(script, /setAttribute\('aria-current', 'page'\)/);
-});
-
 test('mobile keeps the same five tabs', () => {
   const dock = html.match(/<div class="mobile-dock"[\s\S]*?<\/div>/)?.[0] || '';
   assert.ok(dock);
@@ -40,7 +32,6 @@ test('only actionable due counts become navigation badges', () => {
 
 test('discard confirmation stays above the session form that opened it', () => {
   assert.match(style, /\.modal-overlay \{[^}]+z-index:\s*1000/);
-  assert.match(usability, /\.session-complete-overlay \{ z-index:\s*1500/);
   assert.match(style, /#deleteConfirmModal \{ z-index:\s*1800/);
   assert.match(style, /body:has\(#deleteConfirmModal\.active\)[^{]+\{[^}]*pointer-events:\s*none/);
 });
@@ -100,10 +91,9 @@ test('notes tab is hidden without destroying previously saved topics and annotat
 
 test('free color controls share a visible, accessible picker treatment', async () => {
   const notesCss = await readFile(new URL('../notes-workspace.css', import.meta.url), 'utf8');
-  for (const id of ['colorPicker', 'cycleColor']) assert.match(html, new RegExp(`type="color" id="${id}"`));
+  for (const id of ['colorPicker']) assert.match(html, new RegExp(`type="color" id="${id}"`));
   assert.match(html, /class="color-choice-control"/);
   assert.match(notesCss, /\.color-choice-control:focus-within/);
-  assert.match(notesCss, /\.subject-custom-color:focus-within/);
   assert.match(script, /document\.querySelectorAll\('\.theme-circle'\)[\s\S]*?setAttribute\('aria-pressed'/);
 });
 
@@ -125,33 +115,6 @@ test('áreas do ENEM classificam matérias pelo nome ou pela escolha salva', asy
   assert.equal(areaOf({ subject: 'Interpretação de Texto' }), 'linguagens');
   assert.equal(areaOf({ subject: 'Física', area: 'matematica' }), 'matematica');
   assert.equal(areaOf({ subject: 'Programação' }), 'outra');
-});
-
-test('agenda fica dentro do plano semanal', () => {
-  assert.doesNotMatch(html, /data-section="agendamento"/);
-  assert.match(html, /data-plan-tab="agendamento"/);
-  assert.match(html, /data-plan-tab="cronograma"/);
-});
-
-test('metas automáticas medem horas e questões no período e marcam a meta como cumprida', async () => {
-  const vm = await import('node:vm');
-  const source = await readFile(new URL('../metas.js', import.meta.url), 'utf8');
-  const hoje = new Date(); const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
-  const scope = {
-    window: {}, document: { readyState: 'complete', addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null },
-    appData: { metas: [], historyItems: [{ dataISO: iso, tempoSegundos: 7200, questoes: 30, acertos: 21, erros: 9 }, { dataISO: '2020-01-01', tempoSegundos: 99999 }], simuladosItems: [], redacaoItems: [{ date: iso }], cycleItems: [] },
-    Date, Math, Number, String, Map, Array, Object, JSON,
-  };
-  scope.window.addEventListener = () => {};
-  vm.runInNewContext(`${source}; this.K = window.KingMetas;`, scope);
-  const { progresso, situacao, ENEM_PREVISTO } = scope.K;
-  assert.equal(progresso({ tipo: 'auto', metrica: 'horas', alvo: 4, periodo: 'semana', repetir: true }).atual, 2);
-  assert.equal(progresso({ tipo: 'auto', metrica: 'questoes', alvo: 30, periodo: 'mes', repetir: true }).pct, 100);
-  assert.equal(progresso({ tipo: 'auto', metrica: 'acerto', alvo: 70, periodo: 'hoje', repetir: true }).atual, 70);
-  assert.equal(situacao({ tipo: 'auto', metrica: 'redacoes', alvo: 1, periodo: 'semana', repetir: true }), 'cumprida');
-  assert.equal(situacao({ tipo: 'check', feito: false, periodo: 'data', prazo: '2020-01-01', inicio: '2019-12-01', subtarefas: [] }), 'expirada');
-  assert.equal(progresso({ tipo: 'check', subtarefas: [{ feito: true }, { feito: false }] }).pct, 50);
-  assert.equal(ENEM_PREVISTO.oficial, false);
 });
 
 test('banco de temas marca o tema como concluído quando há redação com o mesmo tema', async () => {

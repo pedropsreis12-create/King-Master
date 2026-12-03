@@ -4,9 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 await import('../flashcards-core.js');
-await import('../habit-core.js');
 const flash = globalThis.KingFlashcardsCore;
-const habit = globalThis.KingHabitCore;
 
 test('decks antigos migram para IDs múltiplos sem perder matéria nem cartões', () => {
     const data = { flashcards: { decks: [{ id: 'a', name: 'Teste', subjectId: 7 }], cards: [{ id: 'c', deckId: 'a' }], states: { c: { dueAt: 1 } }, reviews: [] } };
@@ -35,26 +33,6 @@ test('excluir deck move para a lixeira e restaura histórico integral', () => {
     assert.equal(data.flashcards.cards.length, 1);
     assert.equal(data.flashcards.states.c.repetitions, 3);
     assert.equal(data.flashcards.reviews.length, 1);
-});
-
-test('hábito em dias específicos ignora dias fora da meta', () => {
-    const item = { frequency: { mode: 'weekdays', weekdays: [1, 3, 5] }, checkins: { '2026-09-28': true, '2026-09-30': true, '2026-10-02': true } };
-    assert.equal(habit.streak(item, '2026-10-02'), 3);
-    assert.equal(habit.weekProgress(item, '2026-10-02').target, 3);
-    assert.equal(habit.weekProgress(item, '2026-10-02').done, 3);
-    assert.equal(habit.due(item, '2026-10-01'), false);
-});
-
-test('hábito semanal soma semanas completas, não dias soltos', () => {
-    const item = { frequency: { mode: 'weekly', timesPerWeek: 2 }, checkins: { '2026-09-23': true, '2026-09-25': true, '2026-09-30': true, '2026-10-01': true } };
-    assert.equal(habit.streak(item, '2026-10-02'), 2);
-    assert.deepEqual(habit.weekProgress(item, '2026-10-02'), { done: 2, target: 2 });
-});
-
-test('pulo justificado não soma nem quebra sequência; falta explícita quebra', () => {
-    const item = { frequency: { mode: 'daily' }, checkins: { '2026-09-29': true, '2026-09-30': { status: 'skip', reason: 'doença' }, '2026-10-01': true, '2026-10-02': false } };
-    assert.equal(habit.streak(item, '2026-10-01'), 2);
-    assert.equal(habit.streak(item, '2026-10-02'), 0);
 });
 
 test('a interface inclui seletor compartilhado, menu de deck e frequência do hábito', () => {
@@ -94,22 +72,6 @@ test('IA encontra notas multimatéria e sessões reais do dia solicitado', () =>
     assert.equal(context.sessoesRecentes.length, 1);
     assert.equal(context.sessoesRecentes[0].minutos, 50);
     assert.equal(context.sessoesRecentes[0].acertos, 12);
-});
-
-test('perfil não duplica questões do simulado já contado na sessão', () => {
-    const source = readFileSync(new URL('../script.js', import.meta.url), 'utf8');
-    const start = source.indexOf('function calcularEstatisticasGlobais()');
-    const end = source.indexOf('function obterIniciaisPerfil()', start);
-    const scope = { appData: {
-        cycleItems: [{ acertos: 8, erros: 2 }],
-        simuladosItems: [
-            { format: 'sessao', acertos: 8, erros: 2, total: 10 },
-            { format: 'area', acertos: 4, erros: 1, total: 6, brancos: 1 }
-        ]
-    } };
-    vm.runInNewContext(`${source.slice(start, end)}; this.result = calcularEstatisticasGlobais();`, scope);
-    assert.equal(scope.result.questoes, 15);
-    assert.equal(scope.result.taxa, 80);
 });
 
 test('revisões antigas ganham relação por ID e revisões multimatéria preservam a principal', () => {

@@ -18,12 +18,6 @@ html[data-xp-rank] body::after{
 }
 
 /* As 17 miniaturas preservam cores, contornos e brilho; só a moldura em foco se move. */
-#perfil .frame-vault-card:not(:hover):not(:focus-visible):not(.equipped) .frame-vault-mini,
-#perfil .frame-vault-card:not(:hover):not(:focus-visible):not(.equipped) .frame-vault-mini::before,
-#perfil .frame-vault-card:not(:hover):not(:focus-visible):not(.equipped) .frame-vault-mini::after,
-#perfil .frame-vault-card:not(:hover):not(:focus-visible):not(.equipped) .frame-vault-mini * {
-    animation-play-state: paused !important;
-}
 
 /* Em telas de toque, o vidro de dezenas de cartões é pré-misturado.
    A textura, as sombras e o blur dos painéis principais continuam intactos. */

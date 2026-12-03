@@ -37,15 +37,12 @@
 .custom-color-picker > .color-choice-control { flex-direction: row; }
 .color-choice-control { display: inline-flex; align-items: center; gap: 9px; width: max-content; padding: 5px 7px 5px 10px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg); color: var(--accent-ink); transition: border-color .15s ease, box-shadow .15s ease; }
 .color-choice-control:hover, .color-choice-control:focus-within { border-color: var(--accent-color); box-shadow: 0 0 0 3px rgba(var(--accent-rgb),.12); }
-.color-choice-control svg, .subject-custom-color svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.color-choice-control svg circle, .subject-custom-color svg circle { fill: currentColor; stroke: none; }
-.custom-color-picker .color-choice-control input, .personal-modal .color-choice-control input[type="color"] { width: 39px; height: 34px; padding: 2px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.color-choice-control svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.color-choice-control svg circle { fill: currentColor; stroke: none; }
+.custom-color-picker .color-choice-control input { width: 39px; height: 34px; padding: 2px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
 .color-choice-control input::-webkit-color-swatch-wrapper { padding: 0; }
 .color-choice-control input::-webkit-color-swatch { border: 2px solid var(--card-bg); border-radius: 7px; box-shadow: 0 0 0 1px var(--border-strong); }
 .color-choice-control input::-moz-color-swatch { border: 2px solid var(--card-bg); border-radius: 7px; }
-.subject-custom-color { border-style: solid; border-color: var(--border-strong); }
-.subject-custom-color svg { width: 18px; height: 18px; pointer-events: none; }
-.subject-custom-color:focus-within { outline: 2px solid var(--accent-color); outline-offset: 3px; }
 .theme-circle { position: relative; }
 .theme-circle[aria-pressed="true"] { outline: 2px solid var(--text-main); outline-offset: 3px; }
 .theme-circle[aria-pressed="true"]::after { content: '✓'; display: grid; place-items: center; position: absolute; inset: 0; color: white; font: 800 1.1rem Poppins,sans-serif; text-shadow: 0 1px 3px #0008; }

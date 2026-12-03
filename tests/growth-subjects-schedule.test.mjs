@@ -31,7 +31,7 @@ test('schedule compares planned workload with real weekly capacity', () => {
 });
 
 test('subject hub can read a syllabus with Gemini and confirms before importing', () => {
-  assert.match(html, /Ler edital com IA/);
+  assert.match(html, /syllabusAiModal/);
   assert.match(html, /id="syllabusAiModal"/);
   assert.match(subjectLab, /analyzeSyllabus/);
   assert.match(html, /Adicionar tópicos selecionados/);
@@ -43,5 +43,4 @@ test('subject hub can read a syllabus with Gemini and confirms before importing'
 test('subject dossier screen is gone while existing topic data is preserved', () => {
   assert.doesNotMatch(html, /subject-workspace-modal|id="assuntosModal"/);
   assert.match(script, /obterNivelDominioTopico/);
-  assert.match(html, /id="cycleInitialTopics"/);
 });

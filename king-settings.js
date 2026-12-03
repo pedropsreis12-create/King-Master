@@ -24,9 +24,6 @@
     move('study', 'autoReviewToggleBtn', 'autoErrorFlashcardsToggleBtn');
     const notebookColors = panel.querySelector('.notebook-color-settings');
     if (notebookColors) groups.study.append(notebookColors);
-    const hidden = document.createElement('div');
-    hidden.hidden = true; panel.append(hidden);
-    for (const id of ['autoReviewDelaySelect', 'reviewTrailIntervals']) { const node = row(document.getElementById(id)); if (node) hidden.append(node); }
     function drawStudy() {
         if (studyForm.contains(document.activeElement)) return;
         const p = appData.studentPlan || {}, mix = prefs().difficultyMix || window.KingTrainerCore.MIX, field = (label, html) => `<label>${label}${html}</label>`;

@@ -35,13 +35,13 @@
         const plano = d.studentPlan || {};
         const hoje = hojeIso();
         const proprias = [plano.examDate, plano.examDate2].filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && v >= hoje).sort();
-        const previsto = window.KingMetas?.ENEM_PREVISTO;
+        const previsto = window.KingHojeCore?.ENEM;
         const prova = proprias[0] || previsto?.dia1 || '';
         const dias = prova ? Math.max(0, Math.round((new Date(`${prova}T12:00:00`) - new Date(`${hoje}T12:00:00`)) / 86400000)) : null;
         const curso = String(plano.course || '').trim();
         const nota = String(plano.target || '').trim();
         const linha = (rotulo, valor, vazio) => `<div class="profile-goal-row"><span>${rotulo}</span><strong${valor ? '' : ' class="is-empty"'}>${esc(valor || vazio)}</strong></div>`;
-        return `<header><h3>Meu objetivo</h3><button type="button" class="profile-enem-link" onclick="showSection('metas')">Ajustar meta</button></header>
+        return `<header><h3>Meu objetivo</h3><button type="button" class="profile-enem-link" onclick="KingStudyEvolution.openProfile()">Ajustar meta</button></header>
             ${dias === null ? '' : `<div class="profile-goal-count"><strong>${dias}</strong><span>${dias === 1 ? 'dia' : 'dias'} para o ENEM<small>${esc(dataBr(prova))}${proprias[0] ? '' : ' · previsão'}</small></span></div>`}
             ${linha('Curso', curso, 'Não definido')}
             ${linha('Nota que você busca', nota, 'Não definida')}`;

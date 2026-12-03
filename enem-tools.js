@@ -107,7 +107,7 @@
         const plano = data().studentPlan || {};
         const hoje = hojeIso();
         const datas = [plano.examDate, plano.examDate2].filter(valor => /^\d{4}-\d{2}-\d{2}$/.test(valor || '') && valor >= hoje).sort();
-        const previsto = window.KingMetas?.ENEM_PREVISTO;
+        const previsto = window.KingHojeCore?.ENEM;
         const prova = datas[0] || (previsto && previsto.dia1 >= hoje ? previsto.dia1 : undefined);
         const ehPrevisao = !datas[0] && Boolean(prova);
         const dias = prova ? Math.round((new Date(`${prova}T12:00:00`) - new Date(`${hoje}T12:00:00`)) / 86400000) : null;

@@ -12,7 +12,7 @@
     }
     function exam() {
         const plan = appData.studentPlan || {}, today = dataLocalISO(), own = [plan.examDate, plan.examDate2].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && d >= today).sort()[0];
-        const date = own || window.KingMetas?.ENEM_PREVISTO?.dia1 || '';
+        const date = own || window.KingHojeCore?.ENEM?.dia1 || '';
         return { date, predicted: !own, days: date ? Math.max(0, Math.round((new Date(`${date}T12:00:00`) - new Date(`${today}T12:00:00`)) / 86400000)) : 0, plan };
     }
     function estimate() {

@@ -41,7 +41,7 @@
             if (next[1] + next[2] + next[3] !== 100) return showToast(`A soma está em ${next[1] + next[2] + next[3]}%. Ajuste para 100% e ela será salva.`, true);
             prefs().difficultyMix = next;
         }
-        saveAppData(); window.KingMetas?.render?.(); window.KingToday?.render(); showToast('Ajuste salvo.');
+        saveAppData(); window.KingHoje?.render(); showToast('Ajuste salvo.');
     });
     studyForm.addEventListener('click', event => { if (event.target.closest('[data-hours]')) { toggleSettings(); showSection('cronograma'); window.KingSchedule?.openSettings(); } });
     // Notificações

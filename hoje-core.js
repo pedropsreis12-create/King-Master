@@ -1,5 +1,5 @@
-/* Plano do dia: cronograma × checklist, pendências e resumo. Sem tela. */
-(function (root, factory) { const api = factory(); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingTodayCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+/* Tela Hoje: plano do dia (cronograma × checklist), pendências, resumo, semana e insight. Sem tela. */
+(function (root, factory) { const api = factory(); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingHojeCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
     const key = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').trim();
     const MAX_ITEMS = 8;
     /* blocks: blocos do cronograma do dia; isDone(topic): conteúdo já concluído. */
@@ -47,5 +47,31 @@
         }
         return { seconds, types, questions, hits, wrong: questions - hits, pct: questions ? Math.round(hits / questions * 100) : null, topics: Object.values(topics).sort((a, b) => b.seconds - a.seconds), errors, reviews };
     }
-    return { build, done, pending, summary, MAX_ITEMS };
+    // O Inep ainda não publicou o edital de 2027: datas previstas pelo padrão de 2026.
+    const ENEM = Object.freeze({ ano: 2027, dia1: '2027-11-07', dia2: '2027-11-14' });
+    const clockAdd = (time, minutes) => { const [h, m] = String(time).split(':').map(Number), t = h * 60 + m + (Number(minutes) || 0); return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+    const add = (iso, days) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+    /* Tempo por dia, dividido pelas matérias. */
+    function week(entries, dates) {
+        return dates.map(date => {
+            const parts = {};
+            for (const e of entries) if (e.date === date && e.seconds > 0) parts[e.subject || ''] = (parts[e.subject || ''] || 0) + e.seconds;
+            return { date, seconds: Object.values(parts).reduce((a, b) => a + b, 0), parts: Object.entries(parts).map(([subject, seconds]) => ({ subject, seconds })).sort((a, b) => b.seconds - a.seconds) };
+        });
+    }
+    /* Uma frase por dia, só com fatos dos registros. */
+    function insight({ today, history = [], faint = null, won = 0, ahead = null }) {
+        const out = [], yesterday = add(today, -1), topics = {};
+        for (const h of history) if (h.date === yesterday && h.questions > 0 && h.name) { const t = topics[h.name] ||= { q: 0, h: 0 }; t.q += h.questions; t.h += h.hits; }
+        const best = Object.entries(topics).filter(([, t]) => t.q >= 5).map(([name, t]) => ({ name, pct: Math.round(t.h / t.q * 100) })).sort((a, b) => b.pct - a.pct)[0];
+        if (best?.pct >= 70) out.push({ text: `Ontem você acertou ${best.pct}% em ${best.name}` });
+        if (faint && faint.value < 45) out.push({ text: `${faint.name} está esfriando: revise hoje`, subjectId: faint.subjectId, topicId: faint.topicId });
+        const monday = add(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7)), sum = (from, to) => history.filter(h => h.date >= from && h.date <= to).reduce((n, h) => n + h.seconds, 0);
+        const now = sum(monday, yesterday), before = sum(add(monday, -7), add(yesterday, -7)), diff = Math.round((now - before) / 3600);
+        if (now && before && diff >= 1) out.push({ text: `Você está ${diff} h à frente da semana passada` });
+        if (won) out.push({ text: `Você superou ${won} ${won === 1 ? 'erro' : 'erros'} nos últimos 7 dias` });
+        if (ahead) out.push({ text: `Você está ${ahead.extra} ${ahead.extra === 1 ? 'conteúdo' : 'conteúdos'} à frente em ${ahead.name}` });
+        return out.length ? out[Math.floor(Date.parse(`${today}T12:00:00Z`) / 86400000) % out.length] : null;
+    }
+    return { build, done, pending, summary, week, insight, clockAdd, ENEM, MAX_ITEMS };
 });

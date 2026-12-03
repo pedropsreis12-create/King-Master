@@ -1,7 +1,7 @@
 /* Menu de 5 abas, abas internas e o botão único da IA. */
 (() => {
     const GROUPS = {
-        dashboard: [['dashboard', 'Hoje'], ['cronograma', 'Cronograma'], ['agendamento', 'Agenda'], ['metas', 'Metas']],
+        dashboard: [['dashboard', 'Hoje'], ['cronograma', 'Cronograma'], ['agendamento', 'Agenda']],
         planejamento: [['planejamento', 'Matérias']],
         'question-timer': [['question-timer', 'Banco'], ['treinar', 'Treinar'], ['listas', 'Listas'], ['simulados', 'Simulados'], ['redacao', 'Redação']],
         revisoes: [['revisoes', 'Sessão do dia'], ['caderno-erros', 'Caderno de Erros'], ['mapa-memoria', 'Mapa da memória'], ['flashcards', 'Flashcards']],

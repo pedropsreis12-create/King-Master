@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261203-v6';
+const CACHE_VERSION = 'king-master-20261203-v7';
 const APP_SHELL = [
     './',
     './index.html',
@@ -24,6 +24,7 @@ const APP_SHELL = [
     './effects-performance.css',
     './enem-theme.css',
     './king-plan.css',
+    './hoje.css',
     './materias.css',
     './questoes.css',
     './erros.css',
@@ -49,7 +50,7 @@ const APP_SHELL = [
     './checklist-data.js',
     './memoria-core.js',
     './trainer-core.js',
-    './today-core.js',
+    './hoje-core.js',
     './progress-core.js',
     './study-totals-core.js',
     './study-evolution-core.js',
@@ -63,7 +64,6 @@ const APP_SHELL = [
     './estudo.js',
     './timer-olho.js',
     './enem-tools.js',
-    './metas.js',
     './profile-enem.js',
     './temas-redacao.js',
     './auto-backup.js',
@@ -84,8 +84,8 @@ const APP_SHELL = [
     './erros.js',
     './questoes.js',
     './revisoes.js',
+    './hoje.js',
     './exam-import.js',
-    './today.js',
     './progress.js',
     './king-settings.js',
     './king-nav.js',

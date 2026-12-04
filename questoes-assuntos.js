@@ -396,6 +396,83 @@
             }),
         } },
     };
+    // Vocabulário extra, tirado de questões que ficavam sem assunto (auditoria de dez/2026).
+    const EXTRA = {
+        historia: {
+            'antiguidade.prehistoria': 'paleolitic neolitic homo sapiens cro-magnon nomade cacador coletor rupestre fossil hominideo sambaqui',
+            'antiguidade.oriente': 'farao faraos piramide hieroglif cuneiforme sumeri babilon zigurate nilo eufrates',
+            'antiguidade.grecia': 'socrates platao aristoteles pericles alexandre helenistic homero clistenes solon',
+            'antiguidade.roma': 'cesar augusto senado gladiador tribuno legioes plebe patricios',
+            'medieval.feudalismo': 'feudos corveia talha banalidade gleba cavaleiro nobreza suseranos',
+            'medieval.igreja': 'cruzadas heresia herege monge mosteiro papado cisma templari',
+            'medieval.islam': 'maome meca medina alcorao califa justiniano bizancio',
+            'medieval.baixa': 'peste corporacoes oficio guildas feiras hansa',
+            'moderna.navegacoes': 'especiaria indias vasco gama ultramar caravela tordesilhas magalhaes',
+            'moderna.renascimento': 'michelangelo rafael maquiavel mecenas antropocentr',
+            'moderna.reformas': 'luteran calvinis anglican henrique indulgencia jesuita trento predestinacao',
+            'moderna.absolutismo': 'hobbes bossuet gloriosa stuart cromwell puritana tudor colbert metalismo',
+            'moderna.iluminismo': 'rousseau locke diderot liberalismo fisiocrat',
+            'contemporanea.revfrancesa': 'robespierre jacobinos sans-culottes girondinos bonaparte',
+            'contemporanea.revindustrial': 'maquina vapor tecelagem manufatura luddit',
+            'contemporanea.imperialismo': 'neocolonial partilha darwinismo civilizadora',
+            'contemporanea.primeiraguerra': 'versalhes entente sarajevo trincheira',
+            'contemporanea.revrussa': 'czar czarismo menchevique soviete stalinismo trotsky quinquenais kerensky',
+            'contemporanea.totalitarismos': 'roosevelt weimar franquismo salazar fuhrer',
+            'contemporanea.segundaguerra': 'pearl harbor hiroshima nagasaki aliados normandia',
+            'contemporanea.guerrafria': 'marshall otan varsovia coreia macartismo sputnik',
+            'contemporanea.descolonizacao': 'pan-africanismo argelia angola mocambique bandung',
+            'contemporanea.atual': 'neoliberalismo taliba al-qaeda bin laden',
+            'america.precolombianos': 'tenochtitlan cuzco quechua nahuatl',
+            'america.colonizacao': 'vice-reinado criollo chapetones puritanos peregrinos',
+            'america.independencias': 'jefferson washington 1776 libertador',
+            'america.latina': 'allende fidel castro guevara sandinista zapata',
+            'colonia.indigenas': 'jesuitas catequese tupinamba guarani',
+            'colonia.economia': 'bandeirantes bandeiras drogas pecuaria',
+            'colonia.escravidao': 'senzala zumbi cativo',
+            'imperio.independencia': 'fico bonifacio',
+            'imperio.regencia': 'confederacao equador abdicacao feijo',
+            'imperio.segundoreinado': 'conciliacao parlamentarismo maua',
+            'imperio.abolicao': 'nabuco',
+            'republica.velha': 'governadores taubate encilhamento',
+            'republica.vargas': 'getulista trabalhismo integralismo integralista intentona',
+            'republica.democratica': 'desenvolvimentismo metas',
+            'republica.ditadura': 'medici geisel figueiredo anistia guerrilha',
+            'republica.novarepublica': 'sarney cardoso lula',
+        },
+        geografia: {
+            'cartografia.escala': 'paralelo hemisferio greenwich tropico',
+            'cartografia.projecoes': 'planisferio isolinha',
+            'fisica.relevo': 'geomorfolog depressao montanha cordilheira dobramento escudo sedimentar',
+            'fisica.clima': 'pluviometric climograma semiarido equatorial temperado',
+            'fisica.hidrografia': 'fluvial lago irrigacao hidricos represa',
+            'fisica.biomas': 'mangue manguezal araucaria tundra taiga savana estepe',
+            'fisica.solos': 'lixiviacao fertilidade latossolo',
+            'ambiente.problemas': 'acida ilha de calor inversao desertificacao lixao aterro esgoto saneamento',
+            'ambiente.clima': 'gases ipcc cop',
+            'ambiente.conservacao': 'reciclagem agenda eco-92 rio+20',
+            'humana.populacao': 'fecundidade expectativa demografica pnad censo idosos',
+            'humana.migracoes': 'imigrante emigr diaspora',
+            'humana.urbanizacao': 'conurbacao megalopole gentrificacao metropoliz',
+            'agrario.agro': 'pecuaria mecanizacao agroindustria familiar',
+            'agrario.questao': 'mst grilagem posseiro fundiaria boia-fria',
+            'economia.industria': 'tecnopolo desconcentracao terceirizacao automacao',
+            'economia.energia': 'carvao nuclear biocombustivel etanol gas',
+            'economia.transportes': 'porto portos aeroporto telecomunic modal',
+            'economia.globalizacao': 'nafta transnacional apec fmi exportacao importacao',
+            'geopolitica.conflitos': 'separatis nacionalis etnic curdo bascos catalunha xiita sunita siria afeganistao iraque',
+            'geopolitica.ordem': 'hegemonia unipolar superpotencia',
+            'regional.regioes': 'sertao agreste meio-norte',
+        },
+        matematica: {
+            'aritmetica.porcentagem': 'preco precos reais custo custa pagar pagou valor desconto',
+            'aritmetica.razao': 'densidade consumo velocidade rendimento por hora',
+            'aritmetica.medidas': 'capacidade comprimento distancia massa peso',
+            'aritmetica.numeros': 'resto par impar calculadora operacao',
+            'algebra.equacoes': 'incognita raiz raizes',
+            'algebra.funcoes': 'crescente decrescente eixo varia variacao',
+        },
+    };
+    // Só ajuda a escolher o subtema; a escolha da matéria usa apenas a lista original.
     // Palavras genéricas de frases como "regra de três" não contam (aparecem em qualquer texto).
     const GENERICAS = new Set(['de', 'da', 'do', 'dos', 'das', 'e', 'a', 'o', 'com', 'entre', 'tres', 'segundo', 'sistema', 'obra', 'plano', 'pontos', 'termo', 'padrao', 'campo', 'base', 'carga', 'social', 'texto', 'regiao', 'reacao', 'quimica', 'mundial', 'guerra', 'revolucao', 'geral', 'grafico', 'funcao', 'media', 'energia', 'imagem', 'vista', 'teoria', 'idade', 'alta', 'baixa', 'brasil']);
     const norm = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -410,11 +487,11 @@
         const todas = [];
         // Palavra que aparece em mais de um subtema da disciplina não decide sozinha (ex.: "república").
         const usos = new Map();
-        const subs = Object.entries(disc.temas).flatMap(([t, tema]) => Object.entries(tema.subs).map(([s, [, p]]) => [t, s, p]));
+        const subs = Object.entries(disc.temas).flatMap(([t, tema]) => Object.entries(tema.subs).map(([s, [, p]]) => [t, s, `${p} ${EXTRA[d]?.[`${t}.${s}`] || ''}`, p]));
         for (const [, , p] of subs) new Set(norm(p).split(/\s+/)).forEach(w => usos.set(w, (usos.get(w) || 0) + 1));
-        for (const [t, s, p] of subs) {
+        for (const [t, s, p, original] of subs) {
             REGEX[`${d}.${t}.${s}`] = regex(norm(p).split(/\s+/).filter(w => usos.get(w) === 1).join(' '));
-            todas.push(p);
+            todas.push(original);
         }
         REGEX_DISC[d] = regex(todas.join(' '));
     }
@@ -467,6 +544,34 @@
         }
         return tema ? `${tema}.` : '';
     }
+    // Assunto sempre completo ("tema.sub"), nunca "tema." nem vazio.
+    // A dica (tags da prova) escolhe o tema; o texto escolhe o subtema dentro dele.
+    // Sem nenhuma palavra de subtema, usa o subtema geral do tema (o primeiro da lista, ou PADRAO_SUB).
+    const PADRAO_SUB = {};
+    function subtemaCompleto(disc, texto, dica = '', info = {}) {
+        const temas = DISCIPLINAS[disc]?.temas || {}, ids = Object.keys(temas);
+        if (!ids.length) return '';
+        const daDica = dica ? subtema(disc, dica) : '';
+        if (daDica && !daDica.endsWith('.')) return daDica;
+        const apelidos = APELIDOS_TEMA[disc] || {}, d = norm(dica);
+        const daDicaTodos = dica ? ids.filter(tId => temNome(d, temas[tId].nome) || (apelidos[tId] || []).some(a => d.includes(a))) : [];
+        const doTexto = subtema(disc, texto, 1), tema = (daDica || doTexto).split('.')[0];
+        const permitidos = daDicaTodos.length ? daDicaTodos : tema ? [tema] : [];
+        if (doTexto && !doTexto.endsWith('.') && (!permitidos.length || permitidos.includes(doTexto.split('.')[0]))) return doTexto;
+        const t = norm(`${texto} ${dica}`);
+        const melhorEm = lista => {
+            let melhor = '', pontos = 0;
+            for (const tId of lista) for (const [sId, [nome]] of Object.entries(temas[tId].subs)) {
+                const n = contar(t, REGEX[`${disc}.${tId}.${sId}`]) + (temNome(t, nome) ? 5 : 0);
+                if (n > pontos) { melhor = `${tId}.${sId}`; pontos = n; }
+            }
+            return melhor;
+        };
+        const geral = tId => (info.geral = true, `${tId}.${PADRAO_SUB[disc]?.[tId] || Object.keys(temas[tId].subs)[0]}`);
+        // As etiquetas da prova às vezes erram o período: sem pista nos temas delas, procura em todos.
+        if (permitidos.length) return melhorEm(permitidos) || melhorEm(ids) || geral(tema && temas[tema] ? tema : permitidos[0]);
+        return melhorEm(ids) || geral(PADRAO_SUB[disc]?.[''] || ids[0]);
+    }
     // Melhor disciplina dentro de uma área (ou entre as dadas) para um texto.
     function disciplina(texto, candidatas) {
         const t = norm(texto);
@@ -480,5 +585,5 @@
     const nomeSub = (disc, chave) => { const [t, s] = String(chave || '').split('.'); return DISCIPLINAS[disc]?.temas[t]?.subs[s]?.[0] || ''; };
     const nomeTema = (disc, chave) => DISCIPLINAS[disc]?.temas[String(chave || '').split('.')[0]]?.nome || '';
 
-    raiz.KingQuestoesAssuntos = Object.freeze({ DISCIPLINAS, norm, subtema, disciplina, discDaArea, areaEnem, nomeSub, nomeTema });
+    raiz.KingQuestoesAssuntos = Object.freeze({ DISCIPLINAS, norm, subtema, subtemaCompleto, disciplina, discDaArea, areaEnem, nomeSub, nomeTema });
 })(typeof window !== 'undefined' ? window : globalThis);

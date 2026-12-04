@@ -54,6 +54,9 @@ function guardar(disc, fonte, ref, sub, dif, prova, ano, img) {
     d.q.push([fonte, ref, sub, dif, p, ano, img ? 1 : 0]);
 }
 const DIF = { 'Fácil': 1, 'Médio': 2, 'Difícil': 3 };
+// Questões sem nenhuma pista de subtema caem no subtema geral do tema; o total aparece no fim.
+const semPista = {};
+function assunto(disc, texto, dica) { const info = {}, sub = A.subtemaCompleto(disc, texto, dica, info); if (info.geral) semPista[disc] = (semPista[disc] || 0) + 1; return sub; }
 
 // ----- ENEM -----
 const PADRAO = { linguagens: 'portugues', humanas: 'historia', natureza: 'biologia', matematica: 'matematica' };
@@ -85,9 +88,10 @@ for (const exame of exames) {
         if (area === 'linguagens' && q.language) disc = q.language === 'ingles' ? 'ingles' : 'espanhol';
         else {
             const r = A.disciplina(q.texto, A.discDaArea(area).filter(d => !['ingles', 'espanhol'].includes(d)));
-            disc = r.pontos >= 2 ? r.disc : (area === 'linguagens' || area === 'matematica' ? PADRAO[area] : r.disc || PADRAO[area]);
+            // Em Matemática uma pista basta (ex.: "mediana" leva para Estatística, "planificação" para Geometria).
+            disc = r.pontos >= 2 || (area === 'matematica' && r.pontos >= 1) ? r.disc : (area === 'linguagens' || area === 'matematica' ? PADRAO[area] : r.disc || PADRAO[area]);
         }
-        guardar(disc, 0, `${ano}-${q.index}${q.language ? `-${q.language}` : ''}`, A.subtema(disc, q.texto), 0, 'ENEM', ano, q.img);
+        guardar(disc, 0, `${ano}-${q.index}${q.language ? `-${q.language}` : ''}`, assunto(disc, q.texto), 0, 'ENEM', ano, q.img);
         totalEnem++;
     }
     console.log('ENEM', ano, questoes.length);
@@ -103,13 +107,16 @@ const vest = await emCache('vestibular.json', async () => {
             const alt = o.alternatives || {};
             const q = String(o.question || '');
             linhas.push({ i: row_idx, s: o.subject, t: o.tags, d: o.dificuldade, p: o.titulo, n: ['A', 'B', 'C', 'D', 'E'].filter(k => alt[k]).length,
-                img: /<img|https?:\/\/\S+\.(png|jpe?g|gif)/i.test(q), fig: /\b(figura|imagem|charge|tirinha|mapa)\b/i.test(q), texto: q.slice(0, 600) });
+                img: /<img|https?:\/\/\S+\.(png|jpe?g|gif)/i.test(q), fig: /\b(figura|imagem|charge|tirinha|mapa)\b/i.test(q), texto: `${q.slice(0, 1500)} ${Object.values(alt).join(" ")}`.slice(0, 2500) });
         }
         if (offset % 2000 === 0) console.log('vestibulares', offset);
     }
     return linhas;
 });
 const MATERIA_VEST = { 'História': 'historia', 'Geografia': 'geografia' };
+// Conferência manual de uma amostra de 200 questões (dez/2026): erro de 2%, abaixo do limite de 10% para reclassificar tudo.
+// Estas estavam na matéria errada; null tira do banco (não é História nem Geografia).
+const CORRECAO_VEST = { 9174: 'historia', 9127: 'historia', 6808: 'historia', 8123: null };
 // Instituição a partir do título da prova ("UECE 2° Fase 2° Dia 2012 - Questão" -> "UECE").
 function instituicao(titulo) {
     const t = String(titulo || '').replace(/\s*-\s*Quest[aã]o.*$/i, '').replace(/\s*\([^)]*\)/g, ' ').replace(/\s{3,}/g, '  ').trim();
@@ -117,7 +124,7 @@ function instituicao(titulo) {
 }
 let totalVest = 0;
 for (const v of vest) {
-    const disc = MATERIA_VEST[v.s];
+    const disc = v.i in CORRECAO_VEST ? CORRECAO_VEST[v.i] : MATERIA_VEST[v.s];
     if (!disc || v.n < 4 || (v.fig && !v.img)) continue;
     const prova = instituicao(v.p) || 'Vestibular';
     const ano = Number((String(v.p).match(/(?:19|20)\d\d/) || [0])[0]);
@@ -125,7 +132,7 @@ for (const v of vest) {
     if (prova === 'ENEM' && ano >= 2009) continue;
     let tags = [];
     try { tags = JSON.parse(String(v.t || '[]').replace(/'/g, '"')); } catch { tags = [String(v.t || '')]; }
-    const sub = A.subtema(disc, tags.join(' ; ')) || A.subtema(disc, v.texto || '', 2);
+    const sub = assunto(disc, v.texto || '', tags.join(' ; '));
     guardar(disc, 1, v.i, sub, DIF[v.d] || 0, prova, ano, v.img);
     totalVest++;
 }
@@ -150,10 +157,11 @@ for (const b of bluex) {
     if (!opcoes || b.tipo !== 'string' || b.n < 4) continue;
     const disc = opcoes.length === 1 ? opcoes[0] : (A.disciplina(b.texto, opcoes).pontos >= 2 ? A.disciplina(b.texto, opcoes).disc : opcoes[0]);
     const [inst, ano] = String(b.id).split('_');
-    guardar(disc, 2, b.i, A.subtema(disc, b.texto), 0, inst === 'USP' ? 'FUVEST' : inst, Number(ano), b.img);
+    guardar(disc, 2, b.i, assunto(disc, b.texto), 0, inst === 'USP' ? 'FUVEST' : inst, Number(ano), b.img);
     totalBluex++;
 }
 console.log('bluex', totalBluex);
+console.log('sem pista de subtema', semPista);
 
 // ----- Grava -----
 const SAIDA = path.join(RAIZ, 'dados', 'questoes');

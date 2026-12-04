@@ -136,6 +136,8 @@ function criarMensagemVisualIa(role, text, timestamp, acaoDisponivel = '') {
         confirmar.textContent = estadoIaQg.pendente?.type === 'delete-subject' ? 'Confirmar exclusão' : 'Aplicar alterações';
         confirmar.onclick = () => confirmarAcaoIa(true);
         acoes.append(cancelar, confirmar);
+        const previa = estadoIaQg.pendente?.type === 'tool-batch' ? previaCronogramaIa() : null;
+        if (previa?.ok && window.KingCronograma?.gridHtml) artigo.appendChild(criarPreviaCronogramaIa(previa));
         artigo.appendChild(acoes);
     } else if (acaoDisponivel === 'desfazer') {
         const acoes = document.createElement('div');
@@ -146,6 +148,23 @@ function criarMensagemVisualIa(role, text, timestamp, acaoDisponivel = '') {
         artigo.appendChild(acoes);
     }
     return artigo;
+}
+
+/* Antes e depois na grade do Cronograma: só os dias que mudam; os blocos alterados ficam destacados. */
+function criarPreviaCronogramaIa(previa) {
+    const C = window.KingCronogramaCore, mudou = new Set(), caixa = document.createElement('div');
+    for (const bloco of previa.after) if (previa.changed.has(String(bloco.id))) mudou.add(Number(bloco.day));
+    for (const bloco of previa.gone) mudou.add(Number(bloco.day));
+    const dias = [...mudou].sort();
+    caixa.className = 'ai-qg-cr';
+    const grade = (titulo, lista, opcoes) => `<figure><figcaption>${titulo}</figcaption><div class="ai-qg-cr-scroll">${window.KingCronograma.gridHtml(lista, { weekKey: previa.weekKey, still: true, days: dias.length ? dias : undefined, ...opcoes })}</div></figure>`;
+    const antesMudou = new Set(previa.before.filter(b => previa.gone.includes(b) || previa.after.some(a => String(a.tpl || a.id) === String(b.tpl || b.id) && previa.changed.has(String(a.id)))).map(b => String(b.id)));
+    caixa.innerHTML = `<p class="ai-qg-cr-title">Prévia do cronograma · semana de ${C.fromIso(previa.weekKey).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}</p>`
+        + grade('Antes', previa.before, { changed: antesMudou, old: true })
+        + grade('Depois', previa.after, { changed: previa.changed, gone: previa.gone })
+        + (previa.warnings.length ? `<p class="ai-qg-cr-warn">${previa.warnings.map(texto => window.KingUI?.esc ? window.KingUI.esc(texto) : texto).join('<br>')}</p>` : '');
+    window.KingBase?.hydrate?.(caixa);
+    return caixa;
 }
 
 function renderizarConversaIa() {
@@ -361,7 +380,8 @@ function contextoGeminiIa(pedido = '') {
         simuladosRecentes: /simulad|quest|desempenho|pior/.test(pedidoNormal) ? [...(appData.simuladosItems || [])].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 3).map(item => ({ titulo: item.title, data: item.date, acertos: item.acertos, total: item.total })) : [],
         evidenciasAcademicas: window.KingAcademicContext?.build(appData, pedido, hoje) || {},
         recorte: 'Contexto compacto para responder rápido: até 20 matérias (priorizando as citadas), 12 tópicos por matéria, 6 sessões, 10 revisões e 10 compromissos. Zero questões significa ausência de avaliação, não dificuldade comprovada.',
-        visual: { modo: appData.visualMode || 'classic' }
+        visual: { modo: appData.visualMode || 'classic' },
+        cronograma: window.KingCronogramaIa?.context(appData.studySchedule, materias, hoje) || null
     };
 }
 
@@ -370,6 +390,11 @@ function resultadoFerramentaIa(message, extra = {}) {
 }
 
 function executarFerramentaGeminiIaImediata(nome, args = {}) {
+    if (ehFerramentaCronogramaIa(nome)) {
+        const resultado = window.KingCronogramaIa.apply(appData.studySchedule, appData.cycleItems || [], nome, args, dataLocalISO(new Date()));
+        if (resultado.ok) try { window.KingCronograma?.render?.(); } catch (_) {}
+        return resultado.ok ? resultadoFerramentaIa(resultado.message, { section: 'cronograma' }) : resultado;
+    }
     const texto = chave => limparTextoIa(args?.[chave] ?? '', chave === 'bio' ? 190 : 100);
     if (nome === 'consultar_progresso') return resultadoFerramentaIa(resumoProgressoIa(), { data: contextoGeminiIa() });
     if (nome === 'listar_materias') return resultadoFerramentaIa(appData.cycleItems.length ? `Matérias: ${appData.cycleItems.map(item => item.subject).join(', ')}.` : 'Nenhuma matéria cadastrada.', { subjects: contextoGeminiIa().materias });
@@ -508,17 +533,31 @@ function executarFerramentaGeminiIaImediata(nome, args = {}) {
 const FERRAMENTAS_IA_COM_CONFIRMACAO = new Set([
     'adicionar_materia', 'adicionar_topico', 'adicionar_topicos', 'concluir_topico',
     'agendar_estudo', 'criar_revisao', 'preparar_cronometro', 'definir_meta_diaria',
-    'atualizar_perfil', 'alterar_visual'
+    'atualizar_perfil', 'alterar_visual',
+    'editar_bloco', 'mover_bloco', 'trocar_materia', 'copiar_semana', 'aplicar_semana_modelo'
 ]);
 
 const ROTULOS_FERRAMENTAS_IA = {
     adicionar_materia: 'adicionar matéria', adicionar_topico: 'adicionar tópico', adicionar_topicos: 'adicionar tópicos',
     concluir_topico: 'concluir tópico', agendar_estudo: 'agendar estudo', criar_revisao: 'criar revisão',
     preparar_cronometro: 'preparar cronômetro', definir_meta_diaria: 'alterar meta diária',
-    atualizar_perfil: 'atualizar perfil', alterar_visual: 'alterar visual'
+    atualizar_perfil: 'atualizar perfil', alterar_visual: 'alterar visual',
+    ...(window.KingCronogramaIa?.LABELS || {})
 };
+const ehFerramentaCronogramaIa = nome => Boolean(window.KingCronogramaIa?.TOOLS.includes(nome));
+/* Simula no cronograma as ações de cronograma já preparadas + a nova (prévia de antes e depois). */
+function previaCronogramaIa(extra = null) {
+    const acoes = (estadoIaQg.pendente?.actions || []).filter(item => ehFerramentaCronogramaIa(item.name));
+    if (extra) acoes.push(extra);
+    if (!acoes.length || !window.KingCronogramaIa) return null;
+    return window.KingCronogramaIa.preview(appData.studySchedule, appData.cycleItems || [], acoes, dataLocalISO(new Date()));
+}
 
 function validarFerramentaGeminiIa(nome, args = {}) {
+    if (ehFerramentaCronogramaIa(nome)) {
+        const previa = previaCronogramaIa({ name: nome, args });
+        return previa?.ok ? '' : (previa?.error || 'O cronograma não está disponível.');
+    }
     const texto = (chave, limite = 100) => limparTextoIa(args?.[chave] ?? '', limite);
     const materiaAtualOuPlanejada = termo => {
         const atual = encontrarMateriaIa(termo);
@@ -563,7 +602,8 @@ function executarFerramentaGeminiIa(nome, args = {}) {
         estadoIaQg.pendente.actions.push({ name: nome, args: JSON.parse(JSON.stringify(args || {})), signature: assinatura });
     }
     const quantidade = estadoIaQg.pendente.actions.length;
-    return resultadoFerramentaIa(`${ROTULOS_FERRAMENTAS_IA[nome] || 'alteração'} preparada. Revise e confirme para aplicar.`, {
+    const avisos = ehFerramentaCronogramaIa(nome) ? (previaCronogramaIa()?.warnings || []) : [];
+    return resultadoFerramentaIa(`${ROTULOS_FERRAMENTAS_IA[nome] || 'alteração'} preparada. A prévia aparece na grade; revise e confirme para aplicar.${avisos.length ? ` Atenção: ${avisos.join(' ')}` : ''}`, {
         requiresConfirmation: true, pendingCount: quantidade
     });
 }
@@ -873,6 +913,7 @@ function atualizarInterfaceCompletaIa() {
         'renderizarSimulados', 'renderizarRedacoes', 'updateDashboardStats'
     ];
     funcoes.forEach(nome => { try { if (typeof window[nome] === 'function') window[nome](); } catch (_) {} });
+    try { window.KingCronograma?.render?.(); } catch (_) {}
 }
 
 function desfazerUltimaAcaoIa() {

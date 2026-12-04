@@ -42,6 +42,13 @@ html .ai-qg-panel.wide { width: min(960px, 100%); }
 .ai-qg-message-action button { min-height: 44px; padding: 0 18px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--qg-up); color: var(--text-main); font-size: .92rem; font-weight: 600; cursor: pointer; }
 .ai-qg-message-action button.go { border-color: transparent; background: var(--accent-color); color: var(--accent-on-solid); }
 .ai-qg-message-action button.danger { border-color: var(--bad); background: transparent; color: var(--bad); }
+/* Prévia do cronograma (antes e depois) */
+.ai-qg-cr { display: grid; gap: 10px; margin-top: 4px; }
+.ai-qg-cr-title { margin: 0; font-weight: 700; font-size: .92rem; }
+.ai-qg-cr figure { margin: 0; display: grid; gap: 6px; }
+.ai-qg-cr figcaption { color: var(--text-muted); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.ai-qg-cr-scroll { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg); padding: 6px; }
+.ai-qg-cr-warn { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--hover-bg); color: var(--text-main); font-size: .86rem; }
 /* Começo */
 .ia-start { display: grid; gap: 22px; margin-block: auto; padding-block: 8px; }
 .ia-start h2 { margin: 0; font-size: 1.6rem; line-height: 1.2; }

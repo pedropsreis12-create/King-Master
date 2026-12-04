@@ -251,7 +251,8 @@
 .cr-done [data-ph], .cr-done svg { width: 13px; height: 13px; }
 
 /* Prévia da IA: blocos que mudam ficam destacados. */
-.cr-grid.still { --ppm: .6px; min-width: 620px; grid-template-columns: 40px repeat(7, minmax(80px, 1fr)); }
+.cr-grid.still { --ppm: .6px; min-width: 0; grid-template-columns: 40px repeat(var(--cols, 7), minmax(80px, 1fr)); }
+.cr-block.was { opacity: .55; border-style: dashed; }
 .cr-grid.still .cr-block { cursor: default; }
 .cr-grid.still .cr-bt em, .cr-grid.still .cr-bi { display: none; }
 .cr-block.hot { box-shadow: 0 0 0 3px var(--accent-color); z-index: 2; }

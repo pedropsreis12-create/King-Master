@@ -26,9 +26,9 @@
         const to = Math.max(17 * 60, ...ends.map(m => Math.ceil(m / 60) * 60));
         return { from, to };
     }
-    function blockHtml(b, from, { changed, still } = {}) {
+    function blockHtml(b, from, { changed, still, old } = {}) {
         const subject = subjectOf(b.subjectId), topic = subject && b.type !== 'redacao' ? nextTopic(subject) : null, stop = C.end(b);
-        const cls = ['cr-block', `t-${b.type}`, b.status === 'completed' ? 'ok' : '', b.duration < 60 ? 'short' : '', changed?.has(String(b.id)) ? 'hot' : ''].filter(Boolean).join(' ');
+        const cls = ['cr-block', `t-${b.type}`, b.status === 'completed' ? 'ok' : '', b.duration < 60 ? 'short' : '', changed?.has(String(b.id)) ? (old ? 'was' : 'hot') : ''].filter(Boolean).join(' ');
         const when = `${b.start}–${C.toClock(stop)}`;
         return `<div class="${cls}" data-id="${esc(b.id)}" style="--top:${C.toMinutes(b.start) - from};--dur:${b.duration}" ${color(subject)} ${still ? '' : 'tabindex="0" role="button"'} aria-label="${esc(`${nameOf(b)}, ${when}`)}">
             <span class="cr-bi">${subject ? B.icon(subject.subject, 26) : B.ph('arrows-clockwise')}</span>
@@ -36,15 +36,16 @@
             ${still ? '' : '<span class="cr-grip" data-grip aria-hidden="true"></span>'}${b.status === 'completed' ? `<span class="cr-done">${B.ph('check')}</span>` : ''}</div>`;
     }
     // Também usada na prévia da IA (still = sem arrastar; changed = destacados).
-    function gridHtml(list, { weekKey = state.week, changed, still = false, gone = [] } = {}) {
+    // days: só alguns dias (a prévia mostra só os que mudam); old: lista "antes" (alterados ficam tracejados).
+    function gridHtml(list, { weekKey = state.week, changed, still = false, gone = [], days: only = [1, 2, 3, 4, 5, 6, 7], old = false } = {}) {
         const { from, to } = range(list), now = today(), hours = [];
         for (let m = from; m < to; m += 60) hours.push(`<span style="--top:${m - from}">${String(m / 60).padStart(2, '0')}:00</span>`);
-        const days = [1, 2, 3, 4, 5, 6, 7].map(day => {
+        const days = only.map(day => {
             const date = C.dateOf(weekKey, day), mine = list.filter(b => Number(b.day) === day);
             const lost = gone.filter(b => Number(b.day) === day).map(b => `<div class="cr-block gone" style="--top:${C.toMinutes(b.start) - from};--dur:${b.duration}" ${color(subjectOf(b.subjectId))}><span class="cr-bt"><b>${esc(nameOf(b))}</b><small>sai</small></span></div>`).join('');
-            return `<div class="cr-day${date === now ? ' now' : ''}${day === state.day ? ' sel' : ''}${day === 7 ? ' sun' : ''}" data-day="${day}"><header><span>${DAY_SHORT[day - 1]}</span><b>${Number(date.slice(8))}</b></header><div class="cr-col" data-day="${day}">${mine.map(b => blockHtml(b, from, { changed, still })).join('')}${lost}</div></div>`;
+            return `<div class="cr-day${date === now ? ' now' : ''}${day === state.day ? ' sel' : ''}${day === 7 ? ' sun' : ''}" data-day="${day}"><header><span>${DAY_SHORT[day - 1]}</span><b>${Number(date.slice(8))}</b></header><div class="cr-col" data-day="${day}">${mine.map(b => blockHtml(b, from, { changed, still, old })).join('')}${lost}</div></div>`;
         }).join('');
-        return `<div class="cr-grid${still ? ' still' : ''}" style="--span:${to - from}" data-from="${from}"><div class="cr-times"><header></header><div class="cr-tcol">${hours.join('')}</div></div>${days}</div>`;
+        return `<div class="cr-grid${still ? ' still' : ''}" style="--span:${to - from};--cols:${only.length}" data-from="${from}"><div class="cr-times"><header></header><div class="cr-tcol">${hours.join('')}</div></div>${days}</div>`;
     }
     function sideHtml(list) {
         const planned = C.minutesBySubject(list), subjects = appData.cycleItems || [];

@@ -20,6 +20,7 @@ const APP_SHELL = [
     './auth-warmup.js',
     './timer-recovery.js',
     './cronograma-core.js',
+    './cronograma-ia.js',
     './flashcards-core.js',
     './mock-exam-core.js',
     './practice-core.js',

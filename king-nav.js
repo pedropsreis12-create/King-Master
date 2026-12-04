@@ -88,7 +88,7 @@
         planejamento: [['Ler edital', () => window.KingSubjectLab.openSyllabus()]],
         treinar: [['Importar prova em PDF', () => window.KingExamImport.open()]],
         'question-timer': [['Importar prova em PDF', () => window.KingExamImport.open()]],
-        flashcards: [['Criar flashcards', () => document.getElementById('flashGenerateOpen').click()]],
+        flashcards: [['Criar flashcard', () => window.KingFlashcards?.create()]],
         simulados: [['Criar simulado', () => window.KingMockExams.openSetup()]],
         redacao: [['Criar temas', () => document.querySelector('[data-gerar-temas]')?.click()]]
     };

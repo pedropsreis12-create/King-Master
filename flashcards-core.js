@@ -1,5 +1,6 @@
-/* SM-2: https://super-memory.org/archive/english/ol/sm2.htm
- * Conteúdo, estado de memorização e histórico são guardados separadamente.
+/* Flashcards: FSRS-5, baralhos automáticos por conteúdo, fila do dia e migração do SM-2. Sem tela.
+ * FSRS: https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm
+ * Conteúdo do cartão, estado de memória e histórico ficam separados (cards, states, reviews).
  */
 (function (root, factory) {
     const api = factory();
@@ -7,11 +8,81 @@
     root.KingFlashcardsCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     const DAY = 86400000;
-    const QUALITY = { again: 0, hard: 3, good: 4, easy: 5 };
     const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-    const key = value => text(value, 500).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+    const key = value => text(value, 500).normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR');
+    const plain = value => key(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const validDate = value => Number.isFinite(Number(value)) && Number(value) > 0;
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    const iso = time => { const d = new Date(time); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
+    /* ---------- FSRS-5 (pesos padrão) ---------- */
+    const W = [0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345, 1.4604, 0.0046, 1.54575, 0.1192, 1.01925, 1.9395, 0.11, 0.29605, 2.2698, 0.2315, 2.9898, 0.51655, 0.6621];
+    const DECAY = -0.5, FACTOR = 19 / 81, MAX_DAYS = 3650, AGAIN_MINUTES = 10;
+    const GRADE = { again: 1, hard: 2, good: 3, easy: 4 };
+    const STUBBORN = 4, NEW_PER_DAY = 15, CLEANUP = 60, RETENTION = 0.9, SECONDS_PER_CARD = 20;
+    const retrievability = (days, s) => Math.pow(1 + FACTOR * Math.max(0, days) / Math.max(0.01, s), DECAY);
+    const interval = (s, retention = RETENTION) => s / FACTOR * (Math.pow(retention, 1 / DECAY) - 1);
+    const initS = g => Math.max(0.1, W[g - 1]);
+    const initD = g => clamp(W[4] - Math.exp(W[5] * (g - 1)) + 1, 1, 10);
+    function nextD(d, g) {
+        const damped = d + (-W[6] * (g - 3)) * (10 - d) / 9;
+        return clamp(W[7] * initD(4) + (1 - W[7]) * damped, 1, 10);
+    }
+    function recallS(d, s, r, g) {
+        const hard = g === 2 ? W[15] : 1, easy = g === 4 ? W[16] : 1;
+        return s * (1 + Math.exp(W[8]) * (11 - d) * Math.pow(s, -W[9]) * (Math.exp(W[10] * (1 - r)) - 1) * hard * easy);
+    }
+    const forgetS = (d, s, r) => Math.min(s, W[11] * Math.pow(d, -W[12]) * (Math.pow(s + 1, W[13]) - 1) * Math.exp(W[14] * (1 - r)));
+    const shortS = (s, g) => s * Math.exp(W[17] * (g - 3 + W[18]));
+    const isNew = state => !state || !validDate(state.lastReviewedAt) || !(Number(state.s) > 0);
+    const stubborn = state => (Number(state?.misses) || 0) >= STUBBORN;
+
+    /* Estado depois de uma resposta. Errou: volta em 10 min. Acertou: o intervalo da meta de lembrança. */
+    function review(previous, rating, now = Date.now(), { retention = RETENTION } = {}) {
+        if (!Object.hasOwn(GRADE, rating)) throw new Error('Resultado de revisão inválido.');
+        const g = GRADE[rating], prev = previous || {}, fresh = isNew(prev);
+        let s, d;
+        if (fresh) { s = initS(g); d = initD(g); }
+        else {
+            const elapsed = (now - Number(prev.lastReviewedAt)) / DAY, oldS = Number(prev.s), oldD = clamp(Number(prev.d) || 5, 1, 10);
+            d = nextD(oldD, g);
+            if (elapsed < 1) s = shortS(oldS, g);
+            else { const r = retrievability(elapsed, oldS); s = g === 1 ? forgetS(oldD, oldS, r) : recallS(oldD, oldS, r, g); }
+        }
+        s = clamp(s, 0.1, 36500);
+        const days = g === 1 ? AGAIN_MINUTES / 1440 : clamp(Math.round(interval(s, clamp(Number(retention) || RETENTION, 0.8, 0.95))), 1, MAX_DAYS);
+        return {
+            fsrs: 5, s: Math.round(s * 10000) / 10000, d: Math.round(d * 10000) / 10000,
+            intervalDays: days, dueAt: now + Math.round(days * DAY), lastReviewedAt: now, lastRating: rating,
+            firstOn: fresh ? iso(now) : prev.firstOn || '',
+            reps: (Number(prev.reps ?? prev.repetitions) || 0) + 1,
+            lapses: (Number(prev.lapses) || 0) + (g === 1 && !fresh ? 1 : 0),
+            misses: (Number(prev.misses) || 0) + (g === 1 ? 1 : 0),
+            successes: (Number(prev.successes) || 0) + (g > 1 ? 1 : 0)
+        };
+    }
+
+    /* SM-2 → FSRS. O intervalo vira a estabilidade (na meta de 90% os dois coincidem) e a facilidade vira a dificuldade.
+       A data marcada continua a mesma, para nada vencer de repente. Cartão já revisado nunca volta a ser novo. */
+    function fromSM2(old) {
+        if (!old || typeof old !== 'object') return {};
+        if (old.fsrs) return old;
+        if (!validDate(old.lastReviewedAt)) return { ...old, fsrs: 5 };
+        const ease = clamp(Number(old.ease) || 2.5, 1.3, 3.5), days = Number(old.intervalDays);
+        const s = clamp(Number.isFinite(days) && days > 0 ? Math.max(days, old.lastRating === 'again' ? 0.3 : 0.5) : 1, 0.3, MAX_DAYS);
+        const lapses = Math.max(0, Number(old.lapses) || 0);
+        return {
+            fsrs: 5, s, d: Math.round(clamp(5 - (ease - 2.5) * (5 / 1.2), 1, 10) * 10000) / 10000,
+            intervalDays: Number.isFinite(days) && days > 0 ? days : 1,
+            dueAt: validDate(old.dueAt) ? Number(old.dueAt) : Number(old.lastReviewedAt) + Math.round(s * DAY),
+            lastReviewedAt: Number(old.lastReviewedAt), lastRating: old.lastRating || 'good', firstOn: '',
+            reps: Math.max(1, Number(old.repetitions) || 0), lapses, misses: lapses, successes: Math.max(0, Number(old.successes) || 0), fromSM2: true
+        };
+    }
+
+    /* ---------- dados ---------- */
+    const FREE = 'livre';
+    const topicDeck = topicId => `t:${topicId}`;
     function ensure(data) {
         if (!data.flashcards || typeof data.flashcards !== 'object' || Array.isArray(data.flashcards)) data.flashcards = {};
         const box = data.flashcards;
@@ -24,114 +95,184 @@
         }
         return box;
     }
-
-    function duplicateDeck(data, deckId, newId, cardId) {
-        const box = ensure(data), source = box.decks.find(item => item.id === deckId);
-        if (!source) throw new Error('Deck não encontrado.');
-        const now = Date.now();
-        const copy = { ...structuredClone(source), id: newId, name: `${source.name} — Cópia`, createdAt: now, updatedAt: now };
-        const copiedCards = box.cards.filter(item => item.deckId === deckId).map(item => ({ ...structuredClone(item), id: cardId(), deckId: newId, createdAt: now, updatedAt: now }));
-        box.decks.push(copy); box.cards.push(...copiedCards);
-        return copy;
+    function config(data) {
+        const raw = ensure(data).config || {};
+        return { retention: clamp(Number(raw.retention) || RETENTION, 0.8, 0.95), newPerDay: clamp(Math.round(Number(raw.newPerDay ?? NEW_PER_DAY)) || 0, 0, 200) };
     }
 
-    function archiveDeck(data, deckId, now = Date.now()) {
-        const box = ensure(data), index = box.decks.findIndex(item => item.id === deckId);
-        if (index < 0) return null;
-        const [deck] = box.decks.splice(index, 1);
-        box.trash.push({ deck, deletedAt: now });
-        return deck;
+    /* Cada conteúdo de cada matéria tem o seu baralho. Mais o Baralho livre. */
+    function decks(data) {
+        const list = [];
+        for (const subject of data.cycleItems || []) for (const topic of subject.topicos || []) {
+            list.push({ id: topicDeck(topic.id), subjectId: String(subject.id), topicId: String(topic.id), name: text(topic.nome, 120), subjectName: subject.subject });
+        }
+        list.push({ id: FREE, free: true, subjectId: '', topicId: '', name: 'Baralho livre', subjectName: '' });
+        return list;
+    }
+    /* Cartão de baralho antigo que foi para a lixeira continua guardado, mas fora da revisão.
+       Cartão de um conteúdo que deixou de existir cai no Baralho livre (nunca some). */
+    const trashed = (data, card) => ensure(data).trash.some(entry => entry.deck?.id === card.deckId);
+    function deckOf(data, card, list = decks(data)) {
+        if (trashed(data, card)) return null;
+        return list.find(deck => deck.id === card.deckId) || list.find(deck => deck.free);
     }
 
-    function restoreDeck(data, deckId) {
-        const box = ensure(data), index = box.trash.findIndex(item => item.deck?.id === deckId);
-        if (index < 0 || box.decks.some(item => item.id === deckId)) return null;
-        const [entry] = box.trash.splice(index, 1);
-        box.decks.push(entry.deck);
-        return entry.deck;
+    /* ---------- migração ---------- */
+    const PREFIX = /^(erros|revisao|revisoes)\s+de\s+/;
+    function findTopic(data, deck) {
+        const subjects = (data.cycleItems || []).filter(subject => !deck.subjectIds?.length || deck.subjectIds.map(String).includes(String(subject.id)));
+        const names = [deck.topic, deck.name, ...String(deck.name || '').split(/\s*[·|>/:–—-]\s*/)].map(plain).filter(Boolean).flatMap(name => [name, name.replace(PREFIX, '')]);
+        for (const name of names) {
+            const hits = subjects.flatMap(subject => (subject.topicos || []).filter(topic => plain(topic.nome) === name).map(topic => ({ subject, topic })));
+            if (hits.length === 1) return hits[0];
+        }
+        return null;
+    }
+    /* Devolve a cópia de antes (para Desfazer) e um resumo, ou null se não havia nada a fazer. */
+    function migrate(data, now = Date.now()) {
+        const box = ensure(data);
+        if (box.version >= 2 || box.migrationUndone) return null;
+        const backup = structuredClone(box), report = { cards: box.cards.length, toTopic: 0, toFree: 0, states: 0 };
+        const target = new Map();
+        for (const deck of box.decks) { const hit = findTopic(data, deck); target.set(deck.id, hit ? topicDeck(hit.topic.id) : FREE); }
+        for (const card of box.cards) {
+            if (box.trash.some(entry => entry.deck?.id === card.deckId)) continue;
+            const old = box.decks.find(deck => deck.id === card.deckId), to = target.get(card.deckId) || FREE;
+            if (to === FREE) { report.toFree++; if (old) { card.oldDeck = text(old.name, 80); if (old.subjectId) card.subjectId = String(old.subjectId); } }
+            else report.toTopic++;
+            card.deckId = to;
+        }
+        for (const [id, state] of Object.entries(box.states)) { box.states[id] = fromSM2(state); if (validDate(state?.lastReviewedAt)) report.states++; }
+        box.legacyDecks = box.decks.map(deck => ({ id: deck.id, name: deck.name, topic: deck.topic || '', subjectIds: deck.subjectIds }));
+        box.decks = [];
+        box.version = 2; box.migratedAt = now;
+        return { backup, report };
+    }
+    const UNDO_DAYS = 7;
+    const canUndo = (backup, now = Date.now()) => Boolean(backup?.data && validDate(backup.at) && now - backup.at < UNDO_DAYS * DAY);
+
+    /* ---------- fila ---------- */
+    const newToday = (data, today) => Object.values(ensure(data).states).filter(state => state?.firstOn === today).length;
+    /* Um de cada matéria por vez, na ordem em que aparecem. Assim nunca há 20 seguidos da mesma. */
+    function interleave(list, groupOf) {
+        const groups = new Map();
+        for (const item of list) { const g = String(groupOf(item) ?? ''); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(item); }
+        const queues = [...groups.values()], out = [];
+        while (out.length < list.length) for (const queue of queues) if (queue.length) out.push(queue.shift());
+        return out;
+    }
+    /* Vencidos (todos, mas no máximo 60 por sessão de limpeza) + novos até o limite do dia. */
+    function queue(data, { now = Date.now(), deckIds = null, newLimit = null } = {}) {
+        const box = ensure(data), list = decks(data), cfg = config(data), today = iso(now);
+        const allowed = deckIds ? new Set(deckIds) : null, rows = [];
+        for (const card of box.cards) {
+            const deck = deckOf(data, card, list);
+            if (!deck || (allowed && !allowed.has(deck.id))) continue;
+            rows.push({ card, deck, state: box.states[card.id] });
+        }
+        const due = rows.filter(row => !isNew(row.state) && Number(row.state.dueAt) <= now).sort((a, b) => Number(a.state.dueAt) - Number(b.state.dueAt));
+        const left = Math.max(0, (newLimit ?? cfg.newPerDay) - newToday(data, today));
+        const freshAll = rows.filter(row => isNew(row.state)).sort((a, b) => (Number(a.card.createdAt) || 0) - (Number(b.card.createdAt) || 0));
+        const fresh = freshAll.slice(0, left), picked = due.slice(0, CLEANUP);
+        const items = interleave([...picked, ...fresh], row => row.deck.subjectId || row.card.subjectId || row.deck.id);
+        return { items, due: due.length, fresh: fresh.length, newWaiting: freshAll.length, cleanup: due.length > CLEANUP, minutes: Math.max(1, Math.ceil(items.length * SECONDS_PER_CARD / 60)) };
+    }
+    /* Números de todos os baralhos numa passada só: vencidos, novos, teimosos e quantos vencem
+       em cada um dos próximos 7 dias (hoje inclui os atrasados). */
+    const blankStats = () => ({ total: 0, due: 0, new: 0, stubborn: 0, learned: 0, week: Array(7).fill(0), next: 0 });
+    function statsByDeck(data, now = Date.now()) {
+        const box = ensure(data), list = decks(data), byId = new Map(list.map(deck => [deck.id, deck])), free = list.at(-1), start = new Date(now), out = new Map();
+        start.setHours(0, 0, 0, 0);
+        for (const card of box.cards) {
+            if (trashed(data, card)) continue;
+            const deck = byId.get(card.deckId) || free, state = box.states[card.id];
+            if (!out.has(deck.id)) out.set(deck.id, blankStats());
+            const row = out.get(deck.id);
+            row.total++;
+            if (isNew(state)) { row.new++; continue; }
+            if (stubborn(state)) row.stubborn++;
+            if (Number(state.s) >= 21) row.learned++;
+            const at = Number(state.dueAt), day = Math.max(0, Math.floor((at - start.getTime()) / DAY));
+            if (at <= now) row.due++;
+            else if (!row.next || at < row.next) row.next = at;
+            if (day < 7) row.week[day]++;
+        }
+        return out;
+    }
+    const deckStats = (data, deckId, now = Date.now()) => statsByDeck(data, now).get(deckId) || blankStats();
+    const dueCards = (data, deckId = '', now = Date.now()) => queue(data, { now, deckIds: deckId ? [deckId] : null, newLimit: Infinity }).items.map(row => row.card);
+
+    /* Acertar cartões de um conteúdo conta como contato leve para a Memória. topicId → último acerto. */
+    const seen = new WeakMap();
+    function contacts(data) {
+        const box = ensure(data), cached = seen.get(box.reviews);
+        if (cached && cached.length === box.reviews.length && cached.cards === box.cards.length) return cached.out;
+        const byId = new Map(box.cards.map(card => [card.id, card])), out = {};
+        for (const entry of box.reviews) {
+            if (!entry || entry.rating === 'again') continue;
+            const deckId = String(byId.get(entry.cardId)?.deckId || ''), topicId = entry.topicId || (deckId.startsWith('t:') ? deckId.slice(2) : '');
+            if (topicId && Number(entry.at) > (out[topicId] || 0)) out[topicId] = Number(entry.at);
+        }
+        seen.set(box.reviews, { length: box.reviews.length, cards: box.cards.length, out });
+        return out;
     }
 
-    function nextState(previous = {}, rating, now = Date.now()) {
-        if (!Object.hasOwn(QUALITY, rating)) throw new Error('Resultado de revisão inválido.');
-        const q = QUALITY[rating];
-        const oldEase = Math.max(1.3, Math.min(3.5, Number(previous.ease) || 2.5));
-        const ease = Math.max(1.3, Math.min(3.5, oldEase + 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
-        const oldRepetitions = Math.max(0, Math.floor(Number(previous.repetitions) || 0));
-        const repetitions = q < 3 ? 0 : oldRepetitions + 1;
-        let intervalDays;
-        if (q < 3) intervalDays = 10 / 1440; // reapresentação em 10 min
-        else if (repetitions === 1) intervalDays = rating === 'easy' ? 4 : 1;
-        else if (repetitions === 2) intervalDays = rating === 'easy' ? 8 : 6;
-        else intervalDays = Math.min(3650, Math.ceil(Math.max(1, Number(previous.intervalDays) || 1) * ease * (rating === 'hard' ? 0.75 : rating === 'easy' ? 1.3 : 1)));
-        return {
-            ease, repetitions, intervalDays, lastReviewedAt: now,
-            dueAt: now + intervalDays * DAY,
-            successes: Math.max(0, Number(previous.successes) || 0) + (q >= 3 ? 1 : 0),
-            lapses: Math.max(0, Number(previous.lapses) || 0) + (q < 3 ? 1 : 0),
-            lastRating: rating
-        };
-    }
-
+    /* ---------- criação ---------- */
     function normalizeCandidate(item) {
         if (!item || typeof item !== 'object') return null;
         const front = text(item.front ?? item.frente ?? item.pergunta, 400);
         const back = text(item.back ?? item.verso ?? item.resposta, 800);
-        if (front.length < 8 || back.length < 2 || front === back) return null;
+        if (front.length < 3 || back.length < 1 || key(front) === key(back)) return null;
         return { front, back };
     }
-
     function validateCandidates(raw, existing = [], limit = 20) {
         const items = Array.isArray(raw) ? raw : Array.isArray(raw?.cards) ? raw.cards : Array.isArray(raw?.flashcards) ? raw.flashcards : [];
         const seen = new Set(existing.map(card => key(card.front)));
         const result = [];
         for (const item of items.slice(0, 60)) {
             const card = normalizeCandidate(item);
-            if (!card || seen.has(key(card.front))) continue;
+            if (!card || card.front.length < 8 || card.back.length < 2 || seen.has(key(card.front))) continue;
             seen.add(key(card.front)); result.push(card);
             if (result.length >= limit) break;
         }
         return result;
     }
-
-    function addFromError(data, { errorId, subjectId, subject, topic, front, back, now = Date.now(), makeId }) {
-        const box = ensure(data);
-        const candidate = normalizeCandidate({ front, back });
-        if (!candidate || !subjectId || !String(topic || '').trim() || typeof makeId !== 'function') return { created: false, reason: 'invalid' };
-        const targetTopic = text(topic, 100);
-        let deck = box.decks.find(item => (item.subjectIds || [item.subjectId]).map(String).includes(String(subjectId)) && key(item.topic) === key(targetTopic));
-        if (deck && box.cards.some(item => item.deckId === deck.id && key(item.front) === key(candidate.front))) return { created: false, reason: 'duplicate' };
-        if (!deck) {
-            deck = { id: makeId('deck'), name: text(`${subject} · ${targetTopic}`, 80), subjectId: String(subjectId),
-                subjectIds: [String(subjectId)], topic: targetTopic, createdAt: now, updatedAt: now };
-            box.decks.push(deck);
-        }
-        const card = { id: makeId('card'), deckId: deck.id, ...candidate, sourceLabel: 'Caderno de Erros',
-            sourceErrorId: errorId, createdAt: now, updatedAt: now };
+    function addCard(data, { deckId = FREE, front, back, makeId, now = Date.now(), ...extra }) {
+        const box = ensure(data), candidate = normalizeCandidate({ front, back });
+        if (!candidate || typeof makeId !== 'function') return { created: false, reason: 'invalid' };
+        if (box.cards.some(card => card.deckId === deckId && key(card.front) === key(candidate.front))) return { created: false, reason: 'duplicate' };
+        const card = { id: makeId('card'), deckId, ...candidate, ...extra, createdAt: now, updatedAt: now };
         box.cards.push(card);
-        return { created: true, deckId: deck.id, cardId: card.id };
+        return { created: true, card };
     }
 
-    function deckStats(data, deckId, now = Date.now()) {
-        const box = ensure(data);
-        const cards = box.cards.filter(card => card.deckId === deckId);
-        const states = cards.map(card => box.states[card.id] || {});
-        return {
-            total: cards.length,
-            new: states.filter(state => !validDate(state.lastReviewedAt)).length,
-            due: states.filter(state => !validDate(state.lastReviewedAt) || !validDate(state.dueAt) || Number(state.dueAt) <= now).length,
-            difficult: states.filter(state => Number(state.lapses) > 0 || Number(state.ease) < 2).length,
-            learned: states.filter(state => Number(state.repetitions) >= 2).length,
-            mastered: states.filter(state => Number(state.repetitions) >= 4 && Number(state.ease) >= 2).length,
-            lastReviewedAt: Math.max(0, ...states.map(state => Number(state.lastReviewedAt) || 0))
-        };
+    /* Erro do Caderno → 1 cartão. Pergunta: o ponto onde errei. Resposta: a regra certa. */
+    function cardFromError(item) {
+        const back = text(item?.regra || item?.respostaCorreta, 800);
+        if (!back) return null;
+        const point = text(item.gatilho, 300), stem = text(item.questao, 220);
+        const front = point ? `${point}${/[?:]$/.test(point) ? '' : ' — qual é a regra?'}` : stem.length >= 12 ? `Onde errei: “${stem}${text(item.questao, 2000).length > 220 ? '…' : ''}”` : '';
+        return front ? normalizeCandidate({ front, back }) : null;
+    }
+    /* Só erros registrados depois de "since". Cada erro vira cartão uma vez só, mesmo que o cartão seja apagado. */
+    function syncErrors(data, { errors = [], since = 0, makeId, now = Date.now(), topicIdOf = () => '' }) {
+        const box = ensure(data), done = new Set((box.fromErrors || []).map(String)), made = [];
+        for (const item of errors) {
+            if (!item || done.has(String(item.id)) || (Number(item.criadoEm) || 0) < since) continue;
+            if (box.cards.some(card => String(card.sourceErrorId) === String(item.id))) { done.add(String(item.id)); continue; }
+            const candidate = cardFromError(item);
+            if (!candidate) continue;
+            const topicId = topicIdOf(item), deckId = topicId ? topicDeck(topicId) : FREE;
+            const result = addCard(data, { deckId, ...candidate, makeId, now, sourceErrorId: item.id, fromError: true, sourceLabel: 'Veio do erro' });
+            done.add(String(item.id));
+            if (result.created) made.push(result.card);
+        }
+        if (made.length || done.size !== (box.fromErrors || []).length) box.fromErrors = [...done].slice(-3000);
+        return made;
     }
 
-    function dueCards(data, deckId = '', now = Date.now()) {
-        const box = ensure(data);
-        return box.cards.filter(card => (!deckId || card.deckId === deckId) && box.decks.some(deck => deck.id === card.deckId))
-            .filter(card => !validDate(box.states[card.id]?.lastReviewedAt) || !validDate(box.states[card.id]?.dueAt) || Number(box.states[card.id]?.dueAt) <= now)
-            .sort((a, b) => (Number(box.states[a.id]?.dueAt) || 0) - (Number(box.states[b.id]?.dueAt) || 0));
-    }
-
-    return { DAY, QUALITY, ensure, duplicateDeck, archiveDeck, restoreDeck, nextState, normalizeCandidate, validateCandidates, addFromError, deckStats, dueCards, key, text };
+    return { DAY, W, DECAY, FACTOR, GRADE, STUBBORN, NEW_PER_DAY, CLEANUP, RETENTION, FREE, UNDO_DAYS, SECONDS_PER_CARD,
+        retrievability, interval, initS, initD, nextD, recallS, forgetS, shortS, review, fromSM2, isNew, stubborn,
+        ensure, config, decks, deckOf, topicDeck, findTopic, migrate, canUndo, newToday, interleave, queue, statsByDeck, deckStats, dueCards, contacts,
+        normalizeCandidate, validateCandidates, addCard, cardFromError, syncErrors, key, text, iso };
 });

@@ -27,13 +27,20 @@
     function drawStudy() {
         if (studyForm.contains(document.activeElement)) return;
         const p = appData.studentPlan || {}, mix = prefs().difficultyMix || window.KingTrainerCore.MIX, field = (label, html) => `<label>${label}${html}</label>`;
-        studyForm.innerHTML = `${field('Data da prova', `<input class="cycle-input" type="date" data-k="examDate" value="${UI.esc(p.examDate || '')}">`)}${field('Curso alvo', `<input class="cycle-input" data-k="course" maxlength="80" value="${UI.esc(p.course || '')}">`)}${field('Meta de tempo por questão (min)', `<input class="cycle-input" type="number" min="0.5" max="15" step="0.5" data-k="time" value="${(prefs().questionTargetSec || 180) / 60}">`)}${field('Marcar o assunto sozinho a partir de (min)', `<input class="cycle-input" type="number" min="1" max="240" step="1" data-k="auto" value="${Number(prefs().autoMarkMin) || 15}">`)}<fieldset><legend>Mistura de dificuldade (%)</legend><div class="king-row">${[[1, 'Fácil'], [2, 'Médio'], [3, 'Difícil']].map(([n, label]) => field(label, `<input class="cycle-input ck-min" type="number" min="0" max="100" data-k="mix${n}" value="${mix[n]}">`)).join('')}</div></fieldset><button type="button" class="cycle-btn" data-hours>Horários de estudo</button>`;
+        studyForm.innerHTML = `${field('Data da prova', `<input class="cycle-input" type="date" data-k="examDate" value="${UI.esc(p.examDate || '')}">`)}${field('Curso alvo', `<input class="cycle-input" data-k="course" maxlength="80" value="${UI.esc(p.course || '')}">`)}${field('Meta de tempo por questão (min)', `<input class="cycle-input" type="number" min="0.5" max="15" step="0.5" data-k="time" value="${(prefs().questionTargetSec || 180) / 60}">`)}${field('Marcar o assunto sozinho a partir de (min)', `<input class="cycle-input" type="number" min="1" max="240" step="1" data-k="auto" value="${Number(prefs().autoMarkMin) || 15}">`)}<fieldset><legend>Mistura de dificuldade (%)</legend><div class="king-row">${[[1, 'Fácil'], [2, 'Médio'], [3, 'Difícil']].map(([n, label]) => field(label, `<input class="cycle-input ck-min" type="number" min="0" max="100" data-k="mix${n}" value="${mix[n]}">`)).join('')}</div></fieldset>${(() => { const fc = window.KingFlashcardsCore?.config(appData); return fc ? `<fieldset><legend>Flashcards</legend><div class="king-row">${field('Meta de lembrança (%)', `<input class="cycle-input ck-min" type="number" min="80" max="95" step="1" data-k="fcRet" value="${Math.round(fc.retention * 100)}">`)}${field('Novos por dia', `<input class="cycle-input ck-min" type="number" min="0" max="200" step="1" data-k="fcNew" value="${fc.newPerDay}">`)}</div></fieldset>` : ''; })()}<button type="button" class="cycle-btn" data-hours>Horários de estudo</button>`;
     }
     studyForm.addEventListener('change', event => {
         const k = event.target.dataset.k, value = event.target.value;
         if (k === 'examDate' || k === 'course') appData.studentPlan = { ...appData.studentPlan, [k]: value.trim() };
         else if (k === 'time') prefs().questionTargetSec = Math.round(Math.min(15, Math.max(.5, Number(value) || 3)) * 60);
         else if (k === 'auto') event.target.value = prefs().autoMarkMin = Math.round(Math.min(240, Math.max(1, Number(value) || 15)));
+        else if (k === 'fcRet' || k === 'fcNew') {
+            const box = window.KingFlashcardsCore.ensure(appData), cfg = window.KingFlashcardsCore.config(appData);
+            if (k === 'fcRet') event.target.value = Math.round((cfg.retention = Math.min(0.95, Math.max(0.8, (Number(value) || 90) / 100))) * 100);
+            else event.target.value = cfg.newPerDay = Math.round(Math.min(200, Math.max(0, Number(value) || 0)));
+            box.config = cfg;
+            window.KingFlashcards?.render?.(); window.renderizarRevisoes?.();
+        }
         else if (k) {
             const read = n => Math.max(0, Math.min(100, Number(studyForm.querySelector(`[data-k=mix${n}]`).value) || 0)), next = { 1: read(1), 2: read(2), 3: read(3) };
             if (next[1] + next[2] + next[3] !== 100) return showToast(`A soma está em ${next[1] + next[2] + next[3]}%. Ajuste para 100% e ela será salva.`, true);

@@ -24,12 +24,20 @@
     }
     /* A mais atrasada, depois a de maior peso, depois a de pior acerto. */
     const order = entries => [...entries].sort((a, b) => String(a.due).localeCompare(String(b.due)) || (Number(b.weight) || 0) - (Number(a.weight) || 0) || (a.performance ?? 1) - (b.performance ?? 1) || String(a.key).localeCompare(String(b.key)));
+    /* Intercala matérias: uma de cada vez, na ordem de prioridade. Nunca uma fila longa da mesma. */
+    function mix(list) {
+        const groups = new Map();
+        for (const entry of list) { const id = String(entry.subject?.id ?? entry.key); if (!groups.has(id)) groups.set(id, []); groups.get(id).push(entry); }
+        const queues = [...groups.values()], out = [];
+        while (out.length < list.length) for (const queue of queues) if (queue.length) out.push(queue.shift());
+        return out;
+    }
     /* Enche a sessão até o limite de minutos. Sempre cabe pelo menos um. */
     function build(entries, { today, budget, spent = 0 }) {
         const due = order(entries.filter(entry => entry.due && entry.due <= today)), list = [], overflow = [];
         let used = Math.max(0, spent);
         for (const entry of due) { const cost = minutes([entry]); if (used + cost <= budget || (!list.length && used < budget)) { list.push(entry); used += cost; } else overflow.push(entry); }
-        return { today: list, overflow, due, overdue: due.filter(entry => entry.due < today).length, minutes: minutes(list), overdueMinutes: minutes(due.filter(entry => entry.due < today)) };
+        return { today: mix(list), overflow, due, overdue: due.filter(entry => entry.due < today).length, minutes: minutes(list), overdueMinutes: minutes(due.filter(entry => entry.due < today)) };
     }
     /* O que sobra de hoje já aparece em amanhã. */
     function forecast(entries, { today, budget, spent = 0 }) {
@@ -45,5 +53,5 @@
         return { days: list, alert: [0, 1, 2].every(back => list.includes(addDays(today, -back))) };
     }
     const friday = today => { const day = new Date(`${today}T12:00:00`).getDay(); return addDays(today, (5 - day + 7) % 7); };
-    return { FIRST_INTERVAL, FORGOT_INTERVAL, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, build, forecast, backlog, friday };
+    return { FIRST_INTERVAL, FORGOT_INTERVAL, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, mix, build, forecast, backlog, friday };
 });

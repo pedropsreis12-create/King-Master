@@ -482,7 +482,7 @@
             targetTotal += target;
             doneTotal += done;
             const percent = target ? Math.min(100, Math.round(done / target * 100)) : 0;
-            return `<article class="schedule-load-subject" style="--subject-color:${safeColor(item.color)}"><div class="schedule-load-subject__head"><span class="schedule-load-subject__icon">${escape(item.schedule.icon)}</span><div><strong>${escape(item.subject)}</strong><small>${minutesText(done)} estudados nesta semana${target ? ` · ${percent}% da meta` : ' · defina uma meta'}</small></div><button type="button" class="cycle-btn" onclick="KingSchedule.startLoadSubject('${safeId(item.id)}')">Estudar</button></div><div class="schedule-load-subject__bar" role="progressbar" aria-label="Carga cumprida de ${escape(item.subject)}" aria-valuemin="0" aria-valuemax="${Math.max(1, target)}" aria-valuenow="${Math.min(done, Math.max(1, target))}"><span style="width:${percent}%"></span></div><label>Meta semanal <input type="number" min="0" max="1800" step="10" value="${target}" onchange="KingSchedule.setSubjectLoad('${safeId(item.id)}',this.value)"> min</label></article>`;
+            return `<article class="schedule-load-subject" style="--subject-color:${safeColor(item.color)}"><div class="schedule-load-subject__head"><span class="schedule-load-subject__icon">${escape(item.schedule.icon)}</span><div><strong>${escape(item.subject)}</strong><small>${minutesText(done)} estudados nesta semana${target ? ` · ${percent}% da meta` : ' · defina uma meta'}</small></div><button type="button" class="cycle-btn" onclick="KingSchedule.startLoadSubject('${safeId(item.id)}')">Estudar</button></div><div class="schedule-load-subject__bar" role="progressbar" aria-label="Carga cumprida de ${escape(item.subject)}" aria-valuemin="0" aria-valuemax="${Math.max(1, target)}" aria-valuenow="${Math.min(done, Math.max(1, target))}"><span style="width:${percent}%"></span></div><label>Meta semanal <input type="number" inputmode="numeric" min="0" max="30" step="1" value="${Math.floor(target / 60)}" aria-label="Horas por semana de ${escape(item.subject)}" data-load-h onchange="KingSchedule.setSubjectLoadParts('${safeId(item.id)}',this)"> h <input type="number" inputmode="numeric" min="0" max="55" step="5" value="${target % 60}" aria-label="Minutos por semana de ${escape(item.subject)}" data-load-m onchange="KingSchedule.setSubjectLoadParts('${safeId(item.id)}',this)"> min</label></article>`;
         }).join('') : '<p class="schedule-load-empty">Adicione uma matéria para definir a carga semanal.</p>';
         byId('scheduleLoadTotals').textContent = `${minutesText(doneTotal)} estudados de ${minutesText(targetTotal)} planejados nesta semana`;
     }
@@ -513,6 +513,14 @@
         item.schedule.weeklyMinutes = minutes;
         item.schedule.weeklyBlocks = Math.min(30, Math.ceil(minutes / settings().blockMinutes));
         saveAppData(); render();
+    }
+
+    // A meta aparece em horas e minutos; por dentro continua guardada em minutos.
+    function setSubjectLoadParts(id, input) {
+        const label = input.closest('label'), h = Number(label.querySelector('[data-load-h]').value || 0), m = Number(label.querySelector('[data-load-m]').value || 0);
+        if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || m < 0 || m > 59) return toast('Use horas inteiras e de 0 a 59 minutos.', true);
+        if (h * 60 + m > 1800) return toast('A meta vai até 30 h por semana.', true);
+        setSubjectLoad(id, h * 60 + m);
     }
 
     function startLoadSubject(id) {
@@ -1219,7 +1227,7 @@
         render, reconcile: reconcileStudiedBlocks, organizeCurrentWeek, changeWeek, goCurrentWeek, selectDay, copyToNextWeek, replanOverdue,
         closePlanner, editPlannerRules, refreshPlanner, interpretPlannerRequest, applyPlannerPreview, clearAllBlocks,
         openSettings, saveSettings, addAvailabilityRange, removeAvailabilityRange, applyAvailabilityTemplate, openBlock, duplicateBlock, saveBlock, deleteEditingBlock, deleteBlock, toggleSelectionMode, selectAllBlocks, deleteSelectedBlocks, setStatus, startBlock, openComplete,
-        setViewMode, setPause, setSubjectLoad, startLoadSubject,
+        setViewMode, setPause, setSubjectLoad, setSubjectLoadParts, startLoadSubject,
         completeFromSession, openDayClose, closeDayLater, saveDayClose, dragStart, dragEnd, dragOverDay, dragLeaveDay,
         dropToDay, dragOverBlock, dragLeaveBlock, dropOnBlock, dropOnSlot, pointerDown, updateTopicSuggestions,
         applySuggestion, ignoreSuggestion, removeSubject, clearSubjects,

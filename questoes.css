@@ -42,6 +42,8 @@
 .qs-head div { display: grid; min-width: 0; }
 .qs-head small { color: var(--text-muted); }
 .qs-star { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text-muted); cursor: pointer; }
+.qs-star.qs-flag[aria-pressed="true"] { color: var(--bad, #d64545); }
+.qs-note { display: grid; gap: 6px; margin-top: 14px; color: var(--text-muted); font-size: .9rem; }
 .qs-star[aria-pressed="true"] { color: var(--gold); }
 .qs-stem { font-size: 1.03rem; line-height: 1.62; overflow-wrap: anywhere; }
 .qs-stem p { margin: 0 0 10px; }

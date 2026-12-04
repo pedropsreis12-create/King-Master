@@ -249,7 +249,7 @@
         if (!item.questaoId) return plain();
         box.innerHTML = head('<div class="qs-load"><i></i><i></i><i></i></div>');
         try {
-            const QB = window.KingQuestoesBanco, entry = (await QB.porIds([item.questaoId]))[0], q = entry && await QB.conteudo(entry);
+            const QB = window.KingQuestoesBanco, entry = (await QB.porIds([item.questaoId], { reportadas: true }))[0], q = entry && await QB.conteudo(entry);
             if (!q) return plain('Esta questão não está mais no banco.');
             if (!box.isConnected) return;
             box.innerHTML = head(`<div class="qs-stem">${QB.corpo(q)}${q.introducao ? `<p>${esc(q.introducao)}</p>` : ''}</div><div class="qs-alts">${q.alternativas.map((alt, k) => `<div class="qs-alt${k === q.correta ? ' ok' : k === mine ? ' no' : ''}"><button type="button" disabled><b>${alt.letra || LETTERS[k]}</b><span>${alt.imagem ? `<img src="${esc(alt.imagem)}" alt="Alternativa ${LETTERS[k]}">` : esc(alt.texto)}${k === q.correta ? '<em>Certa</em>' : k === mine ? '<em>Você marcou</em>' : ''}</span></button></div>`).join('')}</div>${mine < 0 ? '<p class="qg-muted">Você deixou esta em branco.</p>' : ''}`);

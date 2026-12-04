@@ -38,7 +38,7 @@
     }
     function head(entry, q, number, reveal = true) {
         const { subject, name } = place(entry);
-        return `<header class="qs-head">${subject ? B.icon(subject.subject, 30) : ''}<div class="qg-sp"><b>${number ? `${number}. ` : ''}${esc(q?.rotulo || `${entry.prova || 'Questão'}${entry.ano ? ` ${entry.ano}` : ''}`)}</b><small>${[subject?.subject, reveal ? name : '', Core.DIF[entry.dif]].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" class="qs-star" data-qs="save" aria-pressed="${isSaved(entry.id)}" aria-label="Guardar em uma lista">${B.ph('star')}</button></header>`;
+        return `<header class="qs-head">${subject ? B.icon(subject.subject, 30) : ''}<div class="qg-sp"><b>${number ? `${number}. ` : ''}${esc(q?.rotulo || `${entry.prova || 'Questão'}${entry.ano ? ` ${entry.ano}` : ''}`)}</b><small>${[subject?.subject, reveal ? name : '', Core.DIF[entry.dif]].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" class="qs-star qs-flag" data-qs="report" aria-pressed="${Boolean(QB.banco().reportadas[entry.id])}" aria-label="Reportar problema" title="Reportar problema">${B.ph('flag')}</button><button type="button" class="qs-star" data-qs="save" aria-pressed="${isSaved(entry.id)}" aria-label="Guardar em uma lista">${B.ph('star')}</button></header>`;
     }
     function body(entry, c, hide, skip = true) {
         const q = c.q;
@@ -75,6 +75,7 @@
         if (d.cut !== undefined) { const k = Number(d.cut); c.cut.has(k) ? c.cut.delete(k) : c.cut.add(k); if (c.choice === k) c.choice = null; redraw(); return true; }
         if (d.cause) { c.cause = d.cause; window.KingErros?.setCause(c.errorId, d.cause); redraw(); return true; }
         if (d.qs === 'save') { chooseList(entry, redraw); return true; }
+        if (d.qs === 'report') { report(entry, redraw); return true; }
         if (d.qs === 'retry') { redraw(); load(entry, c, redraw); return true; }
         if (d.qs === 'error') { c.errorId = window.KingErros?.fromQuestion(entry, c.q, c.choice, place(entry)) || 0; if (c.errorId) showToast('Guardada no Caderno de Erros.'); redraw(); return true; }
         if (d.qs === 'explain') {
@@ -121,7 +122,23 @@
         for (const [id, r] of Object.entries(answered())) if (!r.ok) ids.add(id);
         return [...ids];
     }
-    const allLists = () => [{ id: '@erradas', nome: 'Erradas abertas', ids: openErrors(), icon: 'x-circle' }, { id: '@salvas', nome: 'Salvas', ids: Object.keys(QB.banco().salvas), icon: 'star' }, ...lists().map(list => ({ ...list, icon: 'folder' }))];
+    /* Reportar problema: a questão vai para a lista "Para revisar" e some do banco e das listas até ser corrigida. */
+    const MOTIVO_ICON = { enunciado: 'note-pencil', gabarito: 'check-circle', materia: 'books', imagem: 'image' };
+    function report(entry, after) {
+        if (QB.banco().reportadas[entry.id]) { const before = QB.liberar(entry.id); after?.(); refreshPools(); mostrarDesfazer('A questão voltou ao banco.', () => { QB.banco().reportadas[entry.id] = before; saveAppData(); after?.(); refreshPools(); }); return; }
+        const node = UI.modal('qsReport', 'Reportar problema', `<p class="qg-muted">Ela sai do banco e das listas e fica em Listas › Para revisar até ser corrigida.</p><div class="qs-lines">${Object.entries(QB.MOTIVOS).map(([id, label]) => `<button type="button" class="qs-line" data-motivo="${id}">${B.ph(MOTIVO_ICON[id])}<span>${label}</span></button>`).join('')}</div><label class="qs-note">Detalhe (opcional)<input class="qg-input" name="nota" maxlength="300" placeholder="Ex.: falta o texto II"></label>`);
+        node.querySelector('.qs-lines').addEventListener('click', event => {
+            const motivo = event.target.closest('[data-motivo]')?.dataset.motivo;
+            if (!motivo || !QB.reportar(entry, motivo, node.querySelector('[name=nota]').value)) return;
+            node.close(); after?.(); refreshPools();
+            mostrarDesfazer('Questão reportada. Ela está em Listas › Para revisar.', () => { QB.liberar(entry.id); after?.(); refreshPools(); });
+        });
+    }
+    function refreshPools() {
+        if (state.loaded) loadBank();
+        if (state.list) renderLists();
+    }
+    const allLists = () => [{ id: '@reportadas', nome: 'Para revisar', ids: Object.keys(QB.banco().reportadas), icon: 'flag' }, { id: '@erradas', nome: 'Erradas abertas', ids: openErrors(), icon: 'x-circle' }, { id: '@salvas', nome: 'Salvas', ids: Object.keys(QB.banco().salvas), icon: 'star' }, ...lists().map(list => ({ ...list, icon: 'folder' }))];
     async function renderLists() {
         const current = allLists().find(list => list.id === state.list);
         if (!current) {
@@ -129,14 +146,14 @@
             listBox.innerHTML = `<div class="qg-row mt-head"><h1 class="qg-sp">Listas</h1><button type="button" class="qg-btn" data-ls="new">${B.ph('folder-plus')} Nova lista</button></div><div class="qs-folders">${allLists().map(list => `<button type="button" class="qs-folder" data-ls="open" data-id="${esc(list.id)}">${B.ph(list.icon)}<strong>${esc(list.nome)}</strong><small>${list.ids.length} ${list.ids.length === 1 ? 'questão' : 'questões'}</small></button>`).join('')}</div>`;
             return;
         }
-        const mine = !current.id.startsWith('@');
+        const mine = !current.id.startsWith('@'), review = current.id === '@reportadas';
         listBox.innerHTML = `<button type="button" class="qg-pill" data-ls="back">${B.ph('caret-left')} Listas</button><div class="qg-row mt-head"><h1 class="qg-sp">${esc(current.nome)}</h1>${mine ? `<button type="button" class="qg-round" data-ls="rename" aria-label="Renomear">${B.ph('pencil-simple')}</button><button type="button" class="qg-round" data-ls="delete" aria-label="Apagar lista">${B.ph('trash')}</button>` : ''}</div>
-            <div class="qg-row qs-actions"><button type="button" class="qg-btn" data-ls="train"${current.ids.length ? '' : ' disabled'}>${B.ph('lightning')} Treinar</button><button type="button" class="qg-btn light" data-ls="exam"${current.ids.length ? '' : ' disabled'}>${B.ph('exam')} Virar simulado</button><button type="button" class="qg-btn light" data-ls="pdf"${current.ids.length ? '' : ' disabled'}>PDF</button></div><div class="qs-lines" data-ls-items><p class="qg-muted">${current.ids.length ? 'Abrindo…' : 'Nenhuma questão aqui. Toque na estrela de uma questão para guardar.'}</p></div>`;
+            ${review ? '<p class="qg-muted">Questões com problema ficam aqui, fora do banco e das outras listas. Quando estiver certa, toque em Corrigida.</p>' : ''}<div class="qg-row qs-actions"${review ? ' hidden' : ''}><button type="button" class="qg-btn" data-ls="train"${current.ids.length ? '' : ' disabled'}>${B.ph('lightning')} Treinar</button><button type="button" class="qg-btn light" data-ls="exam"${current.ids.length ? '' : ' disabled'}>${B.ph('exam')} Virar simulado</button><button type="button" class="qg-btn light" data-ls="pdf"${current.ids.length ? '' : ' disabled'}>PDF</button></div><div class="qs-lines" data-ls-items><p class="qg-muted">${current.ids.length ? 'Abrindo…' : review ? 'Nenhuma questão reportada.' : 'Nenhuma questão aqui. Toque na estrela de uma questão para guardar.'}</p></div>`;
         if (!current.ids.length) return;
         try {
-            const entries = await QB.porIds(current.ids), box = listBox.querySelector('[data-ls-items]');
+            const entries = await QB.porIds(current.ids, { reportadas: review }), box = listBox.querySelector('[data-ls-items]');
             if (!box || state.list !== current.id) return;
-            box.innerHTML = entries.slice(0, 200).map(entry => { const { subject, name } = place(entry), r = answered()[entry.id]; return `<div class="qs-row">${subject ? B.icon(subject.subject, 30) : ''}<span class="qg-sp"><b>${esc(name)}</b><small>${esc([entry.prova, entry.ano, Core.DIF[entry.dif]].filter(Boolean).join(' · '))}</small></span>${r ? `<span class="qg-pill ${r.ok ? 'concluido' : 'bad'}">${r.ok ? 'Certa' : 'Errada'}</span>` : ''}${current.id === '@erradas' ? '' : `<button type="button" class="qs-star" data-ls="remove" data-id="${esc(entry.id)}" aria-label="Tirar da lista">${B.ph('x')}</button>`}</div>`; }).join('');
+            box.innerHTML = entries.slice(0, 200).map(entry => { const { subject, name } = place(entry), r = answered()[entry.id]; return `<div class="qs-row">${subject ? B.icon(subject.subject, 30) : ''}<span class="qg-sp"><b>${esc(name)}</b><small>${esc([entry.prova, entry.ano, Core.DIF[entry.dif]].filter(Boolean).join(' · '))}</small></span>${r ? `<span class="qg-pill ${r.ok ? 'concluido' : 'bad'}">${r.ok ? 'Certa' : 'Errada'}</span>` : ''}${review ? `<span class="qg-pill bad">${esc(QB.MOTIVOS[QB.banco().reportadas[entry.id]?.motivo] || 'Problema')}</span><button type="button" class="qg-btn light" data-ls="fixed" data-id="${esc(entry.id)}">${B.ph('check')} Corrigida</button>` : current.id === '@erradas' ? '' : `<button type="button" class="qs-star" data-ls="remove" data-id="${esc(entry.id)}" aria-label="Tirar da lista">${B.ph('x')}</button>`}</div>`; }).join('');
         } catch (error) { listBox.querySelector('[data-ls-items]').innerHTML = `<p class="qg-muted">${esc(error.message)}</p>`; }
     }
     listBox.addEventListener('click', async event => {
@@ -151,6 +168,7 @@
             form.addEventListener('submit', save); node.querySelector('[data-ok]').addEventListener('click', save);
         }
         if (action === 'delete') { const before = lists(); appData.listasQuestoes = before.filter(list => list !== own); state.list = ''; saveAppData(); renderLists(); mostrarDesfazer('Lista apagada.', () => { appData.listasQuestoes = before; saveAppData(); renderLists(); }); }
+        if (action === 'fixed') { const id = button.dataset.id, before = QB.liberar(id); renderLists(); mostrarDesfazer('A questão voltou ao banco.', () => { QB.banco().reportadas[id] = before; saveAppData(); renderLists(); }); }
         if (action === 'remove') { if (own) own.ids = own.ids.filter(id => id !== button.dataset.id); else delete QB.banco().salvas[button.dataset.id]; saveAppData(); renderLists(); }
         if (['train', 'exam', 'pdf'].includes(action)) {
             try {

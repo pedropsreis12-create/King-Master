@@ -217,6 +217,7 @@
         if (!b.salvas || typeof b.salvas !== 'object') b.salvas = {};
         if (!Array.isArray(b.geradas)) b.geradas = [];
         if (!Array.isArray(b.importadas)) b.importadas = [];
+        if (!b.reportadas || typeof b.reportadas !== 'object' || Array.isArray(b.reportadas)) b.reportadas = {};
         return b;
     };
     const conteudos = new Map(); // id -> questão pronta
@@ -270,7 +271,10 @@
         return e.fonte === 'vest' ? normalizarVestibular(row?.original_question) : normalizarBluex(row);
     }
     // ----- Usados pelas telas -----
-    async function entradas(discs) { const validas = discs.filter(d => DISC[d]); await Promise.all(validas.map(carregarIndice)); return [...validas.flatMap(d => indices.get(d) || []), ...entradasIa(validas)]; }
+    async function todas(discs) { const validas = discs.filter(d => DISC[d]); await Promise.all(validas.map(carregarIndice)); return [...validas.flatMap(d => indices.get(d) || []), ...entradasIa(validas)]; }
+    // Questão reportada some do banco, dos treinos, dos simulados e das listas até ser liberada.
+    const visivel = e => !banco().reportadas[e.id];
+    async function entradas(discs) { return (await todas(discs)).filter(visivel); }
     async function conteudo(e) {
         const pronto = conteudos.get(e.id);
         if (pronto && !pronto.erro) return pronto;
@@ -281,11 +285,11 @@
             catch (erro) { if (erro?.message !== 'pausa' || vez >= 2) throw erro; await new Promise(ok => setTimeout(ok, 1500 * (vez + 1))); }
         }
     }
-    async function porIds(ids) {
+    async function porIds(ids, { reportadas = false } = {}) {
         const faltam = new Set(ids), achadas = new Map();
         for (const e of [...[...indices.values()].flat(), ...entradasIa(Object.keys(DISC))]) if (faltam.has(e.id)) achadas.set(e.id, e);
-        if (achadas.size < faltam.size) for (const e of await entradas(Object.keys(await carregarResumo()))) if (faltam.has(e.id)) achadas.set(e.id, e);
-        return ids.map(id => achadas.get(id)).filter(Boolean);
+        if (achadas.size < faltam.size) for (const e of await todas(Object.keys(await carregarResumo()))) if (faltam.has(e.id)) achadas.set(e.id, e);
+        return ids.map(id => achadas.get(id)).filter(e => e && (reportadas || visivel(e)));
     }
     async function resolver(e, escolha, silencioso) {
         const pronta = lerResolucoes()[e.id];
@@ -363,6 +367,15 @@
         window.saveAppData?.();
         if (typeof renderizarCiclo === 'function') try { renderizarCiclo(); } catch { /* a tela de matérias se atualiza depois */ }
     }
+    // ----- Problemas reportados pelo aluno -----
+    const MOTIVOS = { enunciado: 'Enunciado incompleto', gabarito: 'Gabarito errado', materia: 'Matéria errada', imagem: 'Imagem faltando' };
+    function reportar(e, motivo, nota = '') {
+        if (!MOTIVOS[motivo]) return false;
+        banco().reportadas[e.id] = { motivo, em: Date.now(), d: e.disc || '', s: e.sub || '', fonte: e.fonte || '', ...(String(nota).trim() ? { nota: String(nota).trim().slice(0, 300) } : {}) };
+        window.saveAppData?.();
+        return true;
+    }
+    function liberar(id) { const b = banco(), antes = b.reportadas[id]; delete b.reportadas[id]; window.saveAppData?.(); return antes; }
     function alternarSalva(id) {
         const b = banco();
         if (b.salvas[id]) delete b.salvas[id]; else b.salvas[id] = Date.now();
@@ -430,5 +443,5 @@
         const imagens = (q.imagens || []).filter((_, i) => !usadas.has(i)).map(figura).join('');
         return foto + corpo + imagens;
     }
-    window.KingQuestoesBanco = Object.freeze({ markdown, textoPlano, textoIa, normalizarEnem, normalizarVestibular, normalizarBluex, filtrar, contarAssuntos, discDaMateria, desempenho, origemDe, resumo: carregarResumo, entradas, porIds, conteudo, registrar, resolver, corpo: corpoDaQuestao, banco, salvar: alternarSalva, materiaDaEntrada, topicoDaEntrada, gerar, guardarGeradas, guardarImportadas, excluir: excluirGerada });
+    window.KingQuestoesBanco = Object.freeze({ markdown, textoPlano, textoIa, normalizarEnem, normalizarVestibular, normalizarBluex, filtrar, contarAssuntos, discDaMateria, desempenho, origemDe, resumo: carregarResumo, entradas, porIds, conteudo, registrar, resolver, corpo: corpoDaQuestao, banco, salvar: alternarSalva, MOTIVOS, reportar, liberar, materiaDaEntrada, topicoDaEntrada, gerar, guardarGeradas, guardarImportadas, excluir: excluirGerada });
 })();

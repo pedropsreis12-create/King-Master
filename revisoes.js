@@ -202,7 +202,7 @@
             const QB = window.KingQuestoesBanco;
             if (Err.step(item) > 0 || !item.questaoId) c.question = Err.step(item) > 0 ? (await window.KingErros.similar(item))[0] || null : null;
             c.similar = Boolean(c.question);
-            if (!c.question && item.questaoId) c.question = (await QB.porIds([item.questaoId]))[0] || null;
+            if (!c.question && item.questaoId) c.question = (await QB.porIds([item.questaoId], { reportadas: true }))[0] || null;
         } catch { c.question = null; }
         c.loading = false;
         if (run === r && r.card === c) draw();

@@ -8,9 +8,12 @@
         return kind === 'nao' ? !r : kind === 'errei' ? Boolean(r && !r.ok) : kind === 'acertei' ? Boolean(r?.ok) : kind === 'salvas' ? Boolean(bank.salvas?.[id]) : true;
     }
     /* Inéditas primeiro em qualquer ordem: não repete antes de acabar. */
+    /* Um filtro aceita um valor só (formato antigo) ou uma lista: dentro dele as escolhas somam (OU). */
+    const many = value => (Array.isArray(value) ? value : value === undefined || value === null || value === '' ? [] : [value]).map(String).filter(Boolean);
     function list(entries, f, bank, origin = entry => entry.fonte) {
-        const out = entries.filter(e => (!f.dif || String(e.dif) === String(f.dif)) && (!f.ano || String(e.ano) === String(f.ano))
-            && (!f.prova || (f.prova.startsWith('@') ? origin(e) === f.prova.slice(1) : e.prova === f.prova)) && (!f.situacao || situation(e.id, bank, f.situacao)));
+        const dif = many(f.dif), ano = many(f.ano), prova = many(f.prova), sit = many(f.situacao);
+        const out = entries.filter(e => (!dif.length || dif.includes(String(e.dif))) && (!ano.length || ano.includes(String(e.ano)))
+            && (!prova.length || prova.some(p => p.startsWith('@') ? origin(e) === p.slice(1) : e.prova === p)) && (!sit.length || sit.some(kind => situation(e.id, bank, kind))));
         const seed = String(f.semente || ''), key = new Map(out.map(e => [e, hash(e.id + seed)])), fresh = e => Number(Boolean(bank.respondidas?.[e.id]));
         const by = { recentes: (a, b) => (b.ano || 0) - (a.ano || 0), dificeis: (a, b) => (b.dif || 0) - (a.dif || 0) }[f.ordem] || (() => 0);
         return out.sort((a, b) => fresh(a) - fresh(b) || by(a, b) || key.get(a) - key.get(b));
@@ -20,6 +23,50 @@
         const set = [...new Set([1, at - 1, at, at + 1, last])].filter(n => n >= 1 && n <= last).sort((a, b) => a - b), out = [];
         set.forEach((n, i) => { if (i && n - set[i - 1] > 1) out.push(0); out.push(n); });
         return { page: at, last, numbers: out, from: (at - 1) * size, to: Math.min(total, at * size) };
+    }
+    /* Filtro salvo no formato antigo (um valor em cada) vira listas, sem perder a escolha. */
+    function normalize(f = {}) {
+        const alvos = Array.isArray(f.alvos) ? f.alvos.filter(a => Array.isArray(a) && a[0]).map(([s, t = '', i = '']) => [String(s), t ? String(t) : '', i ? String(i) : ''])
+            : f.subject ? [[String(f.subject), f.topic ? String(f.topic) : '', f.item ? String(f.item) : '']] : [];
+        const out = { ...f, alvos, prova: many(f.prova), ano: many(f.ano).sort(), dif: many(f.dif), situacao: many(f.situacao) };
+        delete out.subject; delete out.topic; delete out.item;
+        return out;
+    }
+    /* Árvore Matéria → Conteúdo → Assunto. Um alvo marcado vale para tudo abaixo dele.
+       tree = { topics: s => [ids], items: (s, t) => [ids] }. */
+    const kids = (tree, [s, t]) => !t ? tree.topics(s).map(id => [s, String(id), '']) : tree.items(s, t).map(id => [s, t, String(id)]);
+    const depth = a => a[2] ? 3 : a[1] ? 2 : 1;
+    const under = (a, b) => depth(a) > depth(b) && a.slice(0, depth(b)).join('|') === b.slice(0, depth(b)).join('|');
+    const same = (a, b) => a.join('|') === b.join('|');
+    function treeState(alvos, node) {
+        if (alvos.some(a => same(a, node) || under(node, a))) return 'on';
+        return alvos.some(a => under(a, node)) ? 'mixed' : 'off';
+    }
+    function compress(alvos, tree) {
+        let out = alvos;
+        for (const level of [2, 1]) {
+            const parents = [...new Map(out.filter(a => depth(a) === level + 1).map(a => { const p = level === 2 ? [a[0], a[1], ''] : [a[0], '', '']; return [p.join('|'), p]; })).values()];
+            for (const p of parents) { const list = kids(tree, p); if (list.length && list.every(k => out.some(a => same(a, k)))) out = [...out.filter(a => !under(a, p)), p]; }
+        }
+        return out;
+    }
+    function toggleTree(alvos, node, on, tree) {
+        node = [String(node[0]), node[1] ? String(node[1]) : '', node[2] ? String(node[2]) : ''];
+        let out = alvos.filter(a => !same(a, node) && !under(a, node));
+        if (on) return compress([...out, node], tree);
+        // Desmarcar um filho de algo marcado: o pai se abre nos irmãos que continuam marcados.
+        for (let level = 1; level < depth(node); level++) {
+            const parent = level === 1 ? [node[0], '', ''] : [node[0], node[1], ''];
+            if (!out.some(a => same(a, parent))) continue;
+            out = [...out.filter(a => !same(a, parent)), ...kids(tree, parent)];
+        }
+        return out.filter(a => !same(a, node));
+    }
+    /* Anos marcados viram faixas curtas: 2015–2018, 2021. */
+    function ranges(years) {
+        const list = [...new Set(many(years).map(Number))].sort((a, b) => a - b), out = [];
+        for (const y of list) { const last = out[out.length - 1]; if (last && y === last[1] + 1) last[1] = y; else out.push([y, y]); }
+        return out.map(([a, b]) => ({ from: a, to: b, label: a === b ? String(a) : `${a}–${b}` }));
     }
     const level = seconds => seconds > LIMIT ? 'late' : seconds > TARGET ? 'warn' : 'ok';
     const clock = seconds => { const s = Math.max(0, Math.floor(seconds || 0)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
@@ -57,5 +104,5 @@
     }
     const enemSeconds = (year, day) => (Number(year) >= 2017 ? Number(day) === 1 ? 5.5 : 5 : Number(day) === 1 ? 4.5 : 5.5) * 3600;
     const enemYears = entries => [...new Set(entries.filter(e => e.fonte === 'enem').map(e => Number(String(e.ref).split('-')[0])))].sort((a, b) => b - a);
-    return { TARGET, LIMIT, SITUATIONS, DIF, ORDERS, situation, list, pages, level, clock, bars, averages, spread, enem, enemSeconds, enemYears };
+    return { TARGET, LIMIT, SITUATIONS, DIF, ORDERS, situation, list, many, normalize, treeState, toggleTree, compress, ranges, pages, level, clock, bars, averages, spread, enem, enemSeconds, enemYears };
 });

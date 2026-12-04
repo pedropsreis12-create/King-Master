@@ -6,8 +6,8 @@
     const { esc } = UI, LETTERS = 'ABCDE', ORIGINS = { enem: 'ENEM', vest: 'Vestibulares', militar: 'Concursos militares', imp: 'Suas provas', ia: 'Criadas pela IA' };
     const store = (key, value) => { try { if (value === undefined) return JSON.parse(localStorage.getItem(key) || 'null'); localStorage.setItem(key, JSON.stringify(value)); } catch { return null; } };
     const seed = () => String(Math.random());
-    const blankFilter = () => ({ subject: '', topic: '', item: '', prova: '', ano: '', dif: '', situacao: '', ordem: 'aleatoria', semente: seed(), page: 1, size: 10 });
-    const state = { f: { ...blankFilter(), ...store('qg_questoes'), page: 1 }, pool: [], loaded: false, error: '', open: false, list: '', train: { targets: [], count: 10, dif: '', when: 'now', only: '', ...store('qg_treino') }, trainPool: null, request: 0 };
+    const blankFilter = () => ({ alvos: [], prova: [], ano: [], dif: [], situacao: [], ordem: 'aleatoria', semente: seed(), page: 1, size: 10 });
+    const state = { f: Core.normalize({ ...blankFilter(), ...store('qg_questoes'), page: 1 }), opened: new Set(), moreExams: false, pool: [], loaded: false, error: '', open: false, list: '', train: { targets: [], count: 10, dif: '', when: 'now', only: '', ...store('qg_treino') }, trainPool: null, request: 0 };
     const lists = () => appData.listasQuestoes = Array.isArray(appData.listasQuestoes) ? appData.listasQuestoes : [];
     const answered = () => QB.banco().respondidas;
     const weights = () => appData.preferences?.difficultyMix || Pick.MIX;
@@ -180,40 +180,88 @@
     });
 
     /* ---------- Banco ---------- */
-    const target = () => find(state.f.subject, state.f.topic, state.f.item);
+    /* Filtros de seleção múltipla: dentro de um filtro as escolhas somam (OU); entre filtros valem juntas (E). */
+    const subjectOf = s => appData.cycleItems.find(x => String(x.id) === String(s));
+    const tree = { topics: s => (subjectOf(s)?.topicos || []).map(t => String(t.id)), items: (s, t) => { const { topic } = find(s, t); return topic ? Check.items(topic).map(i => String(i.id)) : []; } };
+    // Só o que ainda existe na conta; um conteúdo apagado não alarga o filtro para a matéria inteira.
+    const targets = () => state.f.alvos.map(([s, t, i]) => ({ key: [s, t, i], ...find(s, t, i) })).filter(x => x.subject && (!x.key[1] || x.topic) && (!x.key[2] || x.item));
+    const target = () => { const list = targets(); return list.length === 1 ? list[0] : { subject: null, topic: null, item: null }; };
     const shown = () => Core.list(state.pool, state.f, QB.banco(), QB.origemDe);
+    const choice = f => ({ alvos: f.alvos, prova: f.prova, ano: f.ano, dif: f.dif, situacao: f.situacao });
     const keep = () => store('qg_questoes', { ...state.f, semente: undefined });
+    const combos = () => appData.filtrosQuestoes = Array.isArray(appData.filtrosQuestoes) ? appData.filtrosQuestoes : [];
+    const examLabel = p => p.startsWith('@') ? ORIGINS[p.slice(1)] || p.slice(1) : p;
     async function loadBank() {
-        const request = ++state.request, scope = target();
+        const request = ++state.request, scope = targets();
         state.loaded = false; state.error = ''; renderBank();
-        try { const pool = await poolFor(scope.subject ? [scope] : []); if (request === state.request) state.pool = pool; }
+        try { const pool = await poolFor(scope); if (request === state.request) state.pool = pool; }
         catch (error) { if (request === state.request) state.error = error.message; }
         if (request === state.request) { state.loaded = true; renderBank(); }
     }
-    function filters() {
-        const f = state.f, { subject, topic } = target(), years = [...new Set(state.pool.map(e => e.ano).filter(Boolean))].sort((a, b) => b - a), exams = [...new Set(state.pool.map(e => e.prova).filter(Boolean))].sort();
-        const select = (name, label, options, value) => `<label>${label}<select class="qg-input" data-f="${name}">${UI.options(options, value)}</select></label>`;
-        return `<aside class="qs-filters${state.open ? ' open' : ''}">${select('subject', 'Matéria', [['', 'Todas'], ...appData.cycleItems.map(s => [s.id, s.subject])], f.subject)}
-            ${subject ? select('topic', 'Conteúdo', [['', 'Todos'], ...(subject.topicos || []).map(t => [t.id, t.nome])], f.topic) : ''}${topic ? select('item', 'Assunto', [['', 'Todos'], ...Check.items(topic).map(i => [i.id, i.nome])], f.item) : ''}
-            ${select('prova', 'Prova', [['', 'Todas'], ...Object.entries(ORIGINS).map(([id, label]) => [`@${id}`, label]), ...exams.map(p => [p, `– ${p}`])], f.prova)}${select('ano', 'Ano', [['', 'Todos'], ...years.map(y => [y, y])], f.ano)}
-            ${select('dif', 'Dificuldade', [['', 'Todas'], ...Object.entries(Core.DIF)], f.dif)}${select('situacao', 'Situação', [['', 'Todas'], ...Object.entries(Core.SITUATIONS)], f.situacao)}</aside>`;
+    function treeNode(s, t, i, name, color) {
+        const key = [s, t, i], id = key.join('|'), mark = Core.treeState(state.f.alvos, key), leaf = i || (t && !tree.items(s, t).length), open = !leaf && state.opened.has(id);
+        const children = !open ? '' : !t ? (subjectOf(s).topicos || []).map(x => treeNode(s, String(x.id), '', x.nome)).join('') : Check.items(find(s, t).topic).map(x => treeNode(s, t, String(x.id), x.nome)).join('');
+        return `<li${color || ''}><div class="qs-node">${leaf ? '<span class="qs-twist"></span>' : `<button type="button" class="qs-twist" data-bk="twist" data-key="${esc(id)}" aria-expanded="${open}" aria-label="${open ? 'Fechar' : 'Abrir'} ${esc(name)}">${B.ph('caret-down')}</button>`}<label><input type="checkbox" data-tree="${esc(id)}"${mark === 'on' ? ' checked' : ''}${mark === 'mixed' ? ' data-mixed' : ''}><span>${esc(name)}</span></label></div>${children ? `<ul>${children}</ul>` : ''}</li>`;
     }
+    function toggles(name, options) {
+        const on = new Set(state.f[name]);
+        return options.map(([value, label]) => `<button type="button" class="qs-tog" data-tog="${name}" data-v="${esc(value)}" aria-pressed="${on.has(String(value))}">${on.has(String(value)) ? B.ph('check') : ''}${esc(label)}</button>`).join('');
+    }
+    function filters() {
+        const f = state.f, years = [...new Set([...state.pool.map(e => e.ano).filter(Boolean).map(Number), ...f.ano.map(Number)])].sort((a, b) => b - a);
+        const exams = [...new Set([...state.pool.map(e => e.prova).filter(Boolean), ...f.prova.filter(p => !p.startsWith('@'))])].sort((a, b) => a.localeCompare(b, 'pt'));
+        const span = Core.ranges(f.ano), from = span[0]?.from ?? '', to = span[span.length - 1]?.to ?? '', yearOptions = [['', '—'], ...[...years].reverse().map(y => [y, y])];
+        const saved = combos();
+        return `<aside class="qs-filters${state.open ? ' open' : ''}">
+            ${saved.length ? `<section class="qs-group"><h2>Combinações salvas</h2><div class="qs-saved">${saved.map(c => `<span class="qs-combo"><button type="button" class="qs-tog" data-bk="use" data-id="${esc(c.id)}">${esc(c.nome)}</button><button type="button" class="qs-x" data-bk="unsave" data-id="${esc(c.id)}" aria-label="Apagar a combinação ${esc(c.nome)}">${B.ph('x')}</button></span>`).join('')}</div></section>` : ''}
+            <fieldset class="qs-group qs-tree-box"><legend>Matéria, conteúdo e assunto</legend><ul class="qs-tree">${appData.cycleItems.map(s => treeNode(String(s.id), '', '', s.subject, ` ${window.KingMaterias.color(s)}`)).join('') || '<li class="qg-muted">Nenhuma matéria cadastrada.</li>'}</ul></fieldset>
+            <fieldset class="qs-group"><legend>Prova</legend><div class="qs-toggles">${toggles('prova', Object.entries(ORIGINS).map(([id, label]) => [`@${id}`, label]))}</div>
+                ${exams.length ? state.moreExams ? `<div class="qs-toggles">${toggles('prova', exams.map(p => [p, p]))}</div><button type="button" class="qs-link" data-bk="exams" aria-expanded="true">Menos provas</button>` : `<button type="button" class="qs-link" data-bk="exams" aria-expanded="false">Escolher provas específicas (${exams.length})</button>` : ''}</fieldset>
+            <fieldset class="qs-group"><legend>Ano</legend><div class="qs-range"><label>De<select class="qg-input" data-ano="de">${UI.options(yearOptions, from)}</select></label><label>Até<select class="qg-input" data-ano="ate">${UI.options(yearOptions, to)}</select></label></div>
+                ${years.length ? `<p class="qg-muted qs-hint">Ou marque anos soltos:</p><div class="qs-toggles qs-years">${toggles('ano', years.map(y => [y, y]))}</div>` : ''}</fieldset>
+            <fieldset class="qs-group"><legend>Dificuldade</legend><div class="qs-toggles">${toggles('dif', Object.entries(Core.DIF))}</div></fieldset>
+            <fieldset class="qs-group"><legend>Situação</legend><div class="qs-toggles">${toggles('situacao', Object.entries(Core.SITUATIONS))}</div></fieldset></aside>`;
+    }
+    /* Etiquetas do que está escolhido; cada uma sai sozinha. */
     function pills() {
-        const f = state.f, { subject, topic, item } = target();
-        return [['subject', subject?.subject], ['topic', topic?.nome], ['item', item?.nome], ['prova', f.prova.startsWith('@') ? ORIGINS[f.prova.slice(1)] : f.prova], ['ano', f.ano], ['dif', Core.DIF[f.dif]], ['situacao', Core.SITUATIONS[f.situacao]]].filter(([, label]) => label).map(([name, label]) => `<button type="button" class="qg-pill on" data-bk="drop" data-name="${name}" aria-label="Tirar filtro ${esc(label)}">${esc(label)} ${B.ph('x')}</button>`).join('');
+        const f = state.f, chip = (kind, value, label) => `<button type="button" class="qg-pill on" data-bk="drop" data-kind="${kind}" data-v="${esc(value)}" aria-label="Tirar ${esc(label)}">${esc(label)} ${B.ph('x')}</button>`;
+        return [
+            ...targets().map(x => chip('alvos', x.key.join('|'), x.item ? `${x.topic.nome} › ${x.item.nome}` : x.topic ? `${x.subject.subject} › ${x.topic.nome}` : x.subject.subject)),
+            ...f.prova.map(p => chip('prova', p, examLabel(p))),
+            ...Core.ranges(f.ano).map(y => chip('ano', `${y.from}-${y.to}`, y.label)),
+            ...f.dif.map(d => chip('dif', d, Core.DIF[d] || d)),
+            ...f.situacao.map(s => chip('situacao', s, Core.SITUATIONS[s] || s)),
+        ].join('');
     }
     let visible = [];
     function renderBank() {
-        const list = state.loaded && !state.error ? shown() : [], page = Core.pages(list.length, state.f.size, state.f.page), { subject, topic, item } = target();
+        const list = state.loaded && !state.error ? shown() : [], page = Core.pages(list.length, state.f.size, state.f.page), { topic } = target(), chips = pills(), focus = document.activeElement && bankBox.contains(document.activeElement) ? ['tree', 'tog', 'v', 'bk', 'key', 'ano', 'f'].map(k => document.activeElement.dataset[k]) : null;
         visible = list.slice(page.from, page.to);
         bankBox.innerHTML = `<div class="qg-row mt-head"><h1 class="qg-sp">Banco de questões</h1><button type="button" class="qg-btn light qs-open" data-bk="filters" aria-expanded="${state.open}">${B.ph('funnel')} Filtros</button></div>
-            <div class="qs-bank">${filters()}<div class="qs-main">${pills() ? `<div class="qg-row">${pills()}<button type="button" class="qs-link" data-bk="clear">Limpar</button></div>` : ''}
+            <div class="qs-bank">${filters()}<div class="qs-main">${chips ? `<div class="qg-row qs-chips">${chips}<button type="button" class="qs-link" data-bk="clear">${B.ph('x')} Limpar tudo</button><button type="button" class="qs-link" data-bk="save">${B.ph('star')} Salvar seleção</button></div>` : ''}
             <div class="qg-row qs-tools"><b class="qg-sp" role="status">${state.error ? esc(state.error) : state.loaded ? `${list.length.toLocaleString('pt-BR')} ${list.length === 1 ? 'questão' : 'questões'}` : 'Carregando…'}</b><label>Ordem <select class="qg-input" data-f="ordem">${UI.options(Object.entries(Core.ORDERS), state.f.ordem)}</select></label><label>Por página <select class="qg-input" data-f="size">${UI.options([[10, 10], [20, 20]], state.f.size)}</select></label></div>
             ${visible.map((entry, i) => cardHtml(entry, page.from + i + 1)).join('')}
             ${state.loaded && !list.length ? `<div class="qs-empty"><p>Nenhuma questão com estes filtros.</p>${topic ? `<button type="button" class="qg-btn" data-bk="generate">${B.ph('sparkle')} Criar 5 com IA</button>` : ''}</div>` : ''}
             ${page.last > 1 ? `<nav class="qs-pages" aria-label="Páginas">${page.numbers.map(n => n ? `<button type="button" data-bk="page" data-page="${n}"${n === page.page ? ' aria-current="page"' : ''}>${n}</button>` : '<span>…</span>').join('')}</nav>` : ''}</div></div>`;
         state.f.page = page.page;
+        for (const box of bankBox.querySelectorAll('[data-mixed]')) box.indeterminate = true;
+        if (focus) refocus(focus);
         for (const entry of visible) { const c = card(entry.id); if (!c.q && !c.error && !c.asked) { c.asked = true; ease(() => load(entry, c, () => redrawCard(entry.id))); } }
+    }
+    /* Depois de redesenhar, o foco volta para o mesmo controle (teclado e leitor de tela não se perdem). */
+    function refocus([tree, tog, v, bk, key, ano, f]) {
+        const sel = tree ? `[data-tree="${CSS.escape(tree)}"]` : tog ? `[data-tog="${tog}"][data-v="${CSS.escape(v)}"]` : bk === 'twist' ? `[data-bk="twist"][data-key="${CSS.escape(key)}"]` : ano ? `[data-ano="${ano}"]` : f ? `[data-f="${f}"]` : bk ? `[data-bk="${bk}"]` : '';
+        if (sel) bankBox.querySelector(sel)?.focus({ preventScroll: true });
+    }
+    function setFilter(next, reload) {
+        state.f = { ...state.f, ...next, page: 1 }; keep();
+        reload ? loadBank() : renderBank();
+    }
+    function yearSpan(from, to) {
+        if (!from && !to) return [];
+        const a = Number(from || to), b = Number(to || from), out = [];
+        for (let y = Math.min(a, b); y <= Math.max(a, b); y++) out.push(String(y));
+        return out;
     }
     /* Fonte fora do ar: um aviso só, no lugar de vários cartões iguais. */
     const failed = () => visible.filter(entry => card(entry.id).error);
@@ -227,22 +275,32 @@
         if (focus !== undefined && focus !== false) [...bankBox.querySelectorAll('.qs-card')].find(x => x.dataset.id === id)?.querySelector(`[data-alt="${focus}"]`)?.focus({ preventScroll: true });
     }
     bankBox.addEventListener('change', event => {
-        const name = event.target.dataset.f;
+        const el = event.target, name = el.dataset.f;
+        if (el.dataset.tree) return setFilter({ alvos: Core.toggleTree(state.f.alvos, el.dataset.tree.split('|'), el.checked, tree) }, true);
+        if (el.dataset.ano) { const de = bankBox.querySelector('[data-ano="de"]').value, ate = bankBox.querySelector('[data-ano="ate"]').value; return setFilter({ ano: yearSpan(de, ate) }); }
         if (!name) return;
-        state.f[name] = name === 'size' ? Number(event.target.value) : event.target.value; state.f.page = 1;
-        if (name === 'subject') state.f.topic = state.f.item = '';
-        if (name === 'topic') state.f.item = '';
+        state.f[name] = name === 'size' ? Number(el.value) : el.value; state.f.page = 1;
         if (name === 'ordem') state.f.semente = seed();
-        keep();
-        ['subject', 'topic', 'item'].includes(name) ? loadBank() : renderBank();
+        keep(); renderBank();
     });
     bankBox.addEventListener('click', async event => {
         const button = event.target.closest('button');
         if (!button) return;
         const action = button.dataset.bk, node = button.closest('.qs-card'), entry = node && visible.find(e => e.id === node.dataset.id), c = entry && card(entry.id);
         if (action === 'filters') { state.open = !state.open; renderBank(); }
-        if (action === 'clear') { state.f = { ...blankFilter(), size: state.f.size, ordem: state.f.ordem }; keep(); loadBank(); }
-        if (action === 'drop') { const name = button.dataset.name; state.f[name] = ''; if (name === 'subject') state.f.topic = state.f.item = ''; if (name === 'topic') state.f.item = ''; state.f.page = 1; keep(); loadBank(); }
+        if (button.dataset.tog) { const name = button.dataset.tog, v = button.dataset.v, now = state.f[name]; return setFilter({ [name]: now.includes(v) ? now.filter(x => x !== v) : [...now, v].sort() }); }
+        if (action === 'twist') { const key = button.dataset.key; state.opened.has(key) ? state.opened.delete(key) : state.opened.add(key); return renderBank(); }
+        if (action === 'exams') { state.moreExams = !state.moreExams; return renderBank(); }
+        if (action === 'clear') { const before = choice(state.f); setFilter(choice(blankFilter()), true); return mostrarDesfazer('Filtros limpos.', () => setFilter(before, true)); }
+        if (action === 'drop') {
+            const kind = button.dataset.kind, v = button.dataset.v, f = state.f;
+            if (kind === 'alvos') return setFilter({ alvos: f.alvos.filter(a => a.join('|') !== v) }, true);
+            if (kind === 'ano') { const [a, b] = v.split('-').map(Number); return setFilter({ ano: f.ano.filter(y => Number(y) < a || Number(y) > b) }); }
+            return setFilter({ [kind]: f[kind].filter(x => x !== v) });
+        }
+        if (action === 'save') return saveCombo();
+        if (action === 'use') { const c = combos().find(x => x.id === button.dataset.id); if (c) { setFilter(Core.normalize(c.f), true); showToast(`Filtros "${c.nome}" aplicados.`); } return; }
+        if (action === 'unsave') { const before = combos(), c = before.find(x => x.id === button.dataset.id); appData.filtrosQuestoes = before.filter(x => x !== c); saveAppData(); renderBank(); return mostrarDesfazer('Combinação apagada.', () => { appData.filtrosQuestoes = before; saveAppData(); renderBank(); }); }
         if (action === 'page') { state.f.page = Number(button.dataset.page); renderBank(); bankBox.scrollIntoView({ block: 'start' }); }
         if (action === 'generate') { button.disabled = true; button.textContent = 'Criando…'; try { await QB.gerar(target()); showToast('5 questões criadas.'); } catch (error) { showToast(error.message, true); } loadBank(); }
         if (!entry) return;
@@ -257,6 +315,20 @@
         }
         act(button, entry, c, () => redrawCard(entry.id));
     });
+
+    function saveCombo() {
+        const node = UI.modal('qsCombo', 'Salvar esta seleção', `<form class="qs-form"><label>Nome<input class="qg-input" name="nome" maxlength="40" required placeholder="Ex.: Exatas ENEM fáceis"></label></form>`, '<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn" data-ok>Salvar</button>');
+        const input = node.querySelector('[name=nome]'), ok = () => {
+            const nome = input.value.trim().slice(0, 40);
+            if (!nome) return input.focus();
+            const same = combos().find(c => c.nome.toLowerCase() === nome.toLowerCase());
+            if (same) same.f = choice(state.f); else combos().push({ id: UI.uid(), nome, f: choice(state.f) });
+            saveAppData(); node.close(); renderBank(); showToast(same ? `"${nome}" atualizada.` : `"${nome}" salva.`);
+        };
+        node.querySelector('form').addEventListener('submit', event => { event.preventDefault(); ok(); });
+        node.querySelector('[data-ok]').addEventListener('click', ok);
+        input.focus();
+    }
 
     /* ---------- Treinar: escolha ---------- */
     const trainTargets = () => state.train.targets.map(([s, t, i]) => find(s, t, i)).filter(x => x.subject);

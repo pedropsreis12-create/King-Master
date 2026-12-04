@@ -130,6 +130,10 @@
         const ids = new Set(f.ids || []);
         const temas = new Set(f.temas || []), subs = new Set(f.subs || []);
         const origens = new Set(f.origens || []);
+        // Prova, ano, dificuldade e situação aceitam um valor ou uma lista: dentro do filtro as escolhas somam (OU).
+        const comoLista = v => (Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : [v]).map(String).filter(Boolean);
+        const provas = comoLista(f.prova), anos = comoLista(f.ano), difs = comoLista(f.dif), situacoes = comoLista(f.situacao);
+        const situacaoBate = (tipo, r, id) => tipo === 'nao' ? !r : tipo === 'acertei' ? Boolean(r?.ok) : tipo === 'errei' ? Boolean(r && !r.ok) : tipo === 'salvas' ? Boolean(salvas[id]) : true;
         const discsComAssunto = new Set([...temas, ...subs].map(x => x.split('.')[0]));
         const lista = entradas.filter(e => {
             if (ids.size) return ids.has(e.id);
@@ -139,17 +143,14 @@
                 if (!temas.has(tema) && !subs.has(`${e.disc}.${e.sub}`)) return false;
             }
             if (origens.size && !origens.has(origemDe(e))) return false;
-            if (f.prova && e.prova !== f.prova) return false;
+            if (provas.length && !provas.some(p => p.startsWith('@') ? origemDe(e) === p.slice(1) : e.prova === p)) return false;
+            if (anos.length && !anos.includes(String(e.ano))) return false;
             if (f.anoDe && e.ano < Number(f.anoDe)) return false;
             if (f.anoAte && e.ano > Number(f.anoAte)) return false;
-            if (f.dif && String(e.dif) !== String(f.dif)) return false;
+            if (difs.length && !difs.includes(String(e.dif))) return false;
             if (f.imagem === 'com' && !e.img) return false;
             if (f.imagem === 'sem' && e.img) return false;
-            const r = respondidas[e.id];
-            if (f.situacao === 'nao' && r) return false;
-            if (f.situacao === 'acertei' && !r?.ok) return false;
-            if (f.situacao === 'errei' && (!r || r.ok)) return false;
-            if (f.situacao === 'salvas' && !salvas[e.id]) return false;
+            if (situacoes.length && !situacoes.some(tipo => situacaoBate(tipo, respondidas[e.id], e.id))) return false;
             return true;
         });
         // Embaralhado por padrão, com as inéditas antes das já feitas.

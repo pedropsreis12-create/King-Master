@@ -112,7 +112,7 @@
     let timerKey = '';
     function drawTimer(force) {
         if (!document.getElementById('dashboard').classList.contains('active')) return;
-        const seconds = Math.floor(Math.max(0, currentSeconds || 0)), study = currentMode === 'estudo', { subject, topic } = window.KingMaterias.find(document.getElementById('activeSubjectSelect').value, window.KingEstudo.segment().topicId), kept = (appData.pendingStudySessions || []).some(item => item.grupo && item.grupo === window.KingEstudo.segment().grupo), alarm = document.getElementById('timerGoalActions').classList.contains('active'), hidden = window.kingTempoEscondido === true, can = study && (seconds >= 5 || kept), target = window.KingEstudo.targetMinutes();
+        const seconds = Math.floor(Math.max(0, segundosDoBloco() || 0)), study = currentMode === 'estudo', { subject, topic } = window.KingMaterias.find(document.getElementById('activeSubjectSelect').value, window.KingEstudo.segment().topicId), kept = (appData.pendingStudySessions || []).some(item => item.grupo && item.grupo === window.KingEstudo.segment().grupo), alarm = document.getElementById('timerGoalActions').classList.contains('active'), hidden = window.kingTempoEscondido === true, can = study && (seconds >= 5 || kept), target = window.KingEstudo.targetMinutes();
         const id = JSON.stringify([study, isRunning, subject?.id, topic?.id, can, alarm, hidden, target]);
         if ((id !== timerKey || force) && !timer.contains(document.activeElement?.closest('.tg input'))) {
             timerKey = id;

@@ -37,7 +37,7 @@ test('discard confirmation stays above the session form that opened it', () => {
 });
 
 test('menu, dock and top bar use one icon family that really exists', () => {
-  const icons = JSON.parse(base.match(/const ICONS = (\{[\s\S]*?\});\n/)[1]);
+  const icons = JSON.parse(base.match(/const ICONS = (\{[\s\S]*?\});\r?\n/)[1]);
   const used = [...html.matchAll(/data-ph="([^"]+)"/g)].map(m => m[1]);
   assert.ok(used.length >= 14);
   for (const name of used) assert.ok(icons[name], name);

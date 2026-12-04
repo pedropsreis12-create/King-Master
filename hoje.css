@@ -122,8 +122,9 @@ body:has(#dashboard.active) .qg-timer { display: none; }
 .fc.run .fc-state::before { background: var(--ok); }
 #timeDisplay { font: 800 18.5cqi/1 var(--qg-head); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
 .fc-left { min-height: 1.3em; color: var(--text-muted); font-size: .95rem; }
+.fc-split { min-height: 1.2em; color: var(--text-muted); font-size: .8rem; font-weight: 600; }
 .timer-hidden-label { display: none; }
-.fc.is-time-hidden #timeDisplay, .fc.is-time-hidden .fc-svg, .fc.is-time-hidden .fc-left { visibility: hidden; }
+.fc.is-time-hidden #timeDisplay, .fc.is-time-hidden .fc-svg, .fc.is-time-hidden .fc-left, .fc.is-time-hidden .fc-split { visibility: hidden; }
 .fc.is-time-hidden .timer-hidden-label { display: grid; position: absolute; gap: 4px; }
 .timer-hidden-label span { color: var(--text-muted); font-size: .9rem; }
 .fc .fc-top .timer-eye-btn { position: static; transform: none; }

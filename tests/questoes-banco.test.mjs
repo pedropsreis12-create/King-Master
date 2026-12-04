@@ -113,3 +113,10 @@ test('o índice publicado tem as matérias e entradas bem formadas', () => {
         }
     }
 });
+
+test('filtrar aceita listas: dentro do filtro soma, entre filtros vale junto', () => {
+    assert.deepEqual(ids({ prova: ['FUVEST', 'EsPCEx'] }).sort(), ['bluex-3', 'vest-2']);
+    assert.deepEqual(ids({ ano: ['2009', '2020'] }).sort(), ['bluex-3', 'enem-2009-5']);
+    assert.deepEqual(ids({ dif: ['1', '3'], prova: ['EsPCEx'] }), ['vest-2']);
+    assert.deepEqual(ids({ situacao: ['salvas', 'errei'] }, { respondidas: { 'vest-1': { ok: false } }, salvas: { 'vest-2': 1 } }).sort(), ['vest-1', 'vest-2']);
+});

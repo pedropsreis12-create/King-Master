@@ -124,7 +124,7 @@
     /* Cronômetro sempre à vista */
     const pill = document.getElementById('qgTimer'), pillText = document.getElementById('qgTimerText');
     function drawTimer() {
-        const seconds = Math.floor(Math.max(0, currentSeconds || 0)), active = isRunning || (currentMode === 'estudo' && seconds >= 5);
+        const seconds = Math.floor(Math.max(0, segundosDoBloco() || 0)), active = isRunning || (currentMode === 'estudo' && seconds >= 5);
         const subject = appData.cycleItems.find(item => String(item.id) === document.getElementById('activeSubjectSelect')?.value);
         const label = subject?.subject || 'Estudo';
         const time = [seconds / 3600, seconds / 60 % 60, seconds % 60].map(value => String(Math.floor(value)).padStart(2, '0')).join(':');

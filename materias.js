@@ -17,8 +17,8 @@
     const totals = stat => `<div class="mt-totals">${[['Tempo total', stat.seconds], ['Teoria', stat.types.teoria], ['Questões', stat.types.questoes], ['Revisão', stat.types.revisao]].map(([label, value]) => `<div><span>${label}</span><b class="qg-n">${time(value) || '0 min'}</b></div>`).join('')}</div>`;
 
     function home() {
-        const all = appData.cycleItems, total = Core.progress(all);
-        return `<div class="qg-row mt-head"><div class="qg-sp"><h1>Matérias</h1><p class="qg-muted">${total.done} de ${total.total} conteúdos concluídos</p></div><button type="button" class="qg-btn light" data-mt="manual">${B.ph('plus')} Estudei sem cronômetro</button></div>
+        const all = appData.cycleItems, total = Core.progress(all), conferir = all.reduce((n, s) => n + (s.paraConferir?.length || 0), 0);
+        return `<div class="qg-row mt-head"><div class="qg-sp"><h1>Matérias</h1><p class="qg-muted">${total.done} de ${total.total} conteúdos concluídos</p></div>${conferir ? `<button type="button" class="qg-btn light mt-conf" data-mt="conferir">${B.ph('check-circle')} Para conferir <b>${conferir}</b></button>` : ''}<button type="button" class="qg-btn light" data-mt="manual">${B.ph('plus')} Estudei sem cronômetro</button></div>
             <label class="mt-search">${B.ph('magnifying-glass')}<input type="search" data-mt-search placeholder="Buscar conteúdo ou assunto" aria-label="Buscar conteúdo ou assunto" value="${esc(state.search)}"></label>
             <div data-mt-results>${state.search ? results() : grid(all)}</div>`;
     }
@@ -132,6 +132,7 @@
         if (action === 'filter') { state.filter = button.dataset.filter; render(); }
         if (action === 'item') toggle(button);
         if (action === 'manual') window.KingEstudo?.manual();
+        if (action === 'conferir') window.KingLimpeza?.abrirConferir();
         if (action === 'study') window.KingEstudo?.study(subject.id, topic.id);
         if (action === 'train') window.KingTreino?.openTopic(subject.id, topic.id, 'train');
         if (action === 'check') window.KingTreino?.openTopic(subject.id, topic.id, 'check');

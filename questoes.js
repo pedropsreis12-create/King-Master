@@ -203,30 +203,42 @@
         const children = !open ? '' : !t ? (subjectOf(s).topicos || []).map(x => treeNode(s, String(x.id), '', x.nome)).join('') : Check.items(find(s, t).topic).map(x => treeNode(s, t, String(x.id), x.nome)).join('');
         return `<li${color || ''}><div class="qs-node">${leaf ? '<span class="qs-twist"></span>' : `<button type="button" class="qs-twist" data-bk="twist" data-key="${esc(id)}" aria-expanded="${open}" aria-label="${open ? 'Fechar' : 'Abrir'} ${esc(name)}">${B.ph('caret-down')}</button>`}<label><input type="checkbox" data-tree="${esc(id)}"${mark === 'on' ? ' checked' : ''}${mark === 'mixed' ? ' data-mixed' : ''}><span>${esc(name)}</span></label></div>${children ? `<ul>${children}</ul>` : ''}</li>`;
     }
-    function toggles(name, options) {
+    function toggles(name, options, counts) {
         const on = new Set(state.f[name]);
-        return options.map(([value, label]) => `<button type="button" class="qs-tog" data-tog="${name}" data-v="${esc(value)}" aria-pressed="${on.has(String(value))}">${on.has(String(value)) ? B.ph('check') : ''}${esc(label)}</button>`).join('');
+        return options.map(([value, label]) => { const n = counts?.[name]?.[String(value)] || 0, pressed = on.has(String(value)); return `<button type="button" class="qs-tog${!n && !pressed ? ' none' : ''}" data-tog="${name}" data-v="${esc(value)}" aria-pressed="${pressed}" aria-label="${esc(label)}: ${n.toLocaleString('pt-BR')} ${n === 1 ? 'questão' : 'questões'}">${pressed ? B.ph('check') : ''}${esc(label)}${state.loaded ? `<small>${n.toLocaleString('pt-BR')}</small>` : ''}</button>`; }).join('');
     }
     function filters() {
         const f = state.f, years = [...new Set([...state.pool.map(e => e.ano).filter(Boolean).map(Number), ...f.ano.map(Number)])].sort((a, b) => b - a);
         const exams = [...new Set([...state.pool.map(e => e.prova).filter(Boolean), ...f.prova.filter(p => !p.startsWith('@'))])].sort((a, b) => a.localeCompare(b, 'pt'));
         const span = Core.ranges(f.ano), from = span[0]?.from ?? '', to = span[span.length - 1]?.to ?? '', yearOptions = [['', '—'], ...[...years].reverse().map(y => [y, y])];
-        const saved = combos();
+        const saved = combos(), counts = state.loaded ? Core.facets(state.pool, f, QB.banco(), QB.origemDe) : null;
         return `<aside class="qs-filters${state.open ? ' open' : ''}">
             ${saved.length ? `<section class="qs-group"><h2>Combinações salvas</h2><div class="qs-saved">${saved.map(c => `<span class="qs-combo"><button type="button" class="qs-tog" data-bk="use" data-id="${esc(c.id)}">${esc(c.nome)}</button><button type="button" class="qs-x" data-bk="unsave" data-id="${esc(c.id)}" aria-label="Apagar a combinação ${esc(c.nome)}">${B.ph('x')}</button></span>`).join('')}</div></section>` : ''}
             <fieldset class="qs-group qs-tree-box"><legend>Matéria, conteúdo e assunto</legend><ul class="qs-tree">${appData.cycleItems.map(s => treeNode(String(s.id), '', '', s.subject, ` ${window.KingMaterias.color(s)}`)).join('') || '<li class="qg-muted">Nenhuma matéria cadastrada.</li>'}</ul></fieldset>
-            <fieldset class="qs-group"><legend>Prova</legend><div class="qs-toggles">${toggles('prova', Object.entries(ORIGINS).map(([id, label]) => [`@${id}`, label]))}</div>
-                ${exams.length ? state.moreExams ? `<div class="qs-toggles">${toggles('prova', exams.map(p => [p, p]))}</div><button type="button" class="qs-link" data-bk="exams" aria-expanded="true">Menos provas</button>` : `<button type="button" class="qs-link" data-bk="exams" aria-expanded="false">Escolher provas específicas (${exams.length})</button>` : ''}</fieldset>
+            <fieldset class="qs-group"><legend>Prova</legend><div class="qs-toggles">${toggles('prova', Object.entries(ORIGINS).map(([id, label]) => [`@${id}`, label]), counts)}</div>
+                ${exams.length ? state.moreExams ? `<div class="qs-toggles">${toggles('prova', exams.map(p => [p, p]), counts)}</div><button type="button" class="qs-link" data-bk="exams" aria-expanded="true">Menos provas</button>` : `<button type="button" class="qs-link" data-bk="exams" aria-expanded="false">Escolher provas específicas (${exams.length})</button>` : ''}</fieldset>
             <fieldset class="qs-group"><legend>Ano</legend><div class="qs-range"><label>De<select class="qg-input" data-ano="de">${UI.options(yearOptions, from)}</select></label><label>Até<select class="qg-input" data-ano="ate">${UI.options(yearOptions, to)}</select></label></div>
-                ${years.length ? `<p class="qg-muted qs-hint">Ou marque anos soltos:</p><div class="qs-toggles qs-years">${toggles('ano', years.map(y => [y, y]))}</div>` : ''}</fieldset>
-            <fieldset class="qs-group"><legend>Dificuldade</legend><div class="qs-toggles">${toggles('dif', Object.entries(Core.DIF))}</div></fieldset>
-            <fieldset class="qs-group"><legend>Situação</legend><div class="qs-toggles">${toggles('situacao', Object.entries(Core.SITUATIONS))}</div></fieldset></aside>`;
+                ${years.length ? `<p class="qg-muted qs-hint">Ou marque anos soltos:</p><div class="qs-toggles qs-years">${toggles('ano', years.map(y => [y, y]), counts)}</div>` : ''}</fieldset>
+            <fieldset class="qs-group"><legend>Dificuldade</legend><div class="qs-toggles">${toggles('dif', Object.entries(Core.DIF), counts)}</div></fieldset>
+            <fieldset class="qs-group"><legend>Situação</legend><div class="qs-toggles">${toggles('situacao', Object.entries(Core.SITUATIONS), counts)}</div></fieldset></aside>`;
+    }
+    /* Muitos pedaços da mesma matéria viram uma etiqueta só ("Matemática · 22 conteúdos"). */
+    function tags() {
+        const bySubject = new Map();
+        for (const x of targets()) { const id = String(x.subject.id); if (!bySubject.has(id)) bySubject.set(id, []); bySubject.get(id).push(x); }
+        return [...bySubject.values()].flatMap(list => {
+            const one = x => [x.key.join('|'), x.item ? `${x.topic.nome} › ${x.item.nome}` : x.topic ? `${x.subject.subject} › ${x.topic.nome}` : x.subject.subject];
+            if (list.length <= 3) return list.map(one);
+            const topics = list.filter(x => !x.item).length, items = list.length - topics;
+            const parts = [topics && `${topics} ${topics === 1 ? 'conteúdo' : 'conteúdos'}`, items && `${items} ${items === 1 ? 'assunto' : 'assuntos'}`].filter(Boolean).join(' + ');
+            return [[`@${list[0].subject.id}`, `${list[0].subject.subject} · ${parts}`]];
+        });
     }
     /* Etiquetas do que está escolhido; cada uma sai sozinha. */
     function pills() {
         const f = state.f, chip = (kind, value, label) => `<button type="button" class="qg-pill on" data-bk="drop" data-kind="${kind}" data-v="${esc(value)}" aria-label="Tirar ${esc(label)}">${esc(label)} ${B.ph('x')}</button>`;
         return [
-            ...targets().map(x => chip('alvos', x.key.join('|'), x.item ? `${x.topic.nome} › ${x.item.nome}` : x.topic ? `${x.subject.subject} › ${x.topic.nome}` : x.subject.subject)),
+            ...tags().map(([value, label]) => chip('alvos', value, label)),
             ...f.prova.map(p => chip('prova', p, examLabel(p))),
             ...Core.ranges(f.ano).map(y => chip('ano', `${y.from}-${y.to}`, y.label)),
             ...f.dif.map(d => chip('dif', d, Core.DIF[d] || d)),
@@ -237,6 +249,8 @@
     function renderBank() {
         const list = state.loaded && !state.error ? shown() : [], page = Core.pages(list.length, state.f.size, state.f.page), { topic } = target(), chips = pills(), focus = document.activeElement && bankBox.contains(document.activeElement) ? ['tree', 'tog', 'v', 'bk', 'key', 'ano', 'f'].map(k => document.activeElement.dataset[k]) : null;
         visible = list.slice(page.from, page.to);
+        // A árvore e a coluna de filtros não voltam ao topo a cada marcação.
+        const scrolls = [...bankBox.querySelectorAll('.qs-filters, .qs-tree')].map(node => node.scrollTop);
         bankBox.innerHTML = `<div class="qg-row mt-head"><h1 class="qg-sp">Banco de questões</h1><button type="button" class="qg-btn light qs-open" data-bk="filters" aria-expanded="${state.open}">${B.ph('funnel')} Filtros</button></div>
             <div class="qs-bank">${filters()}<div class="qs-main">${chips ? `<div class="qg-row qs-chips">${chips}<button type="button" class="qs-link" data-bk="clear">${B.ph('x')} Limpar tudo</button><button type="button" class="qs-link" data-bk="save">${B.ph('star')} Salvar seleção</button></div>` : ''}
             <div class="qg-row qs-tools"><b class="qg-sp" role="status">${state.error ? esc(state.error) : state.loaded ? `${list.length.toLocaleString('pt-BR')} ${list.length === 1 ? 'questão' : 'questões'}` : 'Carregando…'}</b><label>Ordem <select class="qg-input" data-f="ordem">${UI.options(Object.entries(Core.ORDERS), state.f.ordem)}</select></label><label>Por página <select class="qg-input" data-f="size">${UI.options([[10, 10], [20, 20]], state.f.size)}</select></label></div>
@@ -245,6 +259,7 @@
             ${page.last > 1 ? `<nav class="qs-pages" aria-label="Páginas">${page.numbers.map(n => n ? `<button type="button" data-bk="page" data-page="${n}"${n === page.page ? ' aria-current="page"' : ''}>${n}</button>` : '<span>…</span>').join('')}</nav>` : ''}</div></div>`;
         state.f.page = page.page;
         for (const box of bankBox.querySelectorAll('[data-mixed]')) box.indeterminate = true;
+        bankBox.querySelectorAll('.qs-filters, .qs-tree').forEach((node, i) => { if (scrolls[i]) node.scrollTop = scrolls[i]; });
         if (focus) refocus(focus);
         for (const entry of visible) { const c = card(entry.id); if (!c.q && !c.error && !c.asked) { c.asked = true; ease(() => load(entry, c, () => redrawCard(entry.id))); } }
     }
@@ -294,7 +309,7 @@
         if (action === 'clear') { const before = choice(state.f); setFilter(choice(blankFilter()), true); return mostrarDesfazer('Filtros limpos.', () => setFilter(before, true)); }
         if (action === 'drop') {
             const kind = button.dataset.kind, v = button.dataset.v, f = state.f;
-            if (kind === 'alvos') return setFilter({ alvos: f.alvos.filter(a => a.join('|') !== v) }, true);
+            if (kind === 'alvos') return setFilter({ alvos: f.alvos.filter(a => v.startsWith('@') ? String(a[0]) !== v.slice(1) : a.join('|') !== v) }, true);
             if (kind === 'ano') { const [a, b] = v.split('-').map(Number); return setFilter({ ano: f.ano.filter(y => Number(y) < a || Number(y) > b) }); }
             return setFilter({ [kind]: f[kind].filter(x => x !== v) });
         }

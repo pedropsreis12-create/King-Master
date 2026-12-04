@@ -10,10 +10,29 @@
     /* Inéditas primeiro em qualquer ordem: não repete antes de acabar. */
     /* Um filtro aceita um valor só (formato antigo) ou uma lista: dentro dele as escolhas somam (OU). */
     const many = value => (Array.isArray(value) ? value : value === undefined || value === null || value === '' ? [] : [value]).map(String).filter(Boolean);
+    const GROUPS = ['prova', 'ano', 'dif', 'situacao'];
+    // Testa uma questão contra os filtros; "skip" deixa um filtro de fora (para contar as opções dele).
+    function tester(f, bank, origin, skip) {
+        const want = Object.fromEntries(GROUPS.map(g => [g, g === skip ? [] : many(f[g])]));
+        return e => (!want.dif.length || want.dif.includes(String(e.dif))) && (!want.ano.length || want.ano.includes(String(e.ano)))
+            && (!want.prova.length || want.prova.some(p => p.startsWith('@') ? origin(e) === p.slice(1) : e.prova === p)) && (!want.situacao.length || want.situacao.some(kind => situation(e.id, bank, kind)));
+    }
+    /* Quantas questões cada opção traria, com os outros filtros valendo. */
+    function facets(entries, f, bank, origin = entry => entry.fonte) {
+        const out = {};
+        for (const g of GROUPS) {
+            const c = out[g] = {}, ok = tester(f, bank, origin, g), add = k => { c[k] = (c[k] || 0) + 1; };
+            for (const e of entries) {
+                if (!ok(e)) continue;
+                if (g === 'prova') { add(`@${origin(e)}`); if (e.prova) add(String(e.prova)); }
+                else if (g === 'situacao') { for (const kind of Object.keys(SITUATIONS)) if (situation(e.id, bank, kind)) add(kind); }
+                else add(String(e[g]));
+            }
+        }
+        return out;
+    }
     function list(entries, f, bank, origin = entry => entry.fonte) {
-        const dif = many(f.dif), ano = many(f.ano), prova = many(f.prova), sit = many(f.situacao);
-        const out = entries.filter(e => (!dif.length || dif.includes(String(e.dif))) && (!ano.length || ano.includes(String(e.ano)))
-            && (!prova.length || prova.some(p => p.startsWith('@') ? origin(e) === p.slice(1) : e.prova === p)) && (!sit.length || sit.some(kind => situation(e.id, bank, kind))));
+        const out = entries.filter(tester(f, bank, origin));
         const seed = String(f.semente || ''), key = new Map(out.map(e => [e, hash(e.id + seed)])), fresh = e => Number(Boolean(bank.respondidas?.[e.id]));
         const by = { recentes: (a, b) => (b.ano || 0) - (a.ano || 0), dificeis: (a, b) => (b.dif || 0) - (a.dif || 0) }[f.ordem] || (() => 0);
         return out.sort((a, b) => fresh(a) - fresh(b) || by(a, b) || key.get(a) - key.get(b));
@@ -104,5 +123,5 @@
     }
     const enemSeconds = (year, day) => (Number(year) >= 2017 ? Number(day) === 1 ? 5.5 : 5 : Number(day) === 1 ? 4.5 : 5.5) * 3600;
     const enemYears = entries => [...new Set(entries.filter(e => e.fonte === 'enem').map(e => Number(String(e.ref).split('-')[0])))].sort((a, b) => b - a);
-    return { TARGET, LIMIT, SITUATIONS, DIF, ORDERS, situation, list, many, normalize, treeState, toggleTree, compress, ranges, pages, level, clock, bars, averages, spread, enem, enemSeconds, enemYears };
+    return { TARGET, LIMIT, SITUATIONS, DIF, ORDERS, situation, list, facets, many, normalize, treeState, toggleTree, compress, ranges, pages, level, clock, bars, averages, spread, enem, enemSeconds, enemYears };
 });

@@ -17,6 +17,8 @@
             active ? button.setAttribute('aria-current', 'page') : button.removeAttribute('aria-current');
         });
         document.querySelectorAll('#kingTop [data-section]').forEach(button => button.classList.toggle('active', button.dataset.section === section));
+        side.querySelectorAll('.nav-sub [data-sub]').forEach(button => button.dataset.sub === section ? button.setAttribute('aria-current', 'page') : button.removeAttribute('aria-current'));
+        setTimeout(drawSide, 0);
         const tabs = GROUPS[group] || [];
         bar.hidden = tabs.length < 2;
         const badge = { revisoes: 'navReviewBadge', 'caderno-erros': 'navErrorBadge', agendamento: 'navAgendaBadge' };
@@ -25,6 +27,57 @@
         if (section === 'perfil') document.title = 'Perfil · King Master';
         if (label) document.title = `${label} · King Master`;
     }
+    /* Barra lateral: subitens que recolhem, contadores e rodapé do dia. */
+    const CLOSED = 'qg_menu_fechados', B = window.KingBase, side = document.getElementById('mainNavigation');
+    let closed; try { closed = new Set(JSON.parse(localStorage.getItem(CLOSED) || '[]')); } catch { closed = new Set(); }
+    const COUNT = { revisoes: 'navReviewBadge', 'caderno-erros': 'navErrorBadge' };
+    side.querySelectorAll('.menu-btn[data-section]').forEach(button => {
+        const id = button.dataset.section, tabs = (GROUPS[id] || []).filter(([name]) => name !== 'dashboard');
+        if (tabs.length < 2) return;
+        const group = document.createElement('div'), label = button.querySelector('strong').textContent;
+        group.className = 'nav-group'; group.dataset.group = id;
+        button.before(group);
+        group.append(button);
+        group.insertAdjacentHTML('beforeend', `<button type="button" class="nav-fold" aria-label="Subitens de ${label}" aria-controls="sub-${id}">${B.ph('caret-down')}</button><div class="nav-sub" id="sub-${id}">${tabs.map(([name, text]) => `<button type="button" data-sub="${name}"><span>${text}</span><b hidden></b></button>`).join('')}</div>`);
+    });
+    function drawFolds() {
+        side.querySelectorAll('.nav-group').forEach(group => {
+            const shut = closed.has(group.dataset.group);
+            group.classList.toggle('shut', shut);
+            group.querySelector('.nav-sub').hidden = shut;
+            group.querySelector('.nav-fold').setAttribute('aria-expanded', String(!shut));
+        });
+    }
+    const foot = document.createElement('div');
+    foot.className = 'nav-foot';
+    side.append(foot);
+    let footKey = '';
+    function drawSide() {
+        for (const [name, id] of Object.entries(COUNT)) {
+            const node = side.querySelector(`[data-sub="${name}"] b`), badge = document.getElementById(id);
+            if (node) { node.textContent = badge.textContent; node.hidden = badge.hidden; }
+        }
+        if (!window.KingEstudo) return;
+        const { hm } = window.KingUI, seconds = window.KingEstudo.todaySeconds(), goal = window.KingEstudo.goal(), streak = calcularSequenciaAtual(), due = window.KingRevisoes?.view().today.length || 0;
+        const key = [seconds, goal, streak, due].join();
+        if (key === footKey) return;
+        footKey = key;
+        foot.innerHTML = `<button type="button" data-sub="dashboard" aria-label="Meta do dia">${B.ring(Math.min(100, seconds / goal * 100), 36, '')}<span><b>${hm(seconds)}</b> de ${hm(goal).replace('h00', 'h')}</span></button><button type="button" data-sub="historico" aria-label="Sequência de estudos"><i class="flame">${B.ph('fire-simple')}</i><span><b>${streak}</b> ${streak === 1 ? 'dia seguido' : 'dias seguidos'}</span></button><button type="button" data-sub="revisoes" aria-label="Revisões de hoje"><i>${B.ph('arrows-clockwise')}</i><span><b>${due}</b> ${due === 1 ? 'revisão hoje' : 'revisões hoje'}</span></button>`;
+    }
+    side.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (button?.dataset.sub) showSection(button.dataset.sub);
+        if (button?.classList.contains('nav-fold')) {
+            const id = button.parentElement.dataset.group;
+            closed.has(id) ? closed.delete(id) : closed.add(id);
+            try { localStorage.setItem(CLOSED, JSON.stringify([...closed])); } catch { /* vale só nesta visita */ }
+            drawFolds();
+        }
+    });
+    drawFolds();
+    // Depois de salvar, os contadores são atualizados primeiro; o menu copia em seguida.
+    window.addEventListener('king-master-data-changed', () => setTimeout(drawSide, 0));
+    setInterval(() => { if (!document.hidden) drawSide(); }, 60000);
     bar.addEventListener('click', event => { const id = event.target.closest('[data-go]')?.dataset.go; if (id) showSection(id); });
     window.addEventListener('king-master-section', event => sync(event.detail));
 

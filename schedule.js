@@ -1042,7 +1042,7 @@
         const seconds = Number(pending.seconds) || block.duration * 60;
         const completed = seconds >= block.duration * 60;
         block.status = completed ? 'completed' : 'pending'; block.registered = completed;
-        block.result = { topic: details?.assunto || block.topic || '', questions: Number(generic.total ?? generic.questoes) || 0, hits: Number(generic.acertos) || 0, errors: Number(generic.erros) || 0, notes: details?.comentario || '', activity: details?.atividade || 'estudo', actualMinutes: Math.max(1, Math.min(block.duration, Math.round(seconds / 60))), completedAt: Date.now() };
+        block.result = { topic: details?.assunto || block.topic || '', questions: Number(generic.total ?? generic.questoes) || 0, hits: Number(generic.acertos) || 0, errors: Number(generic.erros) || 0, notes: details?.comentario || '', activity: details?.atividade || 'estudo', actualMinutes: Math.max(1, Math.min(block.duration, Math.round(seconds / 60))), completedAt: Date.now(), sessionId: String(pending.id || '') };
         if (pending.scheduleCreditNeeded) {
             appData.totalStudySeconds = Number(appData.totalStudySeconds || 0) + seconds;
             if (pending.scheduleWeekKey === currentWeekKey()) appData.weeklyChart[Number(block.day) - 1] = Number(appData.weeklyChart[Number(block.day) - 1] || 0) + seconds;
@@ -1216,7 +1216,7 @@
     }
 
     window.KingSchedule = {
-        render, organizeCurrentWeek, changeWeek, goCurrentWeek, selectDay, copyToNextWeek, replanOverdue,
+        render, reconcile: reconcileStudiedBlocks, organizeCurrentWeek, changeWeek, goCurrentWeek, selectDay, copyToNextWeek, replanOverdue,
         closePlanner, editPlannerRules, refreshPlanner, interpretPlannerRequest, applyPlannerPreview, clearAllBlocks,
         openSettings, saveSettings, addAvailabilityRange, removeAvailabilityRange, applyAvailabilityTemplate, openBlock, duplicateBlock, saveBlock, deleteEditingBlock, deleteBlock, toggleSelectionMode, selectAllBlocks, deleteSelectedBlocks, setStatus, startBlock, openComplete,
         setViewMode, setPause, setSubjectLoad, startLoadSubject,

@@ -41,10 +41,38 @@
     const base = topic => { list(); return topic?.base ? list.byBase?.get(topic.base) : null; };
     const icon = topic => base(topic)?.icon || '';
     const banks = topic => base(topic)?.banks || topic?.bancos || [];
+    /* Sessões e tempo mínimo vêm do site; aqui tudo é calculado na hora, nada é guardado. */
+    const AUTO_MIN = 15;
+    let source = () => ({ history: [], minutes: AUTO_MIN });
+    const useSessions = fn => { source = fn; };
+    const autoSeconds = () => { const n = Number(source().minutes); return (n >= 1 && n <= 240 ? n : AUTO_MIN) * 60; };
+    /* Escolha do aluno: true, false ou nenhuma. Marcações antigas contam como feitas à mão. */
+    function manual(item) {
+        if (typeof item.marca === 'boolean') return item.marca;
+        if (item.feito === true) return true;
+        return item.feito === false && item.feitoEm === null ? false : null;
+    }
+    /* A escolha manual sempre vence; sem ela, vale o tempo somado das sessões. */
+    function marked(topic, list) {
+        const { history } = source(), limit = autoSeconds(), time = new Map();
+        if (topic?.id !== undefined) for (const entry of history || []) {
+            const seconds = Math.max(0, Number(entry?.tempoSegundos) || 0);
+            if (!seconds || !entry.itemId || String(entry.topicId) !== String(topic.id)) continue;
+            const row = time.get(String(entry.itemId)) || { seconds: 0, count: 0 };
+            row.seconds += seconds; row.count++;
+            time.set(String(entry.itemId), row);
+        }
+        return list.map(item => {
+            const row = time.get(String(item.id)) || { seconds: 0, count: 0 }, choice = manual(item), enough = row.seconds >= limit;
+            return { ...item, feito: choice ?? enough, auto: choice === null && enough, tempo: row.seconds, sessoes: row.count };
+        });
+    }
+    /* Estudo no conteúdo inteiro, sem escolher assunto. */
+    const wholeSeconds = topic => topic?.id === undefined ? 0 : (source().history || []).reduce((n, entry) => n + (!entry.itemId && String(entry.topicId) === String(topic.id) ? Math.max(0, Number(entry.tempoSegundos) || 0) : 0), 0);
     /* Assuntos do conteúdo: os prontos, na ordem, mais os do aluno. */
     function items(topic) {
         const saved = topic?.itens || [], ready = base(topic)?.items || [], ids = new Set(ready.map(item => item.id));
-        return [...ready.map(item => ({ ...item, feito: false, ...saved.find(entry => entry.id === item.id), nome: item.nome, pronto: true })), ...saved.filter(item => !ids.has(item.id))];
+        return marked(topic, [...ready.map(item => ({ ...item, ...saved.find(entry => entry.id === item.id), nome: item.nome, pronto: true })), ...saved.filter(item => !ids.has(item.id))]);
     }
     function setItem(topic, id, changes) {
         const item = items(topic).find(entry => entry.id === id);
@@ -54,6 +82,9 @@
         if (!saved) { saved = { id, nome: item.nome }; topic.itens.push(saved); }
         return Object.assign(saved, changes);
     }
+
+    /* Marca ou desmarca à mão. */
+    const mark = (topic, id, on, now = Date.now()) => setItem(topic, id, { marca: Boolean(on), feito: Boolean(on), feitoEm: on ? now : null });
 
     /* ---------- migração ---------- */
     const DATA_FIELDS = ['notas', 'contexto', 'trilha', 'ficha', 'caderno', 'verificacao', 'verificacoes', 'desempenhoRecentes', 'nivelDominio', 'vezesEstudado', 'ultimoEstudoEm', 'questoes', 'acertos', 'erros', 'temaId', 'fraco'];
@@ -82,8 +113,8 @@
         const out = [];
         for (const item of topic.itens || []) {
             const same = content.items.find(entry => key(entry.nome) === key(item.nome));
-            if (same) { if (item.feito || item.diagnostico) out.push({ ...item, id: same.id, nome: same.nome }); }
-            else if (item.feito || item.diagnostico || !oldSet.has(hash(item.nome))) out.push(item);
+            if (same) { if (item.feito || item.diagnostico || manual(item) !== null) out.push({ ...item, id: same.id, nome: same.nome }); }
+            else if (item.feito || item.diagnostico || manual(item) !== null || !oldSet.has(hash(item.nome))) out.push(item);
         }
         return out;
     }
@@ -110,7 +141,7 @@
         const aliases = new Map(), oldSet = new Set(String(root.KingChecklistOldSet || '').split(' '));
         for (const line of String(root.KingChecklistOld || '').split('\n')) { const match = /^(.*?)>(.*)=(.*)$/.exec(line.trim()); if (match) for (const old of match[3].split(';')) aliases.set(`${subjectKey(match[1])}|${key(old)}`, key(match[2])); }
         const outside = JSON.stringify({ ...data, cycleItems: undefined });
-        const used = topic => DATA_FIELDS.some(field => filled(topic[field])) || topic.concluido || (topic.id && outside.includes(`"${topic.id}"`)) || (topic.itens || []).some(item => item.feito || item.diagnostico);
+        const used = topic => DATA_FIELDS.some(field => filled(topic[field])) || topic.concluido || (topic.id && outside.includes(`"${topic.id}"`)) || (topic.itens || []).some(item => item.feito || item.diagnostico || manual(item) !== null);
         const subjectMap = new Map(), topicMap = new Map();
         ready.forEach((entry, index) => {
             const info = SUBJECTS.find(subject => subject[0] === entry.key);
@@ -159,10 +190,11 @@
     /* ---------- situação ---------- */
     const level = topic => Math.max(0, Math.min(3, Number(topic?.nivelDominio) || (topic?.concluido ? 3 : 0)));
     const passed = topic => Number(topic?.verificacao?.pct) >= GATE;
-    function status(topic, studied = false) {
+    /* Em estudo: algum assunto marcado, ou o tempo mínimo estudado no conteúdo inteiro. */
+    function status(topic) {
         if (level(topic) === 3) return 'dominado';
         if (passed(topic)) return 'concluido';
-        return studied || level(topic) > 0 || Number(topic?.vezesEstudado) > 0 || (topic?.itens || []).some(item => item.feito) ? 'estudo' : 'pendente';
+        return level(topic) > 1 || topic?.anteriores?.length || items(topic).some(item => item.feito) || wholeSeconds(topic) >= autoSeconds() ? 'estudo' : 'pendente';
     }
     const done = topic => ['concluido', 'dominado'].includes(status(topic));
     const canMaster = topic => passed(topic) || level(topic) === 3;
@@ -220,5 +252,5 @@
         }
         return out.sort((a, b) => a.score - b.score).slice(0, limit);
     }
-    return { GATE, MIN_QUESTIONS, VERSION, TYPES, STATUS, SUBJECTS, key, subjectKey, parse, list, base, icon, banks, items, setItem, upgrade, status, done, canMaster, level, verify, typeOf, belongs, ofSubject, sum, stats, subjectStats, itemStats, progress, next, split, search };
+    return { AUTO_MIN, useSessions, mark, GATE, MIN_QUESTIONS, VERSION, TYPES, STATUS, SUBJECTS, key, subjectKey, parse, list, base, icon, banks, items, setItem, upgrade, status, done, canMaster, level, verify, typeOf, belongs, ofSubject, sum, stats, subjectStats, itemStats, progress, next, split, search };
 });

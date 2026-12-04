@@ -2,11 +2,12 @@
 (() => {
     const Core = window.KingChecklistCore, Memory = window.KingMemoriaCore, UI = window.KingUI, B = window.KingBase, box = document.getElementById('materiasRoot');
     if (!Core || !UI || !B || !box) return;
+    Core.useSessions(() => ({ history: appData.historyItems, minutes: appData.preferences?.autoMarkMin }));
     const { esc, hm } = UI, FILTERS = [['', 'Todos'], ['pendente', 'Pendentes'], ['estudo', 'Em estudo'], ['concluido', 'Concluídos']];
     const state = { subject: '', topic: '', filter: '', search: '' };
     const makeId = prefix => window.KingTopicCore.makeId(prefix);
     const find = (subjectId, topicId) => { const subject = appData.cycleItems.find(item => String(item.id) === String(subjectId)); return { subject, topic: subject?.topicos?.find(item => String(item.id) === String(topicId)) }; };
-    const statusOf = (topic, stat) => Core.status(topic, stat.seconds > 0 || stat.questions > 0);
+    const statusOf = topic => Core.status(topic);
     const pill = status => `<span class="qg-pill ${status}">${Core.STATUS[status]}</span>`;
     const color = subject => `data-subject-color="${B.key(subject.subject) || 'outra'}" style="--c:${corSegura(subject.color)};${B.key(subject.subject) ? `--f:url(#qg-${B.key(subject.subject)})` : ''}"`;
     const topicIcon = (subject, topic, size) => Core.icon(topic) ? B.picture(Core.icon(topic), size) : B.icon(subject.subject, size);
@@ -31,7 +32,7 @@
     };
     function check(topic, item) {
         const stat = Core.itemStats(appData.historyItems, topic, item.id);
-        return `<button type="button" class="qg-check" data-mt="item" data-topic="${esc(topic.id)}" data-item="${esc(item.id)}" aria-pressed="${Boolean(item.feito)}"><i>${B.ICONS.check}</i><span>${esc(item.nome)}</span><small>${[time(stat.seconds), stat.pct === null ? '' : `${stat.pct}%`].filter(Boolean).join(' · ')}</small></button>`;
+        return `<button type="button" class="qg-check" data-mt="item" data-topic="${esc(topic.id)}" data-item="${esc(item.id)}" aria-pressed="${Boolean(item.feito)}"><i>${B.ICONS.check}</i><span>${esc(item.nome)}</span><small>${item.auto ? `<em title="Marcado pelo tempo estudado">${B.ph('clock')}<span class="sr-only">Marcado pelo tempo: </span></em>` : ''}${[item.auto ? `${time(item.tempo)} em ${item.sessoes} ${item.sessoes === 1 ? 'sessão' : 'sessões'}` : time(stat.seconds), stat.pct === null ? '' : `${stat.pct}%`].filter(Boolean).join(' · ')}</small></button>`;
     }
     /* Cartões que o aluno deixou abertos, guardados neste aparelho. */
     const OPEN = 'qg_materias_abertos';
@@ -82,9 +83,11 @@
     function toggle(button) {
         const { subject, topic } = find(state.subject, button.dataset.topic), before = topic && Core.items(topic).find(item => item.id === button.dataset.item);
         if (!before) return;
-        Core.setItem(topic, before.id, { feito: !before.feito, feitoEm: before.feito ? null : Date.now() });
-        try { save(); } catch { Core.setItem(topic, before.id, { feito: before.feito, feitoEm: before.feitoEm || null }); return showToast('Não foi possível salvar.', true); }
+        const old = structuredClone(topic.itens);
+        Core.mark(topic, before.id, !before.feito);
+        try { save(); } catch { topic.itens = old; return showToast('Não foi possível salvar.', true); }
         button.setAttribute('aria-pressed', String(!before.feito));
+        button.querySelector('small em')?.remove();
         const card = button.closest('[data-card]'), status = statusOf(topic, Core.stats(appData.historyItems, subject, topic)), node = card?.querySelector('header .qg-pill:nth-of-type(2)');
         if (node) { node.className = `qg-pill ${status}`; node.textContent = Core.STATUS[status]; }
         if (!before.feito && !Core.done(topic) && Core.items(topic).every(item => item.feito)) suggest(subject, topic);

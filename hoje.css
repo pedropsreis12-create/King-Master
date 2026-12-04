@@ -5,16 +5,17 @@
 .hj-top p { margin: 2px 0 0; }
 .hj-top .qg-ring b { display: block; font-size: 1.16rem; line-height: 1.15; }
 .hj-top .qg-ring small { color: var(--text-muted); font-size: .76rem; }
-.hj-now { display: flex; align-items: center; gap: 30px; padding: 30px 34px; border-radius: 22px; background: var(--s); }
+.hj-now { display: flex; align-items: center; gap: 18px; padding: 16px 20px; border-radius: 18px; background: var(--s); }
 .hj-now.done { background: var(--card-bg); border: 1px solid var(--border-color); }
-.hj-now h2 { margin: 2px 0 4px; font-size: 1.9rem; line-height: 1.15; overflow-wrap: anywhere; }
-.hj-now p { margin: 0; color: var(--text-muted); }
+.hj-now h2 { margin: 1px 0; font-size: 1.22rem; line-height: 1.2; overflow-wrap: anywhere; }
+.hj-now p { margin: 0; color: var(--text-muted); font-size: .9rem; }
 .hj-now .hj-when { color: var(--t); font-weight: 600; }
-.hj-now .qg-row { margin-top: 16px; }
+.hj-now > .qg-sp { min-width: 0; }
+.hj-do { display: flex; flex: none; gap: 10px; }
 
 .hj-now[data-subject-color="linguagens"] .hj-go { color: #201600; }
 .hj-done { color: var(--ok); }
-.hj-done [data-ph] { font-size: 60px; }
+.hj-done [data-ph] { font-size: 46px; }
 .hj-blocks { display: flex; gap: 10px; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
 .hj-block { display: flex; align-items: center; gap: 12px; flex: 1 0 210px; max-width: 320px; min-height: 64px; padding: 8px 14px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--bg-body); color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
 .hj-block:hover, .hj-block[aria-current] { background: var(--s); border-color: var(--c); }
@@ -59,38 +60,15 @@
 .hj-lines > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-color); }
 .hj-plan { display: grid; grid-template-columns: 32px minmax(0, 1fr) 84px auto; align-items: center; gap: 10px; margin-bottom: 8px; }
 @media (max-width: 700px) {
-    .hj-now { flex-direction: column; align-items: flex-start; gap: 14px; padding: 22px; }
-    .hj-now .qg-ico { width: 76px; height: 76px; }
-    .hj-now h2 { font-size: 1.5rem; }
+    .hj-now { flex-wrap: wrap; gap: 12px 14px; padding: 16px; }
+    .hj-now > .qg-sp { flex: 1 1 0; }
+    .hj-do { flex: 1 0 100%; }
+    .hj-do .qg-btn, .hj-now.done > .qg-btn { flex: 1; }
     .hj-grid { grid-template-columns: 1fr; }
     .hj-plan { grid-template-columns: 32px minmax(0, 1fr) 70px; }
     .hj-plan .qg-btn { grid-column: 2 / -1; }
 }
-/* Cronômetro exposto */
-.hj-first { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; }
-.hj-timer { container-type: inline-size; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; align-content: space-between; justify-items: center; gap: 12px; padding: 20px; border: 2px solid var(--border-color); border-radius: 22px; background: var(--bg-body); }
-.hj-timer.run { border-color: var(--c, var(--accent-color)); }
-.hj-timer > .qg-row { width: 100%; gap: 8px; }
-.hj-modes .qg-pill { min-height: 38px; padding: 0 14px; }
-.hj-mini { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--text-muted); font-size: 20px; cursor: pointer; }
-.hj-mini:hover { background: var(--hover-bg); color: var(--text-main); }
-.hj-clock { max-width: 100%; font: 800 min(3.3rem, 18cqi)/1.1 var(--qg-head); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.hj-subject { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--hover-bg); color: var(--text-main); font: inherit; font-weight: 600; cursor: pointer; }
-.hj-subject:disabled { background: none; color: var(--text-muted); cursor: default; }
-.hj-subject span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hj-subject small, .hj-subject img { flex: none; }
-.hj-subject small { color: var(--text-muted); font-weight: 500; }
-.hj-acts .qg-btn { flex: 1; padding: 0 12px; white-space: nowrap; }
-.hj-timer .qg-btn.subject { background: var(--c, var(--accent-color)); color: var(--accent-on-solid); }
-.hj-timer[data-subject-color] .qg-btn.subject { color: #fff; }
-.hj-timer[data-subject-color="linguagens"] .qg-btn.subject { color: #201600; }
 .hj-road .hj-seg { min-width: 6px; cursor: pointer; }
-body:has(#dashboard.active) .qg-timer { display: none; }
-@media (max-width: 1000px) { .hj-first { grid-template-columns: 1fr; } }
-.hj-timer > * { min-width: 0; max-width: 100%; }
-.hj-left { display: grid; gap: 4px; width: 100%; text-align: center; }
-.hj-left small { color: var(--text-muted); min-height: 1.3em; }
-.hj-left .qg-bar i { animation: none; }
 .hj-close { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
 .hj-close b, .hj-close small { display: block; }
 .hj-close small, .hj-close > span { color: var(--text-muted); }

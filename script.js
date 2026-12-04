@@ -21,6 +21,7 @@ const defaultAppData = {
     agendamentoItems: [],
     agendaCategories: null,
     calendarDeletedIds: [],
+    deletedSessionIds: [],
     simuladosItems: [],
     generatedExams: [],
     practiceSessions: [],
@@ -770,7 +771,8 @@ function descontarSessoesDosTotais(sessoes = []) {
 // Devolve ao histórico sessões apagadas por engano, somando de novo o tempo nos totais (o contrário de descontarSessoesDosTotais).
 function devolverSessoesAoHistorico(sessoes = []) {
     const existentes = new Set(appData.historyItems.map(item => String(item.id)));
-    const novas = sessoes.filter(item => item && item.id !== undefined && !existentes.has(String(item.id)));
+    const apagadas = new Set((appData.deletedSessionIds || []).map(String));
+    const novas = sessoes.filter(item => item && item.id !== undefined && !existentes.has(String(item.id)) && !apagadas.has(String(item.id)));
     if (!novas.length) return 0;
     novas.forEach(item => {
         appData.historyItems.push(item);
@@ -788,9 +790,33 @@ function devolverSessoesAoHistorico(sessoes = []) {
 }
 window.devolverSessoesAoHistorico = devolverSessoesAoHistorico;
 
+// Sessão apagada não volta por sincronização nem por cópia antiga.
+function removerSessoesApagadas() {
+    if (!Array.isArray(appData.deletedSessionIds)) appData.deletedSessionIds = [];
+    if (!appData.deletedSessionIds.length) return;
+    const apagadas = new Set(appData.deletedSessionIds.map(String));
+    if (appData.historyItems.some(item => apagadas.has(String(item?.id)))) appData.historyItems = appData.historyItems.filter(item => !apagadas.has(String(item?.id)));
+}
+
+// O bloco do cronograma concluído por esta sessão volta a ficar pendente. Devolve como desfazer.
+function soltarBlocoDaSessao(sessao) {
+    const mudancas = [];
+    for (const semana of Object.values(appData.studySchedule?.weeks || {})) for (const bloco of semana?.blocks || []) {
+        const r = bloco.result;
+        if (!r || r.autoCompleted || String(bloco.subjectId) !== String(sessao.subjectId)) continue;
+        const mesma = r.sessionId ? r.sessionId === String(sessao.sourceSessionId || '') : Math.abs((Number(r.completedAt) || 0) - Number(sessao.id)) < 5000;
+        if (!mesma) continue;
+        mudancas.push([bloco, { status: bloco.status, registered: bloco.registered, result: r }]);
+        bloco.status = 'pending'; bloco.registered = false; delete bloco.result;
+        for (const plano of appData.dayPlans || []) for (const item of plano.itens || []) if (String(item.blockId || '') === String(bloco.id) && item.estado === 'feito') { mudancas.push([item, { estado: 'feito' }]); item.estado = 'pendente'; }
+    }
+    return () => mudancas.forEach(([alvo, antes]) => Object.assign(alvo, antes));
+}
+
 // Totais de tempo sempre recalculados a partir das sessões, nunca guardados à parte.
 function recalcularTotaisEstudo() {
     if (!window.KingStudyTotals) return;
+    removerSessoesApagadas();
     const porId = new Map(appData.cycleItems.map(item => [String(item.id), item]));
     const porNome = new Map(appData.cycleItems.map(item => [normalizarRevisaoTexto(item.subject), item]));
     const entradas = appData.historyItems.map(item => {
@@ -862,16 +888,21 @@ function confirmarDelecao() {
     }
     else if (tipo === 'history') { 
         const sessaoApagada = appData.historyItems.find(i => i.id === id);
-        if (sessaoApagada) {
-            ajustarQuestoesDaSessao(sessaoApagada, -1);
-        }
+        if (!sessaoApagada) return;
+        ajustarQuestoesDaSessao(sessaoApagada, -1);
+        const devolverBloco = soltarBlocoDaSessao(sessaoApagada);
         appData.historyItems = appData.historyItems.filter(i => i.id !== id);
+        appData.deletedSessionIds = [...(appData.deletedSessionIds || []).filter(x => x !== String(id)), String(id)].slice(-500);
         saveAppData();
-        renderizarHistorico(); renderizarCiclo();
-        if (sessaoApagada) mostrarDesfazer('Sessão apagada. Os totais foram atualizados.', () => {
+        window.KingSchedule?.reconcile?.();
+        renderizarHistorico(); renderizarCiclo(); window.KingMaterias?.render();
+        mostrarDesfazer('Sessão apagada. Os totais foram atualizados.', () => {
+            appData.deletedSessionIds = (appData.deletedSessionIds || []).filter(x => x !== String(id));
             ajustarQuestoesDaSessao(sessaoApagada, 1);
+            devolverBloco();
             devolverSessoesAoHistorico([sessaoApagada]);
-            renderizarCiclo();
+            window.KingSchedule?.reconcile?.();
+            renderizarCiclo(); window.KingMaterias?.render();
         });
     }
     else if (tipo === 'agenda') { 
@@ -1495,8 +1526,10 @@ function atualizarTopicoAposEstudo(materia, assunto, topicId = '') {
 }
 
 function criarItemHistoricoRegistro({ segundos = 0, materia = 'Sem matéria', assunto = '', cor = '#515154', tipo = 'Estudo', comentario = '', atividade = 'estudo', registroRapido = false, data = null }) {
-    const d = data || new Date();
-    return { id: Date.now() + Math.floor(Math.random() * 1000), dataISO: dataLocalISO(d), dataChave: `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`,
+    const d = data || new Date(), usados = new Set(appData.historyItems.map(item => Number(item.id)));
+    let id = Date.now() + Math.floor(Math.random() * 1000);
+    while (usados.has(id)) id++;
+    return { id, dataISO: dataLocalISO(d), dataChave: `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`,
         diaNum: d.getDate().toString().padStart(2, '0'), mesAno: `${['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'][d.getMonth()]}/${d.getFullYear().toString().slice(-2)}`,
         diaStr: ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'][d.getDay()], materia, assunto, tempoSegundos: Number(segundos) || 0, cor, tipo, comentario, atividade, registroRapido };
 }
@@ -2017,7 +2050,16 @@ function obterNivelDominioTopico(topico) {
 }
 
 function abrirModalEditarHistorico(id) { const h = appData.historyItems.find(i => i.id === id); if(h) { document.getElementById('histEditId').value = h.id; document.getElementById('histSubject').value = h.materia; document.getElementById('histComment').value = h.comentario || ''; document.getElementById('editHistoryModal').classList.add('active'); } }
-function salvarEdicaoHistorico(e) { e.preventDefault(); const idx = appData.historyItems.findIndex(h => h.id === parseInt(document.getElementById('histEditId').value)); if(idx > -1) { appData.historyItems[idx].materia = document.getElementById('histSubject').value; appData.historyItems[idx].comentario = document.getElementById('histComment').value; saveAppData(); renderizarHistorico(); fecharModal('editHistoryModal'); showToast('✏️ Histórico atualizado!'); } }
+// Ao trocar a matéria, o tempo sai da antiga e entra na nova em todas as telas.
+function trocarMateriaDaSessao(sessao, nome) {
+    if (!nome || normalizarRevisaoTexto(nome) === normalizarRevisaoTexto(sessao.materia)) return;
+    const materia = appData.cycleItems.find(item => normalizarRevisaoTexto(item.subject) === normalizarRevisaoTexto(nome));
+    ajustarQuestoesDaSessao(sessao, -1);
+    Object.assign(sessao, { materia: materia?.subject || nome, subjectId: materia?.id || '', cor: materia?.color || sessao.cor, assunto: '' });
+    delete sessao.topicId; delete sessao.itemId;
+    ajustarQuestoesDaSessao(sessao, 1);
+}
+function salvarEdicaoHistorico(e) { e.preventDefault(); const idx = appData.historyItems.findIndex(h => h.id === parseInt(document.getElementById('histEditId').value)); if(idx > -1) { trocarMateriaDaSessao(appData.historyItems[idx], document.getElementById('histSubject').value.trim()); appData.historyItems[idx].comentario = document.getElementById('histComment').value; saveAppData(); renderizarHistorico(); fecharModal('editHistoryModal'); showToast('✏️ Histórico atualizado!'); } }
 
 function filtrarHistorico(alteracao = {}) {
     filtroHistoricoAtual = { ...filtroHistoricoAtual, ...alteracao };

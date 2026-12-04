@@ -70,3 +70,6 @@
 .mt-caret { display: grid; transition: transform .16s; }
 .mt-list .shut .mt-caret { transform: rotate(-90deg); }
 @media (prefers-reduced-motion: reduce) { .mt-caret { transition: none; } }
+.qg-check > small { display: inline-flex; align-items: center; gap: 4px; }
+.qg-check em { display: inline-grid; color: var(--t); font-style: normal; }
+.qg-check em [data-ph] { font-size: 15px; }

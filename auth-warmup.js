@@ -1,6 +1,7 @@
 /* Começa a restaurar a sessão Google enquanto o restante da página é carregado. */
 (() => {
     const config = window.KING_MASTER_FIREBASE_CONFIG;
+    if (window.KING_TESTE) return; // modo teste: nunca restaura a sessão real
     if (!config?.apiKey || !config?.authDomain || !config?.projectId || !config?.appId) return;
 
     const ready = Promise.all([

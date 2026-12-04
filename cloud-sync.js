@@ -191,7 +191,14 @@ function updateCloudUi(state, user = null, message = '') {
     }
 }
 
-if (!firebaseConfigured) {
+if (window.KING_TESTE) {
+    // Modo teste (?teste): sem conta, sem nuvem e sem IA; os dados ficam só neste navegador, separados dos reais.
+    finishGeminiInitialization();
+    updateCloudUi('signed-in', { uid: 'teste', displayName: 'Modo teste' }, 'Modo teste: nada vai para a nuvem.');
+    if (window.KingTeste?.entrar?.() !== false) unlockApplication({ uid: 'teste' });
+    const aviso = () => window.showToast?.('No modo teste a conta e a nuvem ficam desligadas.', true);
+    window.kingCloud = { signIn: aviso, signOut: () => { location.href = './'; }, syncNow: aviso };
+} else if (!firebaseConfigured) {
     finishGeminiInitialization();
     updateCloudUi('setup-required');
     lockApplication('A conexão de conta precisa ser configurada antes de usar o King Master.');

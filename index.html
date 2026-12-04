@@ -13,24 +13,24 @@
     <link rel="apple-touch-icon" href="assets/app-icon-192.png?v=20261126-logo-v1">
     <link rel="manifest" href="manifest.webmanifest?v=20261202-plano-v1">
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-    <script src="king-theme.js?v=20261203-v19"></script>
-    <script src="firebase-config.js?v=20261203-v19"></script>
-    <script src="auth-warmup.js?v=20261203-v19"></script>
+    <script src="king-theme.js?v=20261203-v20"></script>
+    <script src="firebase-config.js?v=20261203-v20"></script>
+    <script src="auth-warmup.js?v=20261203-v20"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&display=block" rel="stylesheet">
-    <link rel="stylesheet" href="base.css?v=20261203-v19">
-    <link rel="stylesheet" href="cronograma.css?v=20261203-v19">
-    <link rel="stylesheet" href="materias.css?v=20261203-v19">
-    <link rel="stylesheet" href="revisoes.css?v=20261203-v19">
-    <link rel="stylesheet" href="questoes.css?v=20261203-v19">
-    <link rel="stylesheet" href="notas.css?v=20261203-v19">
-    <link rel="stylesheet" href="hoje.css?v=20261203-v19">
-    <link rel="stylesheet" href="desempenho.css?v=20261203-v19">
-    <link rel="stylesheet" href="perfil.css?v=20261203-v19">
-    <link rel="stylesheet" href="ia.css?v=20261203-v19">
-<link rel="stylesheet" href="entrada.css?v=20261203-v19">
+    <link rel="stylesheet" href="base.css?v=20261203-v20">
+    <link rel="stylesheet" href="cronograma.css?v=20261203-v20">
+    <link rel="stylesheet" href="materias.css?v=20261203-v20">
+    <link rel="stylesheet" href="revisoes.css?v=20261203-v20">
+    <link rel="stylesheet" href="questoes.css?v=20261203-v20">
+    <link rel="stylesheet" href="notas.css?v=20261203-v20">
+    <link rel="stylesheet" href="hoje.css?v=20261203-v20">
+    <link rel="stylesheet" href="desempenho.css?v=20261203-v20">
+    <link rel="stylesheet" href="perfil.css?v=20261203-v20">
+    <link rel="stylesheet" href="ia.css?v=20261203-v20">
+<link rel="stylesheet" href="entrada.css?v=20261203-v20">
     <style>
         .disciplinas-grid { align-items: start !important; }
 
@@ -219,93 +219,7 @@
         </section>
 
         <!-- CRONOGRAMA SEMANAL -->
-        <section id="cronograma" class="content-section schedule-section">
-            <div class="workspace-heading schedule-heading">
-                <div>
-                    <span class="workspace-kicker">METAS E SEMANA</span>
-                    <h1>Cronograma</h1>
-                    <p>Veja o que importa agora, distribua seu esforço e reajuste a semana sem perder o controle.</p>
-                </div>
-                <div class="cycle-btn-group schedule-heading-actions">
-                    <button type="button" class="cycle-btn" onclick="KingEnemTools.abrirPesos()">Pesos das áreas</button>
-                    <button type="button" class="cycle-btn" onclick="KingSchedule.openSettings()"><span aria-hidden="true">⚙</span> Planejar semana</button>
-                    <button type="button" class="cycle-btn primary" onclick="KingSchedule.openBlock()"><span aria-hidden="true">＋</span> Novo bloco</button>
-                </div>
-            </div>
-
-            <div class="schedule-command-bar widget">
-                <div class="schedule-week-switcher">
-                    <button type="button" onclick="KingSchedule.changeWeek(-1)" aria-label="Semana anterior">‹</button>
-                    <button type="button" class="schedule-week-label" onclick="KingSchedule.goCurrentWeek()"><small id="scheduleWeekEyebrow">SEMANA ATUAL</small><strong id="scheduleWeekRange">—</strong></button>
-                    <button type="button" onclick="KingSchedule.changeWeek(1)" aria-label="Próxima semana">›</button>
-                </div>
-                <div class="schedule-command-actions">
-                    <button type="button" class="cycle-btn" id="scheduleReplanButton" onclick="KingSchedule.replanOverdue()" hidden>Replanejar atrasados</button>
-                    <button type="button" class="cycle-btn" onclick="KingSchedule.copyToNextWeek()">Copiar semana</button>
-                    <button type="button" class="cycle-btn schedule-clear-button" onclick="KingSchedule.clearAllBlocks()">Apagar todos os blocos</button>
-                    <button type="button" class="cycle-btn schedule-organize-button" onclick="KingSchedule.organizeCurrentWeek()">✦ Montar com IA</button>
-                </div>
-            </div>
-
-            <div class="schedule-view-controls widget" role="group" aria-label="Modo do cronograma">
-                <div class="schedule-view-switch"><button type="button" id="scheduleFixedViewButton" onclick="KingSchedule.setViewMode('fixed')" aria-pressed="true">Cronograma fixo</button><button type="button" id="scheduleLoadViewButton" onclick="KingSchedule.setViewMode('load')" aria-pressed="false">Carga por matéria</button></div>
-                <label for="scheduleQuickPause">Pausa entre blocos <input type="number" id="scheduleQuickPause" min="0" max="90" step="1" onchange="KingSchedule.setPause(this.value)"> <span>min</span></label>
-            </div>
-
-            <div class="schedule-overview-grid">
-                <article class="schedule-progress-card widget">
-                    <div class="schedule-progress-ring" id="scheduleProgressRing"><div><strong id="scheduleProgressText">0%</strong><small>concluído</small></div></div>
-                    <div class="schedule-progress-copy">
-                        <span class="workspace-kicker">RITMO DA SEMANA</span>
-                        <h2 id="scheduleProgressHeadline">Sua semana começa aqui</h2>
-                        <p id="scheduleProgressHint">Monte os blocos e deixe o King Master cuidar da visão geral.</p>
-                        <div><span><b id="scheduleBlockCount">0/0</b> blocos</span><span><b id="schedulePlannedHours">0h</b> planejadas</span><span><b id="scheduleTargetHours">0h</b> indicadas</span><span><b id="scheduleCompletedHours">0h</b> feitas</span></div>
-                    </div>
-                </article>
-                <article class="schedule-next-card widget" id="scheduleNextCard">
-                    <div class="schedule-card-title"><div><span class="workspace-kicker">PRÓXIMA AÇÃO</span><h2>Seu próximo bloco</h2></div><span class="schedule-live-dot" aria-hidden="true"></span></div>
-                    <div id="scheduleNextBlock"></div>
-                </article>
-                <article class="schedule-balance-card widget">
-                    <div class="schedule-card-title"><div><span class="workspace-kicker">DISTRIBUIÇÃO</span><h2>Carga por matéria</h2></div><strong id="scheduleSubjectsCount">0</strong></div>
-                    <div class="schedule-balance-list" id="scheduleBalanceList"></div>
-                </article>
-            </div>
-
-            <article class="schedule-load-guide widget" id="scheduleLoadGuide">
-                <div class="schedule-load-copy"><span class="workspace-kicker">CARGA HORÁRIA INDICADA</span><h2 id="scheduleLoadHeadline">Defina sua disponibilidade</h2><p id="scheduleLoadHint">O King Master compara a carga planejada com o tempo que você realmente tem.</p></div>
-                <div class="schedule-load-meter" aria-label="Comparação entre carga planejada e indicada"><div><span id="scheduleLoadFill"></span></div><p><strong id="scheduleLoadPlanned">0h planejadas</strong><b id="scheduleLoadTarget">0h disponíveis</b></p></div>
-                <button type="button" class="cycle-btn" onclick="KingSchedule.openSettings()">Ajustar disponibilidade</button>
-            </article>
-
-            <div class="schedule-notice" id="scheduleNotice" hidden role="status"></div>
-            <button type="button" class="schedule-review-queue widget" id="scheduleReviewQueue" onclick="iniciarFilaRevisoesHoje()" hidden><span class="schedule-review-icon" aria-hidden="true">↻</span><span><small>CAIXA DE REVISÕES</small><strong id="scheduleReviewQueueTitle">Nenhuma revisão para hoje</strong><em>As revisões ficam separadas dos blocos normais.</em></span><b>Abrir fila <i aria-hidden="true">›</i></b></button>
-            <div class="schedule-suggestion widget" id="scheduleSuggestion" hidden></div>
-
-            <section class="schedule-week-board widget" id="scheduleFixedBoard" aria-labelledby="scheduleWeekBoardTitle">
-                <header class="schedule-week-board-heading"><div><span class="workspace-kicker">PLANO SEMANAL</span><h2 id="scheduleWeekBoardTitle">Sua semana em uma visão</h2><p>Os blocos abaixo usam somente as matérias que você cadastrou.</p></div><div class="schedule-week-board-actions"><button type="button" class="cycle-btn" id="scheduleSelectBlocksButton" onclick="KingSchedule.toggleSelectionMode()" aria-pressed="false">Selecionar blocos</button><button type="button" class="cycle-btn" onclick="KingSchedule.openBlock()">＋ Novo bloco</button></div></header>
-                <div class="schedule-selection-bar" id="scheduleSelectionBar" hidden><strong id="scheduleSelectionCount" role="status">0 blocos selecionados</strong><div><button type="button" class="cycle-btn" onclick="KingSchedule.selectAllBlocks()">Selecionar todos</button><button type="button" class="cycle-btn subtle-danger" id="scheduleDeleteSelectedButton" onclick="KingSchedule.deleteSelectedBlocks()" disabled>Excluir selecionados</button></div></div>
-                <div class="schedule-matrix-scroll"><div class="schedule-week-matrix" id="scheduleWeekMatrix"></div></div>
-            </section>
-
-            <section class="schedule-load-board widget" id="scheduleLoadBoard" hidden aria-labelledby="scheduleLoadBoardTitle"><header><div><span class="workspace-kicker">META FLEXÍVEL</span><h2 id="scheduleLoadBoardTitle">Horas por matéria</h2><p>Defina a carga semanal sem prender cada estudo a um horário. O tempo registrado no cronômetro preenche a meta automaticamente.</p><strong id="scheduleLoadTotals" class="schedule-load-totals"></strong></div><button type="button" class="cycle-btn" onclick="KingSchedule.openSettings()">Ajustar disponibilidade</button></header><div id="scheduleLoadSubjects" class="schedule-load-subjects"></div></section>
-
-            <div class="schedule-day-strip widget" id="scheduleDayStrip" role="tablist" aria-label="Dias da semana"></div>
-            <div class="schedule-focus-layout" id="scheduleFixedDayLayout">
-                <section class="schedule-agenda widget" aria-labelledby="scheduleSelectedDayTitle">
-                    <header class="schedule-agenda-heading">
-                        <div><span class="workspace-kicker" id="scheduleSelectedDayEyebrow">HOJE</span><h2 id="scheduleSelectedDayTitle">—</h2><p id="scheduleSelectedDaySummary">Dia livre para respirar ou reorganizar.</p></div>
-                        <button type="button" class="cycle-btn primary" onclick="KingSchedule.openBlock(null, KingSchedule.getSelectedDay())">＋ Adicionar neste dia</button>
-                    </header>
-                    <div class="schedule-timeline" id="scheduleTimeline" aria-live="polite"></div>
-                </section>
-                <aside class="schedule-day-panel widget">
-                    <div><span class="workspace-kicker">CHECK-IN DO DIA</span><h2>Feche o ciclo</h2><p>Quando terminar, transforme os blocos em um registro claro do que avançou.</p></div>
-                    <div class="schedule-day-metrics" id="scheduleDayMetrics"></div>
-                    <button type="button" class="cycle-btn" id="scheduleDayCloseButton" onclick="KingSchedule.openDayClose(KingSchedule.getSelectedDay())">Registrar resumo do dia</button>
-                </aside>
-            </div>
-        </section>
+        <section id="cronograma" class="content-section"><div id="cronogramaRoot"></div></section>
 
 <section id="notas" class="content-section notes-section">
             <div class="workspace-heading"><div><span class="workspace-kicker">ESPAÇO PARA SUAS IDEIAS</span><h1>Notas</h1><p>Crie um tópico para cada assunto seu e guarde quantas anotações quiser nele.</p></div></div>
@@ -614,62 +528,8 @@
             </div>
         </div>
 
-        <div class="modal-overlay" id="scheduleBlockModal">
-            <div class="modal-box schedule-modal-box schedule-sheet">
-                <button type="button" class="modal-close" onclick="fecharModal('scheduleBlockModal')" aria-label="Fechar">×</button>
-                <span class="workspace-kicker">BLOCO DE FOCO</span><div class="cycle-modal-title" id="scheduleBlockModalTitle">Planejar estudo</div>
-                <p class="schedule-modal-intro">Defina uma intenção clara. Você poderá mover ou ajustar o bloco quando a semana mudar.</p>
-                <form id="scheduleBlockForm" onsubmit="KingSchedule.saveBlock(event)">
-                    <input type="hidden" id="scheduleBlockId"><input type="hidden" id="scheduleBlockWeek">
-                    <div class="form-grid two"><div class="cycle-form-group"><label class="cycle-label" for="scheduleBlockSubject">Matéria</label><select class="cycle-input" id="scheduleBlockSubject" required></select></div><div class="cycle-form-group"><label class="cycle-label" for="scheduleBlockKind">Tipo de foco</label><select class="cycle-input" id="scheduleBlockKind"><option value="teoria">Teoria</option><option value="questoes">Questões</option><option value="revisao">Revisão</option><option value="simulado">Simulado</option><option value="redacao">Redação</option></select></div></div>
-                    <div class="cycle-form-group"><label class="cycle-label" for="scheduleBlockTopic">Assunto deste bloco <span class="schedule-optional">opcional</span></label><input class="cycle-input" id="scheduleBlockTopic" maxlength="120" list="scheduleTopicSuggestions" placeholder="Escolha um assunto ou escreva outro"><datalist id="scheduleTopicSuggestions"></datalist><small class="field-help">Este assunto será salvo somente no bloco que você abriu.</small></div>
-                    <div class="form-grid three"><div class="cycle-form-group"><label class="cycle-label" for="scheduleBlockDay">Dia</label><select class="cycle-input" id="scheduleBlockDay" required></select></div><div class="cycle-form-group"><label class="cycle-label" for="scheduleBlockStart">Começa</label><input type="time" class="cycle-input" id="scheduleBlockStart" required></div><div class="cycle-form-group"><label class="cycle-label" for="scheduleBlockDuration">Duração</label><select class="cycle-input" id="scheduleBlockDuration"><option value="25">25 min</option><option value="40">40 min</option><option value="50" selected>50 min</option><option value="60">1 hora</option><option value="90">1h30</option><option value="120">2 horas</option></select></div></div>
-                    <div class="cycle-form-group schedule-status-field"><label class="cycle-label" for="scheduleBlockStatus">Situação</label><select class="cycle-input" id="scheduleBlockStatus"><option value="pending">Planejado</option><option value="running">Em andamento</option><option value="missed">Não realizado</option><option value="completed" disabled>Concluído e registrado</option></select></div>
-                    <div class="cycle-modal-actions schedule-block-actions"><button type="button" class="cycle-btn subtle-danger" id="scheduleDeleteBlock" onclick="KingSchedule.deleteEditingBlock()" hidden>Excluir bloco</button><button type="submit" class="cycle-btn primary">Salvar bloco</button></div>
-                </form>
-            </div>
-        </div>
 
-        <div class="modal-overlay" id="scheduleSettingsModal">
-            <div class="modal-box schedule-settings-modal schedule-sheet" role="dialog" aria-modal="true" aria-labelledby="scheduleSettingsTitle">
-                <button type="button" class="modal-close" onclick="fecharModal('scheduleSettingsModal')" aria-label="Fechar">×</button>
-                <span class="workspace-kicker">ESTÚDIO DE PLANEJAMENTO</span>
-                <h2 class="cycle-modal-title" id="scheduleSettingsTitle">Uma semana que cabe na sua vida</h2>
-                <p class="schedule-modal-intro">Defina uma meta de estudo e os horários realmente livres. A disponibilidade de cada dia determina quantos blocos podem ser planejados.</p>
-                <form id="scheduleSettingsForm" onsubmit="KingSchedule.saveSettings(event)">
-                    <section class="schedule-settings-section">
-                        <div class="schedule-settings-section-title"><span>01</span><div><strong>Meta e flexibilidade</strong><small>A meta é um objetivo, não uma obrigação quando faltar tempo.</small></div></div>
-                        <div class="schedule-mode-row">
-                            <div><label class="cycle-label" for="scheduleMode">Modo de planejamento</label><p>Adaptativo ajusta a carga ao dia, sem criar horários impossíveis.</p></div>
-                            <select class="cycle-input" id="scheduleMode"><option value="adaptive" selected>Adaptativo · recomendado</option><option value="rigid">Rígido · avisa quando a meta não couber</option><option value="free">Livre · distribui com mais liberdade</option></select>
-                        </div>
-                        <label class="schedule-extra-row" id="scheduleExtraRow" hidden><input type="checkbox" id="scheduleAllowExtraBlocks"><span><strong>Permitir blocos extras quando sobrar tempo</strong><small>Somente no modo Livre. Ainda respeita suas janelas, pausas e limite de matérias.</small></span></label>
-                        <div class="schedule-settings-grid">
-                            <div class="cycle-form-group schedule-goal-field"><label class="cycle-label" for="scheduleBlocksPerDay">Meta ideal de blocos por dia</label><input type="number" class="cycle-input" id="scheduleBlocksPerDay" min="1" max="8" value="4" required><small>O dia pode ter menos blocos se o horário livre for menor.</small></div>
-                            <div class="cycle-form-group"><label class="cycle-label" for="scheduleBlockMinutes">Bloco padrão</label><select class="cycle-input" id="scheduleBlockMinutes"><option value="25">25 min</option><option value="40">40 min</option><option value="50">50 min</option><option value="60">1 hora</option><option value="90">1h30</option><option value="100">1h40</option><option value="120">2 horas</option></select></div>
-                            <div class="cycle-form-group"><label class="cycle-label" for="scheduleMaxSubjects">Matérias por dia</label><select class="cycle-input" id="scheduleMaxSubjects"><option value="1">Até 1</option><option value="2">Até 2</option><option value="3">Até 3</option><option value="4">Até 4</option></select></div>
-                            <div class="cycle-form-group"><label class="cycle-label" for="scheduleRegistrationMinutes">Registro após cada bloco</label><select class="cycle-input" id="scheduleRegistrationMinutes"><option value="0">Sem tempo extra</option><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="15">15 minutos</option></select></div>
-                        </div>
-                        <div class="schedule-flex-grid">
-                            <div class="schedule-flex-group"><div class="schedule-flex-heading"><strong>Pausas</strong><small>Escolha quantos minutos quer entre os blocos.</small></div><div class="cycle-form-group"><label class="cycle-label" for="schedulePauseMinutes">Pausa padrão (min)</label><input type="number" class="cycle-input" id="schedulePauseMinutes" min="0" max="90" step="1" value="15"></div><div class="cycle-form-group"><label class="cycle-label" for="schedulePauseMode">Ajuste das pausas</label><select class="cycle-input" id="schedulePauseMode"><option value="fixed">Fixa</option><option value="flexible">Flexível</option></select></div><div class="cycle-form-group" data-flex-control="pause"><label class="cycle-label" for="scheduleMinPauseMinutes">Pausa mínima flexível</label><input type="number" class="cycle-input" id="scheduleMinPauseMinutes" min="1" max="90" value="5"></div></div>
-                            <div class="schedule-flex-group"><div class="schedule-flex-heading"><strong>Duração dos blocos</strong><small>Um bloco mais curto só será usado no modo flexível.</small></div><div class="cycle-form-group"><label class="cycle-label" for="scheduleDurationMode">Ajuste da duração</label><select class="cycle-input" id="scheduleDurationMode"><option value="fixed">Fixa</option><option value="flexible">Flexível</option></select></div><div class="cycle-form-group" data-flex-control="duration"><label class="cycle-label" for="scheduleMinBlockMinutes">Mínimo flexível</label><input type="number" class="cycle-input" id="scheduleMinBlockMinutes" min="15" max="120" value="35"></div><div class="cycle-form-group" data-flex-control="duration"><label class="cycle-label" for="scheduleMaxBlockMinutes">Máximo flexível</label><input type="number" class="cycle-input" id="scheduleMaxBlockMinutes" min="15" max="120" value="50"></div></div>
-                        </div>
-                        <div class="cycle-form-group" hidden><label class="cycle-label" for="scheduleDailyCapacity">Disponibilidade-base anterior</label><select class="cycle-input" id="scheduleDailyCapacity"><option value="120">2 horas</option><option value="180">3 horas</option><option value="240">4 horas</option><option value="300">5 horas</option><option value="360">6 horas</option></select></div>
-                        <div class="cycle-form-group" hidden><label class="cycle-label" for="scheduleClosingMinutes">Fechamento anterior</label><select class="cycle-input" id="scheduleClosingMinutes"><option value="0">Sem fechamento</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="25">25 min</option></select></div>
-                    </section>
-                    <section class="schedule-settings-section">
-                        <div class="schedule-settings-section-title"><span>02</span><div><strong>Horários realmente livres</strong><small>O limite de cada dia sempre vence a meta ideal. Você pode ter várias janelas no mesmo dia.</small></div></div>
-                        <div class="schedule-settings-grid schedule-base-time-grid"><div class="cycle-form-group"><label class="cycle-label" for="scheduleStartTime">Horário-base: começar às</label><input type="time" class="cycle-input" id="scheduleStartTime" required></div><div class="cycle-form-group"><label class="cycle-label" for="scheduleEndTime">Horário-base: terminar até</label><input type="time" class="cycle-input" id="scheduleEndTime" required></div></div>
-                        <p class="schedule-availability-explainer">Use os horários-base para preencher os dias rapidamente. Depois ajuste cada dia abaixo; nenhum bloco será criado fora das janelas cadastradas.</p>
-                        <fieldset class="schedule-day-options"><legend>Dias disponíveis</legend><label><input type="checkbox" value="1"><span><b>SEG</b><small>Segunda</small></span></label><label><input type="checkbox" value="2"><span><b>TER</b><small>Terça</small></span></label><label><input type="checkbox" value="3"><span><b>QUA</b><small>Quarta</small></span></label><label><input type="checkbox" value="4"><span><b>QUI</b><small>Quinta</small></span></label><label><input type="checkbox" value="5"><span><b>SEX</b><small>Sexta</small></span></label><label><input type="checkbox" value="6"><span><b>SÁB</b><small>Sábado</small></span></label><label><input type="checkbox" value="7"><span><b>DOM</b><small>Domingo</small></span></label></fieldset>
-                    </section>
-                    <section class="schedule-settings-section"><div class="schedule-settings-section-title"><span>03</span><div><strong>Carga por matéria</strong><small>Escolha prioridades e frequência desejada; a carga final respeita o tempo que houver.</small></div><button type="button" class="cycle-btn" onclick="fecharModal('scheduleSettingsModal');showSection('planejamento')">＋ Nova matéria</button></div><div class="schedule-subject-plans" id="scheduleSubjectPlans"></div></section>
-                    <div class="schedule-settings-footer"><p><b>Meta ≠ obrigação.</b> Uma carga reduzida por falta de tempo é uma adaptação, não um erro. Nada muda na semana até você confirmar a prévia.</p><div class="cycle-modal-actions"><button type="button" class="cycle-btn" onclick="fecharModal('scheduleSettingsModal')">Cancelar</button><button type="submit" class="cycle-btn primary">Salvar planejamento</button></div></div>
-                </form>
-            </div>
-        </div>
 
-        <div class="modal-overlay" id="scheduleDayCloseModal"><div class="modal-box schedule-day-close-modal"><button type="button" class="modal-close" onclick="KingSchedule.closeDayLater()" aria-label="Fechar">×</button><span class="workspace-kicker">REGISTRO FINAL</span><div class="cycle-modal-title">Registrar estudo de hoje</div><p class="modal-message">Confira o que avançou. Este resumo organiza o dia sem duplicar o progresso já salvo em cada bloco.</p><div class="schedule-day-close-summary" id="scheduleDayCloseSummary"></div><section class="day-close-reviews" id="scheduleDayCloseReviews"><header><div><span>REVISÕES ADICIONADAS HOJE</span><strong id="scheduleDayCloseReviewsCount">0 revisões registradas</strong></div><button type="button" onclick="showSection('revisoes');KingSchedule.closeDayLater()">Abrir caixa</button></header><div id="scheduleDayCloseReviewsList"></div></section><form onsubmit="KingSchedule.saveDayClose(event)"><input type="hidden" id="scheduleDayCloseWeek"><input type="hidden" id="scheduleDayCloseDay"><div class="cycle-form-group"><label class="cycle-label" for="scheduleDayCloseNotes">Observações do dia</label><textarea class="cycle-input" id="scheduleDayCloseNotes" rows="4" maxlength="700" placeholder="O que funcionou bem? O que precisa mudar amanhã?"></textarea></div><div class="cycle-modal-actions"><button type="button" class="cycle-btn" onclick="KingSchedule.closeDayLater()">Fazer depois</button><button type="submit" class="cycle-btn primary">Salvar progresso</button></div></form></div></div>
 
         <div class="modal-overlay" id="editHistoryModal"><div class="modal-box"><button type="button" class="modal-close" onclick="fecharModal('editHistoryModal')" aria-label="Fechar">×</button><div class="cycle-modal-title">Editar sessão</div><form onsubmit="salvarEdicaoHistorico(event)"><input type="hidden" id="histEditId"><div class="cycle-form-group"><label class="cycle-label" for="histSubject">Matéria</label><input class="cycle-input" id="histSubject" required></div><div class="cycle-form-group"><label class="cycle-label" for="histMinutes">Tempo (minutos)</label><input class="cycle-input" type="number" inputmode="numeric" min="1" max="1080" id="histMinutes"></div><div class="cycle-form-group"><label class="cycle-label" for="histComment">Comentário</label><textarea class="cycle-input" id="histComment" rows="3"></textarea></div><div class="cycle-modal-actions"><button class="cycle-btn primary" type="submit">Salvar sessão</button></div></form></div></div>
 
@@ -741,82 +601,69 @@
     </dialog>
     <dialog id="practiceExitDialog" class="practice-exit-dialog" aria-labelledby="practiceExitTitle"><h2 id="practiceExitTitle">Sair do treino?</h2><p>Você pode guardar as questões respondidas até agora ou descartar este treino.</p><div><button type="button" class="cycle-btn primary" data-practice-exit="save">Salvar respondidas</button><button type="button" class="cycle-btn" data-practice-exit="discard">Descartar</button><button type="button" class="cycle-btn" data-practice-exit="cancel">Continuar</button></div></dialog>
     <div id="toastNotification" class="toast-notification" role="status" aria-live="polite" aria-atomic="true"></div>
-    <div class="modal-overlay" id="schedulePlannerModal">
-        <div class="modal-box schedule-planner-modal">
-            <button type="button" class="modal-close" onclick="KingSchedule.closePlanner()" aria-label="Fechar prévia">×</button>
-            <header class="schedule-planner-header"><span class="workspace-kicker">PLANEJADOR ADAPTATIVO</span><h2 id="schedulePlannerTitle">Uma semana possível, sem inventar tempo</h2><p>A meta orienta o plano; os horários realmente livres de cada dia definem o limite. Confira a prévia antes de aplicar.</p></header>
-            <div class="schedule-planner-layout">
-                <aside class="schedule-planner-rules"><h3>Meta e limites</h3><div id="schedulePlannerRules"></div><button type="button" class="cycle-btn" onclick="KingSchedule.editPlannerRules()">Ajustar planejamento</button></aside>
-                <section class="schedule-planner-center" aria-label="Prévia do cronograma"><div class="schedule-planner-section-head"><div><h3>Prévia da semana</h3><p>Veja a carga líquida de cada dia. Você pode trocar matérias sem ultrapassar os horários livres.</p></div><button type="button" class="cycle-btn" onclick="KingSchedule.refreshPlanner()">Recalcular prévia</button></div><div id="schedulePlannerStatus" role="status"></div><div id="schedulePlannerPreview"></div></section>
-                <aside class="schedule-planner-assistant"><div class="schedule-planner-ai-mark" aria-hidden="true">✦</div><h3>Assistente IA</h3><p>Conte o que mudou na sua semana. A IA pode sugerir ajustes, mas nunca criar tempo fora da sua disponibilidade.</p><label for="scheduleAiMessage">O que você precisa?</label><textarea id="scheduleAiMessage" rows="6" maxlength="600" placeholder="Ex.: Sábado só tenho 2 horas. Hoje estou cansado. Priorize Física esta semana."></textarea><button type="button" class="cycle-btn primary" id="scheduleAiRequest" onclick="KingSchedule.interpretPlannerRequest()">Interpretar pedido</button><small id="scheduleAiFeedback">As sugestões valem para esta prévia. Suas preferências salvas permanecem até você alterá-las.</small></aside>
-            </div>
-            <footer class="schedule-planner-footer"><p id="schedulePlannerFooterHint">Confira a prévia antes de aplicar.</p><div><button type="button" class="cycle-btn" onclick="KingSchedule.closePlanner()">Cancelar</button><button type="button" class="cycle-btn primary" id="scheduleApplyPreview" onclick="KingSchedule.applyPlannerPreview()" disabled>Aplicar cronograma</button></div></footer>
-        </div>
-    </div>
     <audio id="alarmAudio"></audio>
-    <script src="timer-recovery.js?v=20261203-v19"></script>
-    <script src="schedule-core.js?v=20261203-v19"></script>
-    <script src="schedule-planner.js?v=20261203-v19"></script>
-    <script src="flashcards-core.js?v=20261203-v19"></script>
-    <script src="mock-exam-core.js?v=20261203-v19"></script>
-    <script src="practice-core.js?v=20261203-v19"></script>
-    <script src="subject-picker.js?v=20261203-v19"></script>
-    <script src="topic-core.js?v=20261203-v19"></script>
-    <script src="review-trail-core.js?v=20261203-v19"></script>
-    <script src="revisoes-core.js?v=20261203-v19"></script>
-    <script src="erros-core.js?v=20261203-v19"></script>
-    <script src="checklist-core.js?v=20261203-v19"></script>
-    <script src="checklist-data.js?v=20261203-v19"></script>
-    <script src="memoria-core.js?v=20261203-v19"></script>
-    <script src="trainer-core.js?v=20261203-v19"></script>
-    <script src="hoje-core.js?v=20261203-v19"></script>
-    <script src="progress-core.js?v=20261203-v19"></script>
-    <script src="study-totals-core.js?v=20261203-v19"></script>
-    <script src="study-evolution-core.js?v=20261203-v19"></script>
-    <script src="enem-areas.js?v=20261203-v19"></script>
-    <script src="subject-icons.js?v=20261203-v19"></script>
-    <script src="king-base.js?v=20261203-v19"></script>
-    <script src="king-dica.js?v=20261203-v19"></script>
-    <script src="king-ui.js?v=20261203-v19"></script>
-    <script src="account-reset.js?v=20261203-v19"></script>
-    <script src="script.js?v=20261203-v19"></script>
-    <script src="materias.js?v=20261203-v19"></script>
-    <script src="estudo.js?v=20261203-v19"></script>
-    <script src="timer-olho.js?v=20261203-v19"></script>
-    <script src="enem-tools.js?v=20261203-v19"></script>
-    <script src="temas-redacao.js?v=20261203-v19"></script>
-    <script src="auto-backup.js?v=20261203-v19"></script>
-    <script src="study-evolution.js?v=20261203-v19"></script>
-    <script src="agenda-workspace.js?v=20261203-v19"></script>
-    <script src="schedule.js?v=20261203-v19"></script>
-    <script src="subject-lab.js?v=20261203-v19"></script>
-    <script type="module" src="syllabus-pdf.js?v=20261203-v19"></script>
-    <script src="academic-context.js?v=20261203-v19"></script>
-    <script src="ai-assistant.js?v=20261203-v19"></script>
-    <script src="flashcards.js?v=20261203-v19"></script>
-    <script src="mock-exams.js?v=20261203-v19"></script>
-    <script src="practice.js?v=20261203-v19"></script>
-    <script src="questoes-assuntos.js?v=20261203-v19"></script>
-    <script src="questoes-banco.js?v=20261203-v19"></script>
-    <script src="questoes-core.js?v=20261203-v19"></script>
-    <script src="erros.js?v=20261203-v19"></script>
-    <script src="questoes.js?v=20261203-v19"></script>
-    <script src="revisoes.js?v=20261203-v19"></script>
-    <script src="desempenho-core.js?v=20261203-v19"></script>
-    <script src="desempenho.js?v=20261203-v19"></script>
-    <script src="hoje.js?v=20261203-v19"></script>
-    <script src="exam-import.js?v=20261203-v19"></script>
-    <script src="perfil.js?v=20261203-v19"></script>
-    <script src="king-settings.js?v=20261203-v19"></script>
-    <script src="king-nav.js?v=20261203-v19"></script>
-    <script src="ia.js?v=20261203-v19"></script>
-    <script src="productivity.js?v=20261203-v19"></script>
-    <script src="accessibility-v2.js?v=20261203-v19"></script>
-    <script src="data-portability.js?v=20261203-v19"></script>
-    <script src="modal-accessibility.js?v=20261203-v19"></script>
-    <script src="cloud-state.js?v=20261203-v19"></script>
-    <script type="module" src="cloud-sync.js?v=20261203-v19"></script>
-    <script type="module" src="public-ranking.js?v=20261203-v19"></script>
-    <script type="module" src="master-access.js?v=20261203-v19"></script>
+    <script src="timer-recovery.js?v=20261203-v20"></script>
+    <script src="cronograma-core.js?v=20261203-v20"></script>
+    <script src="flashcards-core.js?v=20261203-v20"></script>
+    <script src="mock-exam-core.js?v=20261203-v20"></script>
+    <script src="practice-core.js?v=20261203-v20"></script>
+    <script src="subject-picker.js?v=20261203-v20"></script>
+    <script src="topic-core.js?v=20261203-v20"></script>
+    <script src="review-trail-core.js?v=20261203-v20"></script>
+    <script src="revisoes-core.js?v=20261203-v20"></script>
+    <script src="erros-core.js?v=20261203-v20"></script>
+    <script src="checklist-core.js?v=20261203-v20"></script>
+    <script src="checklist-data.js?v=20261203-v20"></script>
+    <script src="memoria-core.js?v=20261203-v20"></script>
+    <script src="trainer-core.js?v=20261203-v20"></script>
+    <script src="hoje-core.js?v=20261203-v20"></script>
+    <script src="progress-core.js?v=20261203-v20"></script>
+    <script src="study-totals-core.js?v=20261203-v20"></script>
+    <script src="study-evolution-core.js?v=20261203-v20"></script>
+    <script src="enem-areas.js?v=20261203-v20"></script>
+    <script src="subject-icons.js?v=20261203-v20"></script>
+    <script src="king-base.js?v=20261203-v20"></script>
+    <script src="king-dica.js?v=20261203-v20"></script>
+    <script src="king-ui.js?v=20261203-v20"></script>
+    <script src="account-reset.js?v=20261203-v20"></script>
+    <script src="script.js?v=20261203-v20"></script>
+    <script src="materias.js?v=20261203-v20"></script>
+    <script src="estudo.js?v=20261203-v20"></script>
+    <script src="timer-olho.js?v=20261203-v20"></script>
+    <script src="enem-tools.js?v=20261203-v20"></script>
+    <script src="temas-redacao.js?v=20261203-v20"></script>
+    <script src="auto-backup.js?v=20261203-v20"></script>
+    <script src="study-evolution.js?v=20261203-v20"></script>
+    <script src="agenda-workspace.js?v=20261203-v20"></script>
+    <script src="cronograma.js?v=20261203-v20"></script>
+    <script src="subject-lab.js?v=20261203-v20"></script>
+    <script type="module" src="syllabus-pdf.js?v=20261203-v20"></script>
+    <script src="academic-context.js?v=20261203-v20"></script>
+    <script src="ai-assistant.js?v=20261203-v20"></script>
+    <script src="flashcards.js?v=20261203-v20"></script>
+    <script src="mock-exams.js?v=20261203-v20"></script>
+    <script src="practice.js?v=20261203-v20"></script>
+    <script src="questoes-assuntos.js?v=20261203-v20"></script>
+    <script src="questoes-banco.js?v=20261203-v20"></script>
+    <script src="questoes-core.js?v=20261203-v20"></script>
+    <script src="erros.js?v=20261203-v20"></script>
+    <script src="questoes.js?v=20261203-v20"></script>
+    <script src="revisoes.js?v=20261203-v20"></script>
+    <script src="desempenho-core.js?v=20261203-v20"></script>
+    <script src="desempenho.js?v=20261203-v20"></script>
+    <script src="hoje.js?v=20261203-v20"></script>
+    <script src="exam-import.js?v=20261203-v20"></script>
+    <script src="perfil.js?v=20261203-v20"></script>
+    <script src="king-settings.js?v=20261203-v20"></script>
+    <script src="king-nav.js?v=20261203-v20"></script>
+    <script src="ia.js?v=20261203-v20"></script>
+    <script src="productivity.js?v=20261203-v20"></script>
+    <script src="accessibility-v2.js?v=20261203-v20"></script>
+    <script src="data-portability.js?v=20261203-v20"></script>
+    <script src="modal-accessibility.js?v=20261203-v20"></script>
+    <script src="cloud-state.js?v=20261203-v20"></script>
+    <script type="module" src="cloud-sync.js?v=20261203-v20"></script>
+    <script type="module" src="public-ranking.js?v=20261203-v20"></script>
+    <script type="module" src="master-access.js?v=20261203-v20"></script>
 </body>
 </html>

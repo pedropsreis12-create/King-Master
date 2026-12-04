@@ -2,13 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const js = fs.readFileSync(new URL('../schedule.js', import.meta.url), 'utf8');
+const js = fs.readFileSync(new URL('../cronograma.js', import.meta.url), 'utf8');
 
-test('a meta semanal por matéria aparece em horas e minutos', () => {
-    assert.match(js, /data-load-h/);
-    assert.match(js, /data-load-m/);
-    assert.match(js, /Math\.floor\(target \/ 60\)/);
-    assert.match(js, /target % 60/);
-    assert.match(js, /setSubjectLoad\(id, h \* 60 \+ m\)/, 'continua guardando em minutos');
-    assert.match(js, /setSubjectLoadParts,/);
+test('a meta semanal por matéria aparece em horas e minutos e é guardada em minutos', () => {
+    assert.ok(js.includes('Math.floor(goal / 60)'));
+    assert.ok(js.includes('goal % 60'));
+    assert.ok(js.includes('weeklyMinutes: min'));
+    assert.ok(js.includes('A meta vai até 30 h por semana'));
 });

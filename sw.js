@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261203-v19';
+const CACHE_VERSION = 'king-master-20261203-v20';
 const APP_SHELL = [
     './',
     './index.html',
@@ -19,8 +19,7 @@ const APP_SHELL = [
     './king-theme.js',
     './auth-warmup.js',
     './timer-recovery.js',
-    './schedule-core.js',
-    './schedule-planner.js',
+    './cronograma-core.js',
     './flashcards-core.js',
     './mock-exam-core.js',
     './practice-core.js',
@@ -52,7 +51,7 @@ const APP_SHELL = [
     './auto-backup.js',
     './study-evolution.js',
     './agenda-workspace.js',
-    './schedule.js',
+    './cronograma.js',
     './subject-lab.js',
     './syllabus-pdf.js',
     './academic-context.js',

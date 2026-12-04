@@ -60,7 +60,7 @@ const defaultAppData = {
     accessibility: { fontScale: 'normal', highContrast: false, dyslexiaMode: false, motionMode: 'auto', chartMotion: 'low' },
     studyLogging: { autoReview: true, reviewDelayDays: 1, reviewTrail: [1, 7, 15, 30], reviewDailyLimit: 6 },
     autopilot: { enabled: true, dailyMinutes: 240, subjectWeights: {}, todayBudget: null },
-    studySchedule: { settings: { startTime: '14:00', studyDays: [1, 2, 3, 4, 5, 6], dailyCapacityMinutes: 240, blockMinutes: 50, pauseMinutes: 15, closingMinutes: 5, maxSubjectsPerDay: 2 }, weeks: {}, suggestions: [] },
+    studySchedule: { weeks: {}, suggestions: [] }, // semana-modelo criada por KingCronogramaCore.migrate
     personalDevelopment: {
         commitment: '',
         checkins: {},
@@ -135,7 +135,7 @@ if (!appData.studentPlan || typeof appData.studentPlan !== 'object') appData.stu
 if (!appData.planosSemanais || typeof appData.planosSemanais !== 'object') appData.planosSemanais = {};
 if (!Array.isArray(appData.prazos)) appData.prazos = [];
 window.KingFlashcardsCore?.ensure(appData);
-if (window.KingTopicCore?.migrate(appData)) {
+if ((window.KingTopicCore?.migrate(appData) || 0) + (window.KingCronogramaCore?.migrate(appData) || 0)) {
     // Persistimos a migração sem alterar a revisão da nuvem antes da conta ser carregada.
     try { localStorage.setItem('qg_pedro_data', JSON.stringify(appData)); } catch { /* Próximo salvamento tentará de novo. */ }
 }
@@ -171,8 +171,8 @@ appData.autopilot = { ...defaultAppData.autopilot, ...appData.autopilot };
 if (!appData.autopilot.subjectWeights || typeof appData.autopilot.subjectWeights !== 'object' || Array.isArray(appData.autopilot.subjectWeights)) appData.autopilot.subjectWeights = {};
 if (appData.autopilot.todayBudget?.date !== dataLocalISO()) appData.autopilot.todayBudget = null;
 if (!appData.studySchedule || typeof appData.studySchedule !== 'object') appData.studySchedule = { ...defaultAppData.studySchedule };
-if (!appData.studySchedule.settings || typeof appData.studySchedule.settings !== 'object') appData.studySchedule.settings = { ...defaultAppData.studySchedule.settings };
-appData.studySchedule.settings = { ...defaultAppData.studySchedule.settings, ...appData.studySchedule.settings };
+
+
 if (!appData.studySchedule.weeks || typeof appData.studySchedule.weeks !== 'object' || Array.isArray(appData.studySchedule.weeks)) appData.studySchedule.weeks = {};
 if (!Array.isArray(appData.studySchedule.suggestions)) appData.studySchedule.suggestions = [];
 if (!appData.personalDevelopment || typeof appData.personalDevelopment !== 'object') appData.personalDevelopment = { ...defaultAppData.personalDevelopment };
@@ -216,7 +216,7 @@ if (appData.themeColor === "#007aff") appData.themeColor = "#1d5fd1"; // o azul 
 aplicarCorDoSistema(appData.themeColor || '#1d5fd1');
 
 function saveAppData() { 
-    window.KingTopicCore?.migrate(appData);
+    window.KingTopicCore?.migrate(appData); window.KingCronogramaCore?.migrate(appData);
     sincronizarFilaSessoesPendentes();
     if (timerPersistenceReady) appData.timerState = captureTimerState();
     if (typeof recalcularTotaisEstudo === 'function') recalcularTotaisEstudo();

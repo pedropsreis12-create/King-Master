@@ -33,7 +33,7 @@
         ['educacaoFisica', /educacao fisica|esporte/],
         ['historia', /histor/],
         ['geografia', /geograf|geopolit|cartograf/],
-        ['filosofia', /filosof/],
+        ['filosofia', /filosof|filo\/socio/],
         ['sociologia', /sociolog/],
         ['atualidades', /atualidad/],
         ['quimica', /quimic/],

@@ -18,7 +18,8 @@
         const next = subject => (subject.topicos || []).find(t => !isDone(t) && !used.has(String(t.id)));
         for (const block of [...blocks].sort((a, b) => String(a.start).localeCompare(String(b.start)))) {
             const subject = subjects.find(s => String(s.id) === String(block.subjectId));
-            if (!subject) continue;
+            // Bloco sem matéria (ex.: revisões + questões misturadas) entra com o nome do bloco.
+            if (!subject) { if (!block.subjectId && block.label && items.length < MAX_ITEMS) items.push({ id: `${date}-${items.length}-livre-${block.id}`, subjectId: '', topicId: '', nome: block.label, tipo: ['questoes', 'revisao'].includes(block.type) ? block.type : 'revisao', min: Number(block.duration) || 50, inicio: block.start || '', blockId: block.id, estado: block.status === 'completed' ? 'feito' : 'pendente' }); continue; }
             const named = (subject.topicos || []).find(t => key(t.nome) === key(block.topic) && !isDone(t));
             const again = items.find(i => String(i.subjectId) === String(subject.id) && !i.blockId);
             if (again && block.status !== 'completed') { again.blockId = block.id; again.inicio = block.start; again.min = Number(block.duration) || again.min; continue; }

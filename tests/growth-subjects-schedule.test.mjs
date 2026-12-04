@@ -2,11 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [html, script, schedule, core, subjectLab, cloud, icons] = await Promise.all([
+const [html, script, subjectLab, cloud, icons] = await Promise.all([
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../script.js', import.meta.url), 'utf8'),
-  readFile(new URL('../schedule.js', import.meta.url), 'utf8'),
-  readFile(new URL('../schedule-core.js', import.meta.url), 'utf8'),
   readFile(new URL('../subject-lab.js', import.meta.url), 'utf8'),
   readFile(new URL('../cloud-sync.js', import.meta.url), 'utf8'),
   readFile(new URL('../king-base.js', import.meta.url), 'utf8')
@@ -16,18 +14,6 @@ test('personal development area left the site, its saved data stays readable', (
   assert.doesNotMatch(html, /data-section="desenvolvimento"/);
   assert.doesNotMatch(html, /id="personalSpaceModal"/);
   assert.match(script, /personalDevelopment:\s*\{/);
-});
-
-test('schedule compares planned workload with real weekly capacity', () => {
-  assert.match(html, /id="scheduleDailyCapacity"/);
-  assert.match(html, /id="scheduleLoadGuide"/);
-  assert.match(html, /id="scheduleTargetHours"/);
-  assert.match(core, /dailyCapacityMinutes/);
-  assert.match(schedule, /ScheduleConstraints\.slots\(settings\(\), agendaBusyByDay\(\)\)/);
-  assert.match(schedule, /availableStudyMinutes/);
-  assert.match(core, /targetBlocksPerDay/);
-  assert.match(core, /availability/);
-  assert.match(schedule, /Sua semana excede a disponibilidade/);
 });
 
 test('subject hub can read a syllabus with Gemini and confirms before importing', () => {

@@ -13,14 +13,14 @@
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
     function blocksOf(date) {
-        const core = window.KingScheduleCore, d = new Date(`${date}T12:00:00`), week = core && appData.studySchedule?.weeks?.[core.monday(d)], day = d.getDay() || 7;
+        const core = window.KingCronogramaCore, d = new Date(`${date}T12:00:00`), week = core && appData.studySchedule && core.week(appData.studySchedule, core.monday(d), iso()), day = d.getDay() || 7;
         return (week?.blocks || []).filter(block => Number(block.day) === day && block.status !== 'skipped');
     }
     /* Semana com cronograma: dia sem bloco é dia livre, nunca inventa bloco genérico. */
     /* Cronograma vale por semana: semana sem nenhum bloco usa o plano genérico, que gira as matérias. */
     function weekHasSchedule(date) {
-        const core = window.KingScheduleCore;
-        return Boolean(core && appData.studySchedule?.weeks?.[core.monday(new Date(`${date}T12:00:00`))]?.blocks?.some(block => block.status !== 'skipped'));
+        const core = window.KingCronogramaCore;
+        return Boolean(core && appData.studySchedule && core.week(appData.studySchedule, core.monday(date), iso()).blocks.some(block => block.status !== 'skipped'));
     }
     function studiedOn(date) {
         const ids = new Set();
@@ -154,7 +154,7 @@
     }
     function start(id = box.dataset.current) {
         const item = planFor(iso()).itens.find(entry => entry.id === id), subject = item && subjectOf(item);
-        if (!subject) return;
+        if (!subject) { if (item && !item.subjectId) showSection('revisoes'); return; }
         const free = currentSeconds < 5 && !isRunning && !appData.pendingStudySession, block = item.blockId && blocksOf(iso()).find(entry => String(entry.id) === String(item.blockId));
         if (free && block) { window.KingSchedule.goCurrentWeek(); window.KingSchedule.startBlock(block.id); }
         else if (free) { document.getElementById('inputHours').value = Math.floor(item.min / 60); document.getElementById('inputMinutes').value = item.min % 60; document.getElementById('inputSeconds').value = 0; sincronizarTempo(); }

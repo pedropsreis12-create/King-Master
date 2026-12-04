@@ -204,6 +204,7 @@
         if (k === 'idiomas') return ['ingles', 'espanhol'];
         if (k === 'interpretacao') return ['portugues', 'literatura'];
         if (k === 'atualidades') return ['geografia', 'sociologia', 'historia'];
+        if (/filo\/socio/.test(nome)) return ['filosofia', 'sociologia'];
         if (DISC[k]) return [k];
         return AREAS[m.area] ? A.discDaArea(m.area) : [];
     }

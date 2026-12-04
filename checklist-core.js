@@ -2,7 +2,7 @@
    O conteúdo guarda só o que o aluno mudou; nomes, ícones e bancos vêm de checklist-data.js. */
 (function (root, factory) { const api = factory(root); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingChecklistCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, root => {
     const key = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').trim();
-    const GATE = 70, MIN_QUESTIONS = 5, VERSION = 2;
+    const GATE = 70, MIN_QUESTIONS = 5, VERSION = 3;
     const TYPES = { teoria: 'Teoria', questoes: 'Questões', revisao: 'Revisão' };
     const STATUS = { pendente: 'Pendente', estudo: 'Em estudo', concluido: 'Concluído', dominado: 'Dominado' };
     /* id, nome, cor, área, nomes que entram nesta matéria */
@@ -10,7 +10,8 @@
         ['matematica', 'Matemática', '#1d5fd1', 'matematica', /matem|algebra|geometria/], ['fisica', 'Física', '#ee4130', 'natureza', /^fisica/],
         ['quimica', 'Química', '#7b3fd1', 'natureza', /quimica/], ['biologia', 'Biologia', '#1f9d4d', 'natureza', /biolog/],
         ['historia', 'História', '#bf7a1c', 'humanas', /histor/], ['geografia', 'Geografia', '#e0437d', 'humanas', /geogra/],
-        ['filosofia', 'Filosofia', '#ee7a1a', 'humanas', /filoso/], ['sociologia', 'Sociologia', '#7a4a2b', 'humanas', /sociol/],
+        // Filosofia e Sociologia viraram uma matéria só (dez/2026); os conteúdos de cada uma continuam com o próprio código.
+        ['filosofia', 'Filo/Socio', '#ee7a1a', 'humanas', /filoso|sociol|filo\/socio/],
         ['linguagens', 'Linguagens', '#f2b705', 'linguagens', /lingua|portugues|literat|gramat|ingles|espanhol|^artes?$|interpreta|educacao fisica/], ['redacao', 'Redação', '#9a45c9', 'linguagens', /redac/]
     ];
     function subjectKey(name) {
@@ -25,10 +26,18 @@
         for (const raw of String(text || '').split(/\r?\n/)) {
             const line = raw.trim();
             if (!line) continue;
-            if (line.startsWith('#')) { subject = { name: line.replace(/^#+/, '').trim(), contents: [] }; subject.key = subjectKey(subject.name); subjects.push(subject); continue; }
+            if (line.startsWith('#')) {
+                const name = line.replace(/^#+/, '').trim(), sameKey = subjectKey(name);
+                // Dois títulos da mesma matéria (Filosofia e Sociologia) entram juntos; cada um numera os próprios conteúdos.
+                subject = subjects.find(entry => entry.key && entry.key === sameKey) || null;
+                if (!subject) { subject = { name, contents: [], key: sameKey }; subjects.push(subject); }
+                subject.prefix = key(name).replace(/[^a-z]/g, '').slice(0, 3); subject.counts ||= {};
+                continue;
+            }
             const [name, icon = '', banks = '', topics = ''] = line.split('|').map(part => part.trim());
             if (!subject || !name) continue;
-            const base = `${subject.key.slice(0, 3)}-${String(subject.contents.length + 1).padStart(2, '0')}`;
+            subject.counts[subject.prefix] = (subject.counts[subject.prefix] || 0) + 1;
+            const base = `${subject.prefix}-${String(subject.counts[subject.prefix]).padStart(2, '0')}`;
             subject.contents.push({ base, name, icon, banks: banks ? banks.split(',') : [], items: topics.split(';').map(part => part.trim()).filter(Boolean).map((item, i) => ({ id: `${base}.${i + 1}`, nome: item })) });
         }
         return subjects;
@@ -145,18 +154,19 @@
         const subjectMap = new Map(), topicMap = new Map();
         ready.forEach((entry, index) => {
             const info = SUBJECTS.find(subject => subject[0] === entry.key);
-            const group = data.cycleItems.filter(item => item.base === entry.key || (!item.base && subjectKey(item.subject) === entry.key));
-            let subject = group.find(item => item.base === entry.key) || group.find(item => key(item.subject) === key(entry.name)) || group[0];
+            const valid = new Set(SUBJECTS.map(subject => subject[0]));
+            const group = data.cycleItems.filter(item => item.base === entry.key || ((!item.base || !valid.has(item.base)) && subjectKey(item.subject) === entry.key));
+            let subject = group.find(item => item.base === entry.key) || group.find(item => key(item.subject) === key(entry.name) || key(item.subject) === key(info[1])) || group[0];
             if (!subject) { subject = { id: 900001 + index, schedule: { icon: '●', priority: 2, weeklyBlocks: 0, consecutive: false }, targetMin: 0, executedMin: 0, temas: [], topicos: [], questoes: 0, acertos: 0, erros: 0 }; data.cycleItems.push(subject); }
             for (const other of group) {
-                if (other !== subject || key(other.subject) !== key(entry.name)) subjectMap.set(String(other.id), { id: subject.id, oldName: other.subject, newName: entry.name });
+                if (other !== subject || key(other.subject) !== key(info[1])) subjectMap.set(String(other.id), { id: subject.id, oldName: other.subject, newName: info[1] });
                 if (other === subject) continue;
                 subject.topicos = [...(subject.topicos || []), ...(other.topicos || [])]; subject.temas = [...(subject.temas || []), ...(other.temas || [])];
                 for (const field of ['targetMin', 'executedMin', 'questoes', 'acertos', 'erros']) subject[field] = (Number(subject[field]) || 0) + (Number(other[field]) || 0);
                 if (subject.schedule && other.schedule) subject.schedule.weeklyBlocks = (Number(subject.schedule.weeklyBlocks) || 0) + (Number(other.schedule.weeklyBlocks) || 0);
                 data.cycleItems = data.cycleItems.filter(item => item !== other);
             }
-            Object.assign(subject, { base: entry.key, subject: entry.name, color: info[2], area: info[3] });
+            Object.assign(subject, { base: entry.key, subject: info[1], color: info[2], area: info[3] });
             const pool = (subject.topicos || []).filter(topic => topic && typeof topic === 'object'), taken = new Set(), result = [];
             for (const content of entry.contents) {
                 const mine = pool.filter(topic => !taken.has(topic) && (topic.base === content.base || (!topic.base && (key(topic.nome) === key(content.name) || aliases.get(`${entry.key}|${key(topic.nome)}`) === key(content.name)))));

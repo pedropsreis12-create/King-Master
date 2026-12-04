@@ -27,11 +27,11 @@
     }
 
     function mostrarResumo(resumo, backup) {
-        const linhas = resumo.materias.map(m => `<li><b>${esc(m.materia)}</b><span>${m.antes} → ${m.depois} conteúdos</span><small>${[m.movidos && `${m.movidos} viraram assuntos`, m.juntados && `${m.juntados} repetidos juntados`, m.conferir && `${m.conferir} para conferir`].filter(Boolean).join(' · ') || 'arrumada'}</small></li>`).join('');
+        const linhas = resumo.materias.map(m => `<li><b>${esc(m.materia)}</b><span>${m.antes} → ${m.depois} conteúdos</span><small>${[m.movidos && `${m.movidos} ${m.movidos === 1 ? "virou assunto" : "viraram assuntos"}`, m.juntados && `${m.juntados} ${m.juntados === 1 ? "repetido juntado" : "repetidos juntados"}`, m.conferir && `${m.conferir} para conferir`].filter(Boolean).join(' · ') || 'arrumada'}</small></li>`).join('');
         const node = UI.modal('limpezaResumo', 'Matérias arrumadas', `<div class="lz">
             <p>Cada matéria ficou só com os conteúdos do checklist (${resumo.depois} no total). Nenhuma sessão nem tempo estudado foi apagado, e uma cópia dos dados de antes foi guardada.</p>
             <ul class="lz-list">${linhas}</ul>
-            ${resumo.conferir ? `<p class="lz-note">${B.ph('list-checks')} ${resumo.conferir === 1 ? '1 item não bateu' : `${resumo.conferir} itens não bateram`} com nenhum conteúdo: estão em <b>Para conferir</b>, esperando você decidir.</p>` : ''}
+            ${resumo.conferir ? `<p class="lz-note">${B.ph('check-circle')}<span>${resumo.conferir === 1 ? '1 item não bateu' : `${resumo.conferir} itens não bateram`} com nenhum conteúdo: estão em <b>Para conferir</b>, esperando você decidir.</span></p>` : ''}
         </div>`, `<button type="button" class="qg-btn light" data-lz="desfazer">${B.ph('arrow-counter-clockwise')} Desfazer</button>${resumo.conferir ? '<button type="button" class="qg-btn light" data-lz="conferir">Para conferir</button>' : ''}<button type="button" class="qg-btn" data-close autofocus>Entendi</button>`);
         node.addEventListener('click', event => {
             const acao = event.target.closest('[data-lz]')?.dataset.lz;
@@ -54,7 +54,7 @@
         const lista = L.pendentes(appData);
         const corpo = lista.length ? `<p class="qg-muted">Escolha em qual conteúdo cada item entra como assunto, ou apague (o tempo estudado continua contando na matéria).</p><div class="lz-conf">${lista.map(({ materia, topico, segundos, registros }) => `
             <div class="lz-row" data-subject="${esc(materia.id)}" data-id="${esc(topico.id)}" ${window.KingMaterias?.color?.(materia) || ''}>
-                <div class="lz-info"><b>${esc(topico.nome || 'Sem nome')}</b><small>${esc(materia.subject)}${segundos ? ` · ${hm(segundos)} estudados` : ''}${registros ? ` · ${registros} sessões` : ''}</small></div>
+                <div class="lz-info"><b>${esc(topico.nome || 'Sem nome')}</b><small>${esc(materia.subject)}${segundos ? ` · ${hm(segundos)} estudados` : ''}${registros ? ` · ${registros} ${registros === 1 ? 'sessão' : 'sessões'}` : ''}</small></div>
                 <select aria-label="Conteúdo de destino"><option value="">Juntar em…</option>${materia.topicos.map(t => `<option value="${esc(t.id)}">${esc(t.nome)}</option>`).join('')}</select>
                 <button type="button" class="qg-btn light" data-lz="juntar">Juntar</button>
                 <button type="button" class="qg-round" data-lz="apagar" aria-label="Apagar ${esc(topico.nome || '')}">${B.ph('trash')}</button>

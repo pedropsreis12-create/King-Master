@@ -18,7 +18,7 @@
 
     function home() {
         const all = appData.cycleItems, total = Core.progress(all), conferir = all.reduce((n, s) => n + (s.paraConferir?.length || 0), 0);
-        return `<div class="qg-row mt-head"><div class="qg-sp"><h1>Matérias</h1><p class="qg-muted">${total.done} de ${total.total} conteúdos concluídos</p></div>${conferir ? `<button type="button" class="qg-btn light mt-conf" data-mt="conferir">${B.ph('list-checks')} Para conferir <b>${conferir}</b></button>` : ''}<button type="button" class="qg-btn light" data-mt="manual">${B.ph('plus')} Estudei sem cronômetro</button></div>
+        return `<div class="qg-row mt-head"><div class="qg-sp"><h1>Matérias</h1><p class="qg-muted">${total.done} de ${total.total} conteúdos concluídos</p></div>${conferir ? `<button type="button" class="qg-btn light mt-conf" data-mt="conferir">${B.ph('check-circle')} Para conferir <b>${conferir}</b></button>` : ''}<button type="button" class="qg-btn light" data-mt="manual">${B.ph('plus')} Estudei sem cronômetro</button></div>
             <label class="mt-search">${B.ph('magnifying-glass')}<input type="search" data-mt-search placeholder="Buscar conteúdo ou assunto" aria-label="Buscar conteúdo ou assunto" value="${esc(state.search)}"></label>
             <div data-mt-results>${state.search ? results() : grid(all)}</div>`;
     }

@@ -1,0 +1,440 @@
+[
+ {
+  "ano": 2012,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2012/2012_PV_reaplicacao_PPL_D1_CD3.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/ppl/2012/p2_dia1_branco_2012.pdf",
+  "arquivo": "2012_PV_reaplicacao_PPL_D1_CD3.pdf",
+  "gabaritoArquivo": "p2_dia1_branco_2012.pdf",
+  "areas": {
+   "natureza": [
+    46,
+    90
+   ]
+  },
+  "id": "2012-ppl-d1"
+ },
+ {
+  "ano": 2012,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2012/2012_PV_reaplicacao_PPL_D2_CD6.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/ppl/2012/p2_dia2_cinza_2012.pdf",
+  "arquivo": "2012_PV_reaplicacao_PPL_D2_CD6.pdf",
+  "gabaritoArquivo": "p2_dia2_cinza_2012.pdf",
+  "areas": {
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2012-ppl-d2"
+ },
+ {
+  "ano": 2013,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2013/2013_PV_reaplicacao_PPL_D1_CD6.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/ppl/2013/gabarito_enem_ppl_2013_dia2_cinza.pdf",
+  "arquivo": "2013_PV_reaplicacao_PPL_D1_CD6.pdf",
+  "gabaritoArquivo": "gabarito_enem_ppl_2013_dia2_cinza.pdf",
+  "areas": {
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2013-ppl-d2"
+ },
+ {
+  "ano": 2013,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2013/2013_PV_reaplicacao_PPL_D1_CD3.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/ppl/2013/gabarito_enem_ppl_2013_dia1_branca.pdf",
+  "arquivo": "2013_PV_reaplicacao_PPL_D1_CD3.pdf",
+  "gabaritoArquivo": "gabarito_enem_ppl_2013_dia1_branca.pdf",
+  "areas": {
+   "natureza": [
+    46,
+    90
+   ]
+  },
+  "id": "2013-ppl-d1"
+ },
+ {
+  "ano": 2014,
+  "aplicacao": "3ª aplicação",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2014/2014_PV_terceira_aplicacao_D1_CD3.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/provas/2014/2014_GB_terceira_aplicacao_D1_CD3.pdf",
+  "arquivo": "2014_PV_terceira_aplicacao_D1_CD3.pdf",
+  "gabaritoArquivo": "2014_GB_terceira_aplicacao_D1_CD3.pdf",
+  "areas": {
+   "natureza": [
+    46,
+    90
+   ]
+  },
+  "id": "2014-3aplicacao-d1"
+ },
+ {
+  "ano": 2014,
+  "aplicacao": "3ª aplicação",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2014/2014_PV_terceira_aplicacao_D2_CD6.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/provas/2014/2014_GB_terceira_aplicacao_D2_CD6.pdf",
+  "arquivo": "2014_PV_terceira_aplicacao_D2_CD6.pdf",
+  "gabaritoArquivo": "2014_GB_terceira_aplicacao_D2_CD6.pdf",
+  "areas": {
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2014-3aplicacao-d2"
+ },
+ {
+  "ano": 2014,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2014/2014_PPL_PV_D1_CD3.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/provas/2014/2014_PPL_GB_D1_CD3.pdf",
+  "arquivo": "2014_PPL_PV_D1_CD3.pdf",
+  "gabaritoArquivo": "2014_PPL_GB_D1_CD3.pdf",
+  "areas": {
+   "natureza": [
+    46,
+    90
+   ]
+  },
+  "id": "2014-ppl-d1"
+ },
+ {
+  "ano": 2014,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2014/2014_PPL_PV_D2_CD6.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/provas/2014/2014_PPL_GB_D2_CD6.pdf",
+  "arquivo": "2014_PPL_PV_D2_CD6.pdf",
+  "gabaritoArquivo": "2014_PPL_GB_D2_CD6.pdf",
+  "areas": {
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2014-ppl-d2"
+ },
+ {
+  "ano": 2015,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2015/2015_PV_reaplicacao_PPL_D1_CD9.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/ppl/2015/GAB_ENEM2015_2aAPLICACAO_DIA1_CADERNO_9.pdf",
+  "arquivo": "2015_PV_reaplicacao_PPL_D1_CD9.pdf",
+  "gabaritoArquivo": "GAB_ENEM2015_2aAPLICACAO_DIA1_CADERNO_9.pdf",
+  "areas": {
+   "natureza": [
+    46,
+    90
+   ]
+  },
+  "id": "2015-ppl-d1"
+ },
+ {
+  "ano": 2015,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2015/2015_PV_reaplicacao_PPL_D2_CD15.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/ppl/2015/GAB_ENEM2015_2aAPLICACAO_DIA2_CADERNO_15.pdf",
+  "arquivo": "2015_PV_reaplicacao_PPL_D2_CD15.pdf",
+  "gabaritoArquivo": "GAB_ENEM2015_2aAPLICACAO_DIA2_CADERNO_15.pdf",
+  "areas": {
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2015-ppl-d2"
+ },
+ {
+  "ano": 2016,
+  "aplicacao": "2ª aplicação",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2016/P2_02_AMARELO_CH_CN_2016_REG.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/gabaritos/2016/GAB_ENEM_2016_DIA_1_02_AMARELO_2.pdf",
+  "arquivo": "P2_02_AMARELO_CH_CN_2016_REG.pdf",
+  "gabaritoArquivo": "GAB_ENEM_2016_DIA_1_02_AMARELO_2.pdf",
+  "areas": {
+   "natureza": [
+    46,
+    90
+   ]
+  },
+  "id": "2016-2aplicacao-d1"
+ },
+ {
+  "ano": 2016,
+  "aplicacao": "2ª aplicação",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2016/P2_07_AZUL_LC_MT_2016_REG.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/gabaritos/2016/GAB_ENEM_2016_DIA_2_07_AZUL_2.pdf",
+  "arquivo": "P2_07_AZUL_LC_MT_2016_REG.pdf",
+  "gabaritoArquivo": "GAB_ENEM_2016_DIA_2_07_AZUL_2.pdf",
+  "areas": {
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2016-2aplicacao-d2"
+ },
+ {
+  "ano": 2016,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2016/2016_PV_reaplicacao_PPL_D1_CD9.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/ppl/2016/gabarito_caderno_branco_9_2016.pdf",
+  "arquivo": "2016_PV_reaplicacao_PPL_D1_CD9.pdf",
+  "gabaritoArquivo": "gabarito_caderno_branco_9_2016.pdf",
+  "areas": {
+   "natureza": [
+    46,
+    90
+   ]
+  },
+  "id": "2016-ppl-d1"
+ },
+ {
+  "ano": 2016,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2016/2016_PV_reaplicacao_PPL_D2_CD15.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/ppl/2016/gabarito_caderno_cinza_15_2016.pdf",
+  "arquivo": "2016_PV_reaplicacao_PPL_D2_CD15.pdf",
+  "gabaritoArquivo": "gabarito_caderno_cinza_15_2016.pdf",
+  "areas": {
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2016-ppl-d2"
+ },
+ {
+  "ano": 2017,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2017/2017_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/ppl/2017/gabaritos/GAB_ENEM_2017_2_APL_DIA_2_Azul_cad-7.pdf",
+  "arquivo": "2017_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabaritoArquivo": "GAB_ENEM_2017_2_APL_DIA_2_Azul_cad-7.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2017-ppl-d2"
+ },
+ {
+  "ano": 2018,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2018/2018_PV_reaplicacao_PPL_D2_CD19.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/gabaritos/2018/GAB_ENEM_2018_DIA_2_P2_Azul.pdf",
+  "arquivo": "2018_PV_reaplicacao_PPL_D2_CD19.pdf",
+  "gabaritoArquivo": "GAB_ENEM_2018_DIA_2_P2_Azul.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2018-ppl-d2"
+ },
+ {
+  "ano": 2019,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/educacao_basica/enem/provas/2019/2019_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabarito": "https://download.inep.gov.br/educacao_basica/enem/ppl/2019/gabaritos/gabarito_2_dia_caderno_7_azul_2_aplicacao.pdf",
+  "arquivo": "2019_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabaritoArquivo": "gabarito_2_dia_caderno_7_azul_2_aplicacao.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2019-ppl-d2"
+ },
+ {
+  "ano": 2020,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/enem/provas_e_gabaritos/2020_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabarito": "https://download.inep.gov.br/enem/provas_e_gabaritos/2020_GB_reaplicacao_PPL_D2_CD7.pdf",
+  "arquivo": "2020_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabaritoArquivo": "2020_GB_reaplicacao_PPL_D2_CD7.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2020-ppl-d2"
+ },
+ {
+  "ano": 2021,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/enem/provas_e_gabaritos/2021_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabarito": "https://download.inep.gov.br/enem/provas_e_gabaritos/2021_GB_reaplicacao_PPL_D2_CD7.pdf",
+  "arquivo": "2021_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabaritoArquivo": "2021_GB_reaplicacao_PPL_D2_CD7.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2021-ppl-d2"
+ },
+ {
+  "ano": 2022,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/enem/provas_e_gabaritos/2022_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabarito": "https://download.inep.gov.br/enem/provas_e_gabaritos/2022_GB_reaplicacao_PPL_D2_CD7.pdf",
+  "arquivo": "2022_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabaritoArquivo": "2022_GB_reaplicacao_PPL_D2_CD7.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2022-ppl-d2"
+ },
+ {
+  "ano": 2023,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/enem/provas_e_gabaritos/2023_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabarito": "https://download.inep.gov.br/enem/provas_e_gabaritos/2023_GB_reaplicacao_PPL_D2_CD7.pdf",
+  "arquivo": "2023_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabaritoArquivo": "2023_GB_reaplicacao_PPL_D2_CD7.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2023-ppl-d2"
+ },
+ {
+  "ano": 2024,
+  "aplicacao": "PPL",
+  "prova": "https://download.inep.gov.br/enem/provas_e_gabaritos/2024_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabarito": "https://download.inep.gov.br/enem/provas_e_gabaritos/2024_GB_reaplicacao_PPL_D2_CD7.pdf",
+  "arquivo": "2024_PV_reaplicacao_PPL_D2_CD7.pdf",
+  "gabaritoArquivo": "2024_GB_reaplicacao_PPL_D2_CD7.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2024-ppl-d2"
+ },
+ {
+  "ano": 2024,
+  "aplicacao": "regular",
+  "prova": "https://download.inep.gov.br/enem/provas_e_gabaritos/2024_PV_impresso_D2_CD7.pdf",
+  "gabarito": "https://download.inep.gov.br/enem/provas_e_gabaritos/2024_GB_impresso_D2_CD7.pdf",
+  "arquivo": "2024_PV_impresso_D2_CD7.pdf",
+  "gabaritoArquivo": "2024_GB_impresso_D2_CD7.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2024-regular-d2"
+ },
+ {
+  "ano": 2025,
+  "aplicacao": "Belém",
+  "prova": "https://download.inep.gov.br/enem/provas_e_gabaritos/2025_PV_impresso_D4_CD7.pdf",
+  "gabarito": "https://download.inep.gov.br/enem/provas_e_gabaritos/2025_GB_impresso_D4_CD7.pdf",
+  "arquivo": "2025_PV_impresso_D4_CD7.pdf",
+  "gabaritoArquivo": "2025_GB_impresso_D4_CD7.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2025-belem-d2"
+ },
+ {
+  "ano": 2025,
+  "aplicacao": "reaplicação",
+  "prova": "https://download.inep.gov.br/enem/provas_e_gabaritos/2025_PV_impresso_D6_CD7.pdf",
+  "gabarito": "https://download.inep.gov.br/enem/provas_e_gabaritos/2025_GB_impresso_D6_CD7.pdf",
+  "arquivo": "2025_PV_impresso_D6_CD7.pdf",
+  "gabaritoArquivo": "2025_GB_impresso_D6_CD7.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2025-reaplicacao-d2"
+ },
+ {
+  "ano": 2025,
+  "aplicacao": "regular",
+  "prova": "https://download.inep.gov.br/enem/provas_e_gabaritos/2025_PV_impresso_D2_CD7.pdf",
+  "gabarito": "https://download.inep.gov.br/enem/provas_e_gabaritos/2025_GB_impresso_D2_CD7.pdf",
+  "arquivo": "2025_PV_impresso_D2_CD7.pdf",
+  "gabaritoArquivo": "2025_GB_impresso_D2_CD7.pdf",
+  "areas": {
+   "natureza": [
+    91,
+    135
+   ],
+   "matematica": [
+    136,
+    180
+   ]
+  },
+  "id": "2025-regular-d2"
+ }
+]

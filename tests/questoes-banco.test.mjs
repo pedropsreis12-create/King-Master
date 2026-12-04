@@ -107,7 +107,7 @@ test('o índice publicado tem as matérias e entradas bem formadas', () => {
         const { provas, q } = JSON.parse(fs.readFileSync(new URL(`${disc}.json`, pasta), 'utf8'));
         assert.equal(q.length, total);
         for (const [fonte, ref, sub, dif, p, ano, img] of q.slice(0, 400)) {
-            assert.ok([0, 1, 2].includes(fonte));
+            assert.ok([0, 1, 2, 3].includes(fonte));
             assert.ok(ref !== undefined && provas[p] && (ano === 0 || ano >= 2000) && [0, 1].includes(img) && [0, 1, 2, 3].includes(dif), JSON.stringify([fonte, ref, sub, dif, p, ano, img]));
             if (sub) assert.ok(A.DISCIPLINAS[disc].temas[sub.split('.')[0]], `${disc} ${sub}`);
         }

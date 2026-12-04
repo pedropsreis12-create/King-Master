@@ -1,6 +1,7 @@
 /* Banco de questões da aba Questões.
    Fontes (o índice com os metadados fica em dados/questoes/<disciplina>.json; o texto vem na hora, das fontes abertas):
    - ENEM 2009–2023 (api.enem.dev), com gabarito oficial;
+   - ENEM 2024 e 2025 e as 2ª aplicações/PPL (Matemática e Natureza), tirados dos PDFs do INEP e guardados no próprio site (dados/questoes-enem);
    - vestibulares e concursos militares de História e Geografia (acervo CEIA-POSITIVO/vestibular-gen_qa, Hugging Face);
    - FUVEST e UNICAMP 2018–2025 de todas as matérias (acervo BLUEX, Hugging Face);
    - questões criadas pela IA no estilo de cada prova, guardadas na conta.
@@ -11,14 +12,14 @@
     const DISC = A.DISCIPLINAS;
     const ENEM_API = 'https://api.enem.dev/v1';
     const HF = 'https://datasets-server.huggingface.co/rows';
-    const VERSAO_INDICE = '20261204-2';
+    const VERSAO_INDICE = '20261204-3';
     const AREAS = { linguagens: 'Linguagens', humanas: 'Humanas', natureza: 'Natureza', matematica: 'Matemática' };
     const MILITARES = new Set(['EsPCEx', 'ESA', 'EFOMM', 'AFA', 'EEAR', 'EN', 'Escola Naval', 'IME', 'ITA', 'CN', 'Colégio Naval', 'EPCAR', 'EsSA', 'ESPCEX']);
     const LETRAS = 'ABCDE';
     const MAX_GERADAS = 80;
 
     const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const urlImagem = u => /^https:\/\/enem\.dev\/[^\s"'<>)]+$/.test(String(u || '')) && !/broken-image/.test(u) ? String(u) : '';
+    const urlImagem = u => (/^https:\/\/enem\.dev\/[^\s"'<>)]+$/.test(String(u || '')) && !/broken-image/.test(u)) || /^dados\/questoes-enem\/img\/[\w-]+\/\d+-\d+\.webp$/.test(String(u || '')) ? String(u) : '';
     const dados = () => (typeof appData !== 'undefined' ? appData : {});
     const Check = () => window.KingChecklistCore;
     const toast = (m, e) => window.showToast?.(m, e);
@@ -74,6 +75,15 @@
         return { formato: 'markdown', rotulo: `ENEM ${q.year} · questão ${q.index}`, contexto, introducao: String(q.alternativesIntroduction || ''), alternativas, correta, imagens: arquivos,
             temImagem: /!\[/.test(contexto) || arquivos.length > 0 || alternativas.some(a => a.imagem) };
     }
+    // Questão tirada do PDF do INEP (dados/questoes-enem/<prova>.json).
+    function normalizarProvaPdf(prova, q) {
+        const alternativas = (Array.isArray(q?.alternativas) ? q.alternativas : []).map(a => ({ letra: String(a.letra || ''), texto: String(a.texto || ''), imagem: urlImagem(a.imagem) }));
+        if (alternativas.length !== 5 || !(q.correta >= 0 && q.correta < 5) || q.anulada) return null;
+        const aplicacao = { regular: '', 'Belém': 'aplicação de Belém' }[prova?.aplicacao] ?? String(prova?.aplicacao || '');
+        const contexto = String(q.contexto || '');
+        return { formato: 'markdown', rotulo: `ENEM ${prova.ano}${aplicacao ? ` ${aplicacao}` : ''} · questão ${q.n}`, contexto, introducao: '', alternativas, correta: q.correta, imagens: [],
+            temImagem: /!\[/.test(contexto) || alternativas.some(a => a.imagem) };
+    }
     function normalizarVestibular(o) {
         const alt = o?.alternatives || {};
         let letras = LETRAS.split('').filter(k => String(alt[k] || '').trim());
@@ -107,7 +117,7 @@
         if (!resposta.ok) throw new Error('Não foi possível carregar o índice de questões. Verifique a internet e tente de novo.');
         const { provas, q } = await resposta.json();
         const lista = q.map(([fonte, ref, sub, dif, p, ano, img]) => ({
-            id: fonte === 0 ? `enem-${ref}` : fonte === 1 ? `vest-${ref}` : `bluex-${ref}`, fonte: ['enem', 'vest', 'bluex'][fonte], ref, disc, sub: sub || '', dif, prova: provas[p], ano, img: !!img,
+            id: `${['enem', 'vest', 'bluex', 'enemp'][fonte]}-${ref}`, fonte: ['enem', 'vest', 'bluex', 'enemp'][fonte], ref, disc, sub: sub || '', dif, prova: provas[p], ano, img: !!img,
         }));
         indices.set(disc, lista);
         return lista;
@@ -158,10 +168,10 @@
         const recentes = f.ordem === 'recentes';
         const anoDe = e => e.ano || (recentes ? -1 : 9999);
         // Padrão: ENEM primeiro, a partir de 2009; depois as outras provas, das mais antigas para as mais novas.
-        const enemPrimeiro = f.ordem === 'enem' ? (e => (origemDe(e) === 'enem' && e.fonte === 'enem' ? 0 : 1)) : () => 0;
+        const enemPrimeiro = f.ordem === 'enem' ? (e => (origemDe(e) === 'enem' && (e.fonte === 'enem' || e.fonte === 'enemp') ? 0 : 1)) : () => 0;
         return lista.sort((a, c) => enemPrimeiro(a) - enemPrimeiro(c) || (recentes ? anoDe(c) - anoDe(a) : anoDe(a) - anoDe(c)) || ordemFonte(a) - ordemFonte(c) || String(a.ref ?? a.id).localeCompare(String(c.ref ?? c.id), 'pt', { numeric: true }));
     }
-    const ordemFonte = e => ({ enem: 0, bluex: 1, vest: 2, ia: 3 })[e.fonte] ?? 4;
+    const ordemFonte = e => ({ enem: 0, enemp: 0, bluex: 1, vest: 2, ia: 3 })[e.fonte] ?? 4;
 
     // Contagem por tema e subtema dentro das entradas (para mostrar nos filtros).
     function contarAssuntos(entradas) {
@@ -248,6 +258,11 @@
 
     const espera = () => AbortSignal.timeout ? { signal: AbortSignal.timeout(LIMITE_ESPERA) } : {};
     // ----- Texto de cada questão, baixado só quando o cartão aparece -----
+    const provasPdf = new Map(); // id da prova -> arquivo, baixado uma vez só
+    function provaPdf(id) {
+        if (!provasPdf.has(id)) provasPdf.set(id, fetch(`dados/questoes-enem/${id}.json?v=${VERSAO_INDICE}`, espera()).then(r => { if (!r.ok) throw new Error('falhou'); return r.json(); }).catch(erro => { provasPdf.delete(id); throw erro; }));
+        return provasPdf.get(id);
+    }
     async function buscarConteudo(e) {
         if (e.fonte === 'ia') {
             const q = banco().geradas.find(x => x.id === e.id);
@@ -263,6 +278,11 @@
             if (r.status === 429) throw new Error('pausa');
             if (!r.ok) throw new Error('falhou');
             return normalizarEnem(await r.json());
+        }
+        if (e.fonte === 'enemp') {
+            const [id, n] = String(e.ref).split(':');
+            const prova = await provaPdf(id);
+            return normalizarProvaPdf(prova, (prova.questoes || []).find(q => String(q.n) === n));
         }
         const ds = e.fonte === 'vest' ? 'dataset=CEIA-POSITIVO/vestibular-gen_qa&config=default&split=train' : 'dataset=portuguese-benchmark-datasets/BLUEX&config=default&split=questions';
         const r = await fetch(`${HF}?${ds}&offset=${e.ref}&length=1`, espera());
@@ -292,11 +312,17 @@
         if (achadas.size < faltam.size) for (const e of await todas(Object.keys(await carregarResumo()))) if (faltam.has(e.id)) achadas.set(e.id, e);
         return ids.map(id => achadas.get(id)).filter(e => e && (reportadas || visivel(e)));
     }
+    // Resolução passo a passo. Errou: guarda uma por alternativa marcada, que começa pelo passo onde ela falha.
+    // Acertou ou ainda não respondeu: a mesma resolução geral, pedida uma vez só.
+    const chaveResolucao = (id, escolha, correta) => Number.isInteger(escolha) && escolha !== correta && LETRAS[escolha] ? `${id}:${LETRAS[escolha]}` : id;
     async function resolver(e, escolha, silencioso) {
-        const pronta = lerResolucoes()[e.id];
+        const q = await conteudo(e);
+        if (!q) return '';
+        const chave = chaveResolucao(e.id, escolha, q.correta);
+        const pronta = lerResolucoes()[chave];
         if (pronta) return pronta;
         if (silencioso && (!navigator.onLine || !window.kingGemini?.explainQuestion)) return '';
-        return pedirResolucao(e, escolha);
+        return pedirResolucao(e, q, chave === e.id ? null : escolha, chave);
     }
     function guardarGeradas(lista, { subject, topic, item }) {
         const discs = discDaMateria(subject), chave = Check().banks(topic)[0];
@@ -391,13 +417,11 @@
             const todas = lerResolucoes();
             todas[id] = texto;
             const chaves = Object.keys(todas);
-            chaves.slice(0, Math.max(0, chaves.length - 150)).forEach(k => delete todas[k]);
+            chaves.slice(0, Math.max(0, chaves.length - 300)).forEach(k => delete todas[k]);
             localStorage.setItem(CHAVE_IA, JSON.stringify(todas));
         } catch { /* sem espaço: o texto fica só na tela */ }
     }
-    async function pedirResolucao(e, escolha) {
-        const q = await conteudo(e);
-        if (!q) return '';
+    async function pedirResolucao(e, q, escolha, chave) {
         await window.kingGeminiReady;
         if (!window.kingGemini?.explainQuestion) throw new Error('A resolução com IA não está disponível agora. Entre na sua conta e tente de novo.');
         const texto = await window.kingGemini.explainQuestion({
@@ -405,7 +429,7 @@
             alternatives: q.alternativas.map(a => a.imagem ? '[alternativa em imagem]' : a.texto).concat(Array(5).fill('—')).slice(0, 5),
             correct: LETRAS[q.correta], chosen: Number.isInteger(escolha) ? LETRAS[escolha] : '', hasImage: !!q.temImagem, exam: q.rotulo,
         });
-        guardarResolucao(e.id, texto);
+        guardarResolucao(chave, texto);
         return texto;
     }
 
@@ -444,5 +468,5 @@
         const imagens = (q.imagens || []).filter((_, i) => !usadas.has(i)).map(figura).join('');
         return foto + corpo + imagens;
     }
-    window.KingQuestoesBanco = Object.freeze({ markdown, textoPlano, textoIa, normalizarEnem, normalizarVestibular, normalizarBluex, filtrar, contarAssuntos, discDaMateria, desempenho, origemDe, resumo: carregarResumo, entradas, porIds, conteudo, registrar, resolver, corpo: corpoDaQuestao, banco, salvar: alternarSalva, MOTIVOS, reportar, liberar, materiaDaEntrada, topicoDaEntrada, gerar, guardarGeradas, guardarImportadas, excluir: excluirGerada });
+    window.KingQuestoesBanco = Object.freeze({ markdown, textoPlano, textoIa, normalizarEnem, normalizarProvaPdf, normalizarVestibular, normalizarBluex, chaveResolucao, filtrar, contarAssuntos, discDaMateria, desempenho, origemDe, resumo: carregarResumo, entradas, porIds, conteudo, registrar, resolver, corpo: corpoDaQuestao, banco, salvar: alternarSalva, MOTIVOS, reportar, liberar, materiaDaEntrada, topicoDaEntrada, gerar, guardarGeradas, guardarImportadas, excluir: excluirGerada });
 })();

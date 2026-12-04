@@ -45,13 +45,15 @@
         if (c.error) return `<div class="qs-fail" role="status">${B.ph('warning')}<p>${esc(c.error)}</p><div class="qg-row">${skip ? `<button type="button" class="qg-btn" data-qs="skip">Pular para a próxima ${B.ph('caret-right')}</button>` : ''}<button type="button" class="qg-btn light" data-qs="retry">Tentar de novo</button></div></div>`;
         if (!q) return '<div class="qs-load"><i></i><i></i><i></i></div>';
         const done = c.done && !hide;
-        return `<div class="qs-stem">${QB.corpo(q)}${q.introducao ? `<p>${esc(q.introducao)}</p>` : ''}</div><div class="qs-alts" role="group" aria-label="Alternativas">${q.alternativas.map((a, k) => `<div class="qs-alt${done ? k === q.correta ? ' ok' : k === c.choice ? ' no' : '' : c.choice === k ? ' sel' : ''}${c.cut.has(k) ? ' cut' : ''}"><button type="button" data-alt="${k}" aria-pressed="${c.choice === k}"${done ? ' disabled' : ''}><b>${a.letra || LETTERS[k]}</b><span>${a.imagem ? `<img src="${esc(a.imagem)}" alt="Alternativa ${LETTERS[k]}">` : esc(a.texto)}</span></button>${done ? '' : `<button type="button" class="qs-cut" data-cut="${k}" aria-pressed="${c.cut.has(k)}" aria-label="Riscar alternativa ${LETTERS[k]}">${B.ph('scissors')}</button>`}</div>`).join('')}</div>${done ? result(entry, c) : ''}`;
+        return `<div class="qs-stem">${QB.corpo(q)}${q.introducao ? `<p>${esc(q.introducao)}</p>` : ''}</div><div class="qs-alts" role="group" aria-label="Alternativas">${q.alternativas.map((a, k) => `<div class="qs-alt${done ? k === q.correta ? ' ok' : k === c.choice ? ' no' : '' : c.choice === k ? ' sel' : ''}${c.cut.has(k) ? ' cut' : ''}"><button type="button" data-alt="${k}" aria-pressed="${c.choice === k}"${done ? ' disabled' : ''}><b>${a.letra || LETTERS[k]}</b><span>${a.imagem ? `<img src="${esc(a.imagem)}" alt="Alternativa ${LETTERS[k]}">` : esc(a.texto)}</span></button>${done ? '' : `<button type="button" class="qs-cut" data-cut="${k}" aria-pressed="${c.cut.has(k)}" aria-label="Riscar alternativa ${LETTERS[k]}">${B.ph('scissors')}</button>`}</div>`).join('')}</div>${done ? result(entry, c) : hide ? '' : peek(c)}`;
     }
+    // Antes de responder: a resolução pode ser aberta, mas fica fechada até o aluno pedir (não aparece no simulado).
+    const peek = c => c.peek ? `<div class="qs-text">${QB.textoIa(c.peek)}</div>` : `<div class="qg-row"><button type="button" class="qg-btn light" data-qs="peek"${c.busy ? ' disabled' : ''}>${B.ph('sparkle')} ${c.busy ? 'Resolvendo…' : 'Ver resolução'}</button></div>`;
     function result(entry, c) {
-        const q = c.q, ok = c.choice === q.correta, text = q.explicacao || c.text, history = past(entry);
+        const q = c.q, ok = c.choice === q.correta, text = q.explicacao || c.text || (ok ? c.peek : ''), history = past(entry);
         return `<div class="qs-result ${ok ? 'ok' : 'no'}" role="status"><strong>${B.ph(ok ? 'check-circle' : 'x-circle')} ${ok ? 'Certa!' : `Gabarito: ${LETTERS[q.correta]}`}</strong>${history ? `<small>${esc(history)}</small>` : ''}</div>
             ${!ok && c.errorId ? causes(c) : ''}
-            ${text ? `<div class="qs-text">${QB.textoIa(text)}</div>` : ''}<div class="qg-row">${text ? '' : `<button type="button" class="qg-btn light" data-qs="explain"${c.busy ? ' disabled' : ''}>${B.ph('sparkle')} ${c.busy ? 'Explicando…' : 'Explicar com IA'}</button>`}${ok && !c.errorId ? `<button type="button" class="qg-btn light" data-qs="error">${B.ph('warning')} Registrar erro</button>` : ''}</div>`;
+            ${text ? `<div class="qs-text">${QB.textoIa(text)}</div>` : ''}<div class="qg-row">${text ? '' : `<button type="button" class="qg-btn light" data-qs="explain"${c.busy ? ' disabled' : ''}>${B.ph('sparkle')} ${c.busy ? 'Resolvendo…' : ok ? 'Ver resolução' : 'Ver resolução do meu erro'}</button>`}${ok && !c.errorId ? `<button type="button" class="qg-btn light" data-qs="error">${B.ph('warning')} Registrar erro</button>` : ''}</div>`;
     }
     const causes = c => `<div class="qs-cause"><span>${c.cause ? 'Causa' : 'Erro guardado. Por que errou?'}</span><div class="qg-row">${Err.CAUSES.map(([id, label]) => `<button type="button" class="qg-pill${c.cause === id ? ' on' : ''}" data-cause="${id}" aria-pressed="${c.cause === id}">${B.ph(Err.CAUSE_ICON[id])} ${label}</button>`).join('')}</div></div>`;
     async function load(entry, c, redraw) {
@@ -81,6 +83,11 @@
         if (d.qs === 'explain') {
             c.busy = true; redraw();
             try { c.text = await QB.resolver(entry, c.choice); } catch (error) { showToast(error.message || 'Não foi possível explicar agora.', true); }
+            c.busy = false; redraw(); return true;
+        }
+        if (d.qs === 'peek') {
+            c.busy = true; redraw();
+            try { c.peek = c.q?.explicacao || await QB.resolver(entry, null); } catch (error) { showToast(error.message || 'Não foi possível resolver agora.', true); }
             c.busy = false; redraw(); return true;
         }
         return false;

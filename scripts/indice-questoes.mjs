@@ -2,7 +2,8 @@
 // O índice guarda só os metadados de cada questão (fonte, referência, subtema, dificuldade, prova, ano e imagem);
 // o texto é baixado pelo site, na hora, das fontes abertas:
 //   0 = ENEM (api.enem.dev), 1 = vestibulares de História e Geografia (CEIA-POSITIVO/vestibular-gen_qa),
-//   2 = FUVEST e UNICAMP (portuguese-benchmark-datasets/BLUEX).
+//   2 = FUVEST e UNICAMP (portuguese-benchmark-datasets/BLUEX),
+//   3 = ENEM tirado dos PDFs do INEP, guardado em dados/questoes-enem (scripts/enem-pdf).
 // Uso: node scripts/indice-questoes.mjs [pasta-de-cache]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -162,6 +163,10 @@ for (const b of bluex) {
 }
 console.log('bluex', totalBluex);
 console.log('sem pista de subtema', semPista);
+
+// ----- ENEM tirado dos PDFs do INEP (2024, 2025 e 2ª aplicações/PPL), guardado no repositório -----
+const { linhasDasProvas, FONTE_PDF } = await import(pathToFileURL(path.join(RAIZ, 'scripts', 'enem-pdf', 'indice.mjs')).href);
+for (const [disc, ref, sub, ano, img] of linhasDasProvas(A)) guardar(disc, FONTE_PDF, ref, sub, 0, 'ENEM', ano, img);
 
 // ----- Grava -----
 const SAIDA = path.join(RAIZ, 'dados', 'questoes');

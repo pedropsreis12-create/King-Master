@@ -94,3 +94,17 @@ test('conta já arrumada não muda', () => {
     C.upgrade(data);
     assert.equal(L.precisa(data), false);
 });
+
+test('nome "Conteúdo - Assunto" vai para o assunto certo, mesmo quando o assunto se repete em outro conteúdo', () => {
+    const { data, mat } = conta();
+    const entry = C.list().find(e => e.key === 'matematica');
+    const repetidos = entry.contents.flatMap(c => c.items.map(i => [c, i])).filter(([, i], _, all) => all.filter(([, j]) => C.key(j.nome) === C.key(i.nome)).length > 1);
+    const [conteudo, assunto] = repetidos[0] || [entry.contents[1], entry.contents[1].items[0]];
+    mat.topicos.push({ id: 'velho-7', nome: `${conteudo.name} - ${assunto.nome}`, concluido: true });
+    data.historyItems.push({ id: 9, subjectId: mat.id, topicId: 'velho-7', tempoSegundos: 900 });
+    L.aplicar(data);
+    const sessao = data.historyItems.find(h => h.id === 9), dono = mat.topicos.find(t => t.base === conteudo.base);
+    assert.equal(String(sessao.topicId), String(dono.id));
+    assert.equal(sessao.itemId, assunto.id);
+    assert.ok(!(mat.paraConferir || []).some(t => t.id === 'velho-7'));
+});

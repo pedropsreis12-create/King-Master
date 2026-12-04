@@ -68,7 +68,15 @@
                 if (conteudo) { core.absorb(conteudo, sobra); mapa.set(String(sobra.id), { topicId: conteudo.id }); linha.juntados++; continue; }
                 let achados = assuntos.filter(a => a.chave === chave);
                 if (!achados.length && chave.length >= 6) achados = assuntos.filter(a => a.chave.length >= 6 && (a.chave.includes(chave) || chave.includes(a.chave)));
-                const alvos = new Set(achados.map(a => `${a.topico.id}|${a.item.id}`));
+                let alvos = new Set(achados.map(a => `${a.topico.id}|${a.item.id}`));
+                // "Conteúdo - Assunto" (ou "Conteúdo: Assunto"): o nome do conteúdo desfaz a dúvida entre assuntos iguais.
+                const partes = alvos.size === 1 ? null : String(sobra.nome || '').split(/\s+[-–—:>|\/]\s+|:\s*/).map(norm).filter(Boolean);
+                if (partes?.length >= 2) {
+                    const dono = porConteudo.get(partes[0]), resto = partes.slice(1).join(' ');
+                    const dentro = dono ? assuntos.filter(a => a.topico === dono && a.chave === resto) : [];
+                    if (dentro.length === 1) { achados = dentro; alvos = new Set([`${dono.id}|${dentro[0].item.id}`]); }
+                    else if (dono && !resto) { core.absorb(dono, sobra); mapa.set(String(sobra.id), { topicId: dono.id }); linha.juntados++; continue; }
+                }
                 if (chave && alvos.size === 1) {
                     const { topico, item } = achados[0], seus = sobra.itens;
                     core.absorb(topico, { ...sobra, itens: [] });

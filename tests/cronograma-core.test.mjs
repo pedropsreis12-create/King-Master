@@ -95,6 +95,17 @@ test('a conferência acha sobreposição e domingo', () => {
     assert.deepEqual(C.minutesBySubject(blocks), { 1: 60, 2: 30, 3: 30 });
 });
 
+test('conta nova: o modelo entra quando as matérias chegam', () => {
+    const data = { cycleItems: [], studySchedule: { weeks: {}, suggestions: [] } };
+    C.migrate(data, HOJE);
+    assert.equal(data.studySchedule.template.blocks.length, 0);
+    data.cycleItems = subjects;
+    assert.equal(C.migrate(data, HOJE), 1);
+    assert.equal(data.studySchedule.template.blocks.length, 15);
+    data.studySchedule.template.blocks = [];
+    assert.equal(C.migrate(data, HOJE), 0, 'apagou tudo de propósito: não volta sozinho');
+});
+
 test('bloco feito não muda quando o modelo muda', () => {
     const s = novo();
     const b = C.week(s, SEG, HOJE).blocks.find(x => x.day === 2);

@@ -239,6 +239,8 @@
 .cr-bt b { overflow: hidden; font-size: .88rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .cr-bt small { color: var(--text-muted); font-size: .74rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cr-bt em { display: -webkit-box; margin-top: 3px; overflow: hidden; color: var(--t); font-size: .76rem; font-style: normal; font-weight: 600; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cr-col { container-type: inline-size; }
+@container (max-width: 150px) { .cr-block { padding-inline: 6px; } .cr-bi { position: absolute; right: 5px; bottom: 6px; opacity: .9; } .cr-bi > * { width: 20px !important; height: 20px !important; } }
 .cr-block.short { align-items: center; padding-block: 3px; }
 .cr-block.short .cr-bi { display: none; }
 .cr-block.short em { display: none; }

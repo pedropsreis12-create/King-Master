@@ -12,7 +12,8 @@
     const state = { week: C.monday(today()), day: C.dayOf(today()), drag: null, swipe: null };
     const subjectOf = id => (appData.cycleItems || []).find(s => String(s.id) === String(id));
     const nextTopic = subject => (subject?.topicos || []).find(t => !(Check()?.done?.(t) ?? t.concluido));
-    const color = subject => subject ? window.KingMaterias.color(subject) : 'data-subject-color="outra" style="--c:var(--accent-color)"';
+    // Cor da matéria; extra entra no mesmo style (dois atributos style no mesmo elemento: o segundo é ignorado).
+    const color = (subject, extra = '') => (subject ? window.KingMaterias.color(subject) : 'data-subject-color="outra" style="--c:var(--accent-color)"').replace('style="', `style="${extra}`);
     const hm = min => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m}min`; };
     const past = () => state.week < C.monday(today());
     const blocks = () => C.week(S(), state.week, today()).blocks;
@@ -30,7 +31,7 @@
         const subject = subjectOf(b.subjectId), topic = subject && b.type !== 'redacao' ? nextTopic(subject) : null, stop = C.end(b);
         const cls = ['cr-block', `t-${b.type}`, b.status === 'completed' ? 'ok' : '', b.duration < 60 ? 'short' : '', changed?.has(String(b.id)) ? (old ? 'was' : 'hot') : ''].filter(Boolean).join(' ');
         const when = `${b.start}–${C.toClock(stop)}`;
-        return `<div class="${cls}" data-id="${esc(b.id)}" style="--top:${C.toMinutes(b.start) - from};--dur:${b.duration}" ${color(subject)} ${still ? '' : 'tabindex="0" role="button"'} aria-label="${esc(`${nameOf(b)}, ${when}`)}">
+        return `<div class="${cls}" data-id="${esc(b.id)}" ${color(subject, `--top:${C.toMinutes(b.start) - from};--dur:${b.duration};`)} ${still ? '' : 'tabindex="0" role="button"'} aria-label="${esc(`${nameOf(b)}, ${when}`)}">
             <span class="cr-bi">${subject ? B.icon(subject.subject, 26) : B.ph('arrows-clockwise')}</span>
             <span class="cr-bt"><b>${esc(nameOf(b))}</b><small>${when}${b.type !== 'teoria' ? ` · ${C.TYPES[b.type]}` : ''}</small>${topic ? `<em>${esc(topic.nome)}</em>` : ''}</span>
             ${still ? '' : '<span class="cr-grip" data-grip aria-hidden="true"></span>'}${b.status === 'completed' ? `<span class="cr-done">${B.ph('check')}</span>` : ''}</div>`;
@@ -42,7 +43,7 @@
         for (let m = from; m < to; m += 60) hours.push(`<span style="--top:${m - from}">${String(m / 60).padStart(2, '0')}:00</span>`);
         const days = only.map(day => {
             const date = C.dateOf(weekKey, day), mine = list.filter(b => Number(b.day) === day);
-            const lost = gone.filter(b => Number(b.day) === day).map(b => `<div class="cr-block gone" style="--top:${C.toMinutes(b.start) - from};--dur:${b.duration}" ${color(subjectOf(b.subjectId))}><span class="cr-bt"><b>${esc(nameOf(b))}</b><small>sai</small></span></div>`).join('');
+            const lost = gone.filter(b => Number(b.day) === day).map(b => `<div class="cr-block gone" ${color(subjectOf(b.subjectId), `--top:${C.toMinutes(b.start) - from};--dur:${b.duration};`)}><span class="cr-bt"><b>${esc(nameOf(b))}</b><small>sai</small></span></div>`).join('');
             return `<div class="cr-day${date === now ? ' now' : ''}${day === state.day ? ' sel' : ''}${day === 7 ? ' sun' : ''}" data-day="${day}"><header><span>${DAY_SHORT[day - 1]}</span><b>${Number(date.slice(8))}</b></header><div class="cr-col" data-day="${day}">${mine.map(b => blockHtml(b, from, { changed, still, old })).join('')}${lost}</div></div>`;
         }).join('');
         return `<div class="cr-grid${still ? ' still' : ''}" style="--span:${to - from};--cols:${only.length}" data-from="${from}"><div class="cr-times"><header></header><div class="cr-tcol">${hours.join('')}</div></div>${days}</div>`;
@@ -77,7 +78,6 @@
             ${single ? `<div class="cr-chips" role="tablist" aria-label="Dia">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" role="tab" data-cr="day" data-day="${d}" aria-selected="${d === state.day}"${C.dateOf(state.week, d) === today() ? ' class="now"' : ''}>${DAY_SHORT[d - 1]}<b>${Number(C.dateOf(state.week, d).slice(8))}</b></button>`).join('')}</div>` : ''}
             <div class="cr-layout"><div class="cr-board${past() ? ' past' : ''}">${gridHtml(list)}</div>${sideHtml(list)}</div>`;
         B.hydrate?.(root);
-        if (single) root.querySelector('.cr-day.sel')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
 
     /* ---------- escolha do escopo ---------- */
@@ -181,7 +181,7 @@
         const grid = el.closest('.cr-grid');
         state.drag = { el, b, id: b.id, grid, from: Number(grid.dataset.from), x0: event.clientX, y0: event.clientY, lastY: event.clientY, mode: event.target.closest('[data-grip]') ? 'size' : 'move',
             touch: event.pointerType === 'touch', armed: event.pointerType !== 'touch', moved: false, pan: false, day: b.day, start: C.toMinutes(b.start), duration: b.duration, mpp: Number(grid.style.getPropertyValue('--span')) / grid.querySelector('.cr-col').getBoundingClientRect().height };
-        el.setPointerCapture?.(event.pointerId);
+        try { el.setPointerCapture?.(event.pointerId); } catch { /* ponteiro já solto */ }
         // Toque: segurar um instante para arrastar; sem segurar, o dedo rola a tela ou troca o dia.
         if (state.drag.touch) state.drag.timer = setTimeout(() => { if (state.drag && !state.drag.pan) { state.drag.armed = true; el.classList.add('lift'); navigator.vibrate?.(12); } }, 280);
     });

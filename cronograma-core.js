@@ -47,6 +47,7 @@
         [6, '07:30', '09:00', 'Geografia'], [6, '09:15', '10:45', 'Redação', 'redacao'],
     ];
     function defaultTemplate(subjects = []) {
+        if (!subjects.length) return [];
         const find = name => subjects.find(s => key(s.subject) === key(name)) || (/filo/.test(key(name)) ? subjects.find(s => /filo/.test(key(s.subject))) : null);
         return MODELO.map(([day, start, stop, name, type = 'teoria'], i) => {
             const subject = name ? find(name) : null;
@@ -59,7 +60,13 @@
     function migrate(data, today = iso(new Date())) {
         if (!data || typeof data !== 'object') return 0;
         const old = data.studySchedule && typeof data.studySchedule === 'object' ? data.studySchedule : {};
-        if (old.version === VERSION && old.template && old.weeks) return 0;
+        if (old.version === VERSION && old.template && old.weeks) {
+            // Conta nova: a semana-modelo nasce assim que as matérias existirem (uma vez só; apagar tudo depois é escolha do usuário).
+            if (old.template.seeded || (old.template.blocks || []).length || !(data.cycleItems || []).length) return 0;
+            old.template.blocks = defaultTemplate(data.cycleItems);
+            old.template.seeded = true;
+            return 1;
+        }
         const now = monday(today), antigo = { ...(old.antigo || {}) };
         const schedule = { version: VERSION, template: { blocks: [] }, weeks: {}, suggestions: Array.isArray(old.suggestions) ? old.suggestions : [] };
         // O que era do modo antigo fica guardado em "antigo": nada é apagado.
@@ -77,6 +84,7 @@
             schedule.weeks[weekKey] = { ...week, key: weekKey, blocks: done.map(b => ({ ...b, own: true })), removed: [] };
         }
         schedule.template.blocks = defaultTemplate(data.cycleItems || []);
+        if (schedule.template.blocks.length) schedule.template.seeded = true;
         if (Object.keys(antigo).length) schedule.antigo = antigo;
         data.studySchedule = schedule;
         return 1;

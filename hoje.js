@@ -16,8 +16,20 @@
         const core = window.KingScheduleCore, d = new Date(`${date}T12:00:00`), week = core && appData.studySchedule?.weeks?.[core.monday(d)], day = d.getDay() || 7;
         return (week?.blocks || []).filter(block => Number(block.day) === day && block.status !== 'skipped');
     }
-    /* Com cronograma cadastrado, dia sem bloco é dia livre: nunca inventa bloco genérico. */
-    const hasSchedule = () => Object.values(appData.studySchedule?.weeks || {}).some(week => week?.blocks?.length);
+    /* Semana com cronograma: dia sem bloco é dia livre, nunca inventa bloco genérico. */
+    /* Cronograma vale por semana: semana sem nenhum bloco usa o plano genérico, que gira as matérias. */
+    function weekHasSchedule(date) {
+        const core = window.KingScheduleCore;
+        return Boolean(core && appData.studySchedule?.weeks?.[core.monday(new Date(`${date}T12:00:00`))]?.blocks?.some(block => block.status !== 'skipped'));
+    }
+    function studiedOn(date) {
+        const ids = new Set();
+        for (const item of historyOf(date)) {
+            const subject = appData.cycleItems.find(s => String(s.id) === String(item.subjectId)) || appData.cycleItems.find(s => s.subject === item.materia);
+            if (subject) ids.add(String(subject.id));
+        }
+        return [...ids];
+    }
     function carriedInto(date) {
         const yesterday = shift(date, -1);
         // Dia não fechado e sem plano salvo: o que o cronograma previa e não foi feito vira pendência.
@@ -30,7 +42,7 @@
         const since = appData.historyItems.filter(item => dataHistoricoISO(item) >= last.id);
         return (last.itens || []).filter(item => item.estado === 'adiado' ? (item.para || '') <= date : !Core.done(item, since)).map(item => ({ ...item, date: last.id }));
     }
-    const build = (date, carried = carriedInto(date)) => Core.build({ date, blocks: blocksOf(date), generic: !hasSchedule(), subjects: appData.cycleItems, carried, isDone: Check.done });
+    const build = (date, carried = carriedInto(date)) => Core.build({ date, blocks: blocksOf(date), generic: !weekHasSchedule(date), avoid: studiedOn(shift(date, -1)), subjects: appData.cycleItems, carried, isDone: Check.done });
     function planFor(date) {
         const saved = list('dayPlans').find(plan => plan.id === date);
         if (!saved) return { ...build(date), auto: true };
@@ -87,7 +99,7 @@
         const seconds = window.KingEstudo.todaySeconds(), goal = window.KingEstudo.goal(), pct = Math.min(100, seconds / goal * 100), streak = calcularSequenciaAtual(), closed = closure(today), late = new Date().getHours() >= EVENING || seconds >= goal;
         insight = insightOf();
         const html = `<header class="hj-top"><div class="qg-sp"><h1>${hello()}</h1><p class="qg-muted">${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>${B.ring(pct, 104, `<b class="qg-n">${hm(seconds)}</b><small>de ${hm(goal).replace('h00', 'h')}</small>`)}</header>
-            <div class="hj-first">${nowHtml(current, plan)}<div data-timer></div></div>${items.length > 1 ? `<div class="hj-blocks">${items.map(item => blockHtml(item, history, current?.id)).join('')}</div>` : ''}
+            ${!weekHasSchedule(today) && appData.cycleItems.length ? `<p class="hj-nosched">${B.ph('calendar-blank')}<span>Sem cronograma nesta semana · <button type="button" class="qs-link" data-hj="plan">Montar agora</button></span></p>` : ''}<div class="hj-first">${nowHtml(current, plan)}<div data-timer></div></div>${items.length > 1 ? `<div class="hj-blocks">${items.map(item => blockHtml(item, history, current?.id)).join('')}</div>` : ''}
             ${roadHtml(streak)}<div class="hj-grid">${reviewsHtml()}${weekHtml()}${insight ? `<section class="hj-box hj-insight">${B.ph('sparkle')}<p>${esc(insight.text)}</p>${insight.topicId ? `<button type="button" class="qs-link" data-hj="insight">Revisar agora</button>` : ''}</section>` : ''}</div>
             ${late || closed ? `<section class="hj-box hj-close"><span>${B.ph('moon')}</span><div class="qg-sp"><b>${closed ? 'Dia fechado' : 'Fechar o dia'}</b><small>${closed ? 'O amanhã já está montado.' : 'Veja o resumo e deixe amanhã montado.'}</small></div><button type="button" class="qg-btn light" data-hj="close">${closed ? 'Rever' : 'Fechar o dia'}</button></section>` : ''}`;
         box.dataset.current = current?.id || '';
@@ -213,6 +225,7 @@
         if (action === 'review') window.KingRevisoes.start();
         if (action === 'insight') window.KingRevisoes.mini(insight.subjectId, insight.topicId);
         if (action === 'close') closeDay();
+        if (action === 'plan') { showSection('cronograma'); window.KingSchedule?.openSettings?.(); }
     });
     const refresh = () => { if (document.getElementById('dashboard').classList.contains('active')) render(); };
     window.addEventListener('king-master-section', event => { if (event.detail === 'dashboard') render(); });

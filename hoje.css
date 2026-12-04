@@ -95,6 +95,8 @@
 body:has(#dashboard.active) .qg-timer { display: none; }
 @media (max-width: 1000px) { .hj-first { grid-template-columns: 1fr; } }
 .hj-road .hj-seg { min-width: 6px; cursor: pointer; }
+.hj-nosched { display: flex; align-items: center; gap: 8px; margin: 0; padding: 2px 14px; line-height: 1.3; border: 1px dashed var(--border-color); border-radius: 12px; color: var(--text-muted); font-size: .92rem; }
+.hj-nosched .qs-link { min-height: 40px; padding: 0 4px; font-weight: 700; }
 .hj-close { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
 .hj-close b, .hj-close small { display: block; }
 .hj-close small, .hj-close > span { color: var(--text-muted); }

@@ -11,7 +11,7 @@
     const DISC = A.DISCIPLINAS;
     const ENEM_API = 'https://api.enem.dev/v1';
     const HF = 'https://datasets-server.huggingface.co/rows';
-    const VERSAO_INDICE = '20261204-1';
+    const VERSAO_INDICE = '20261204-2';
     const AREAS = { linguagens: 'Linguagens', humanas: 'Humanas', natureza: 'Natureza', matematica: 'Matemática' };
     const MILITARES = new Set(['EsPCEx', 'ESA', 'EFOMM', 'AFA', 'EEAR', 'EN', 'Escola Naval', 'IME', 'ITA', 'CN', 'Colégio Naval', 'EPCAR', 'EsSA', 'ESPCEX']);
     const LETRAS = 'ABCDE';

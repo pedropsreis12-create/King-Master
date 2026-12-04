@@ -2,8 +2,9 @@
 (function (root, factory) { const api = factory(); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingHojeCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
     const key = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').trim();
     const MAX_ITEMS = 8;
-    /* blocks: blocos do cronograma do dia; isDone(topic): conteúdo já concluído. */
-    function build({ date, blocks = [], subjects = [], carried = [], generic = true, isDone }) {
+    /* blocks: blocos do cronograma do dia; isDone(topic): conteúdo já concluído.
+       Sem cronograma na semana (generic): as matérias giram pelo dia da semana e as estudadas ontem (avoid) ficam para depois. */
+    function build({ date, blocks = [], subjects = [], carried = [], generic = true, isDone, avoid = [] }) {
         const items = [], used = new Set();
         const add = (subject, topic, extra) => {
             if (!subject || items.length >= MAX_ITEMS) return;
@@ -24,10 +25,17 @@
             add(subject, named || next(subject), { min: Number(block.duration) || 50, inicio: block.start || '', blockId: block.id, ...(block.status === 'completed' ? { estado: 'feito' } : {}), tipo: ['questoes', 'revisao'].includes(block.type) ? block.type : 'teoria' });
         }
         if (!blocks.length && generic) {
-            const share = s => { const t = s.topicos || []; return t.length ? t.filter(isDone).length / t.length : 1; };
-            for (const subject of [...subjects].filter(s => next(s)).sort((a, b) => share(a) - share(b) || (Number(b.schedule?.priority) || 0) - (Number(a.schedule?.priority) || 0))) if (items.length < 3 && !items.some(i => String(i.subjectId) === String(subject.id))) add(subject, next(subject));
+            for (const subject of rotation(date, subjects.filter(s => next(s)), avoid)) if (items.length < 3 && !items.some(i => String(i.subjectId) === String(subject.id))) add(subject, next(subject));
         }
         return { id: date, itens: items };
+    }
+    /* Ordem das matérias num dia sem cronograma: começa num ponto diferente a cada dia da semana
+       (segunda = 0, terça = 3, ...) e deixa por último as estudadas ontem. */
+    function rotation(date, subjects, avoid = []) {
+        if (!subjects.length) return [];
+        const weekday = (new Date(`${date}T12:00:00`).getDay() + 6) % 7, start = (weekday * 3) % subjects.length;
+        const turned = [...subjects.slice(start), ...subjects.slice(0, start)], skip = new Set(avoid.map(String));
+        return [...turned.filter(s => !skip.has(String(s.id))), ...turned.filter(s => skip.has(String(s.id)))];
     }
     function done(item, history) {
         if (item.estado === 'feito') return true;
@@ -73,5 +81,5 @@
         if (ahead) out.push({ text: `Você está ${ahead.extra} ${ahead.extra === 1 ? 'conteúdo' : 'conteúdos'} à frente em ${ahead.name}` });
         return out.length ? out[Math.floor(Date.parse(`${today}T12:00:00Z`) / 86400000) % out.length] : null;
     }
-    return { build, done, pending, summary, week, insight, clockAdd, ENEM, MAX_ITEMS };
+    return { build, rotation, done, pending, summary, week, insight, clockAdd, ENEM, MAX_ITEMS };
 });

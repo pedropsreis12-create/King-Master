@@ -47,9 +47,9 @@
     const color = subject => subject ? window.KingMaterias.color(subject) : 'data-subject-color="outra" style="--c:var(--accent-color)"';
     const icon = (item, size) => { const subject = subjectOf(item), topic = topicOf(item); return !subject ? B.picture('books', size) : topic ? window.KingMaterias.topicIcon(subject, topic, size) : B.icon(subject.subject, size); };
     function nowHtml(current, plan) {
-        if (!current) return `<section class="hj-now done"><span class="hj-done">${B.ph('check-circle')}</span><div class="qg-sp"><h2>${plan.itens.length ? 'Plano de hoje feito' : 'Dia livre'}</h2><p>${plan.itens.length ? 'O que vier agora é extra.' : 'Nada planejado para hoje.'}</p></div><button type="button" class="qg-btn" data-hj="extra">${B.ph('play')} Estudar</button></section>`;
+        if (!current) return `<section class="hj-now done"><span class="hj-done">${B.ph('check-circle')}</span><div class="qg-sp"><h2>${plan.itens.length ? 'Plano de hoje feito' : 'Dia livre'}</h2><p>${plan.itens.length ? 'O que vier agora é extra.' : 'Nada planejado para hoje.'}</p><div class="hj-do"><button type="button" class="qg-btn" data-hj="extra">${B.ph('play')} Estudar</button></div></div></section>`;
         const subject = subjectOf(current), topic = topicOf(current);
-        return `<section class="hj-now" ${color(subject)}>${icon(current, 56)}<div class="qg-sp"><p class="hj-when">${[subject?.subject, span(current), current.vemDe ? `pendente de ${br(current.vemDe).slice(0, 5)}` : ''].filter(Boolean).map(esc).join(' · ')}</p><h2>${esc(current.nome)}</h2>${topic ? `<p>${Check.items(topic).filter(i => i.feito).length} de ${Check.items(topic).length} assuntos</p>` : ''}</div><div class="hj-do"><button type="button" class="qg-btn subject hj-go" data-hj="start">${B.ph('play')} Iniciar</button><button type="button" class="qg-btn light" data-hj="done">${B.ph('check')} Já fiz</button></div></section>`;
+        return `<section class="hj-now" ${color(subject)}>${icon(current, 72)}<div class="qg-sp"><p class="hj-when">${[subject?.subject, span(current), current.vemDe ? `pendente de ${br(current.vemDe).slice(0, 5)}` : ''].filter(Boolean).map(esc).join(' · ')}</p><h2>${esc(current.nome)}</h2>${topic ? `<p>${Check.items(topic).filter(i => i.feito).length} de ${Check.items(topic).length} assuntos</p>` : ''}<div class="hj-do"><button type="button" class="qg-btn subject hj-go" data-hj="start">${B.ph('play')} Iniciar</button><button type="button" class="qg-btn light" data-hj="done">${B.ph('check')} Já fiz</button></div></div></section>`;
     }
     const blockHtml = (item, history, currentId) => `<button type="button" class="hj-block${Core.done(item, history) ? ' ok' : ''}" data-hj="block" data-id="${esc(item.id)}"${item.id === currentId ? ' aria-current="true"' : ''} ${color(subjectOf(item))}>${icon(item, 38)}<span><b>${esc(item.nome)}</b><small>${span(item)}</small></span>${Core.done(item, history) ? B.ph('check-circle') : ''}</button>`;
     function roadHtml(streak) {
@@ -87,13 +87,54 @@
         const seconds = window.KingEstudo.todaySeconds(), goal = window.KingEstudo.goal(), pct = Math.min(100, seconds / goal * 100), streak = calcularSequenciaAtual(), closed = closure(today), late = new Date().getHours() >= EVENING || seconds >= goal;
         insight = insightOf();
         const html = `<header class="hj-top"><div class="qg-sp"><h1>${hello()}</h1><p class="qg-muted">${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>${B.ring(pct, 104, `<b class="qg-n">${hm(seconds)}</b><small>de ${hm(goal).replace('h00', 'h')}</small>`)}</header>
-            ${nowHtml(current, plan)}${items.length > 1 ? `<div class="hj-blocks">${items.map(item => blockHtml(item, history, current?.id)).join('')}</div>` : ''}
+            <div class="hj-first">${nowHtml(current, plan)}<div data-timer></div></div>${items.length > 1 ? `<div class="hj-blocks">${items.map(item => blockHtml(item, history, current?.id)).join('')}</div>` : ''}
             ${roadHtml(streak)}<div class="hj-grid">${reviewsHtml()}${weekHtml()}${insight ? `<section class="hj-box hj-insight">${B.ph('sparkle')}<p>${esc(insight.text)}</p>${insight.topicId ? `<button type="button" class="qs-link" data-hj="insight">Revisar agora</button>` : ''}</section>` : ''}</div>
             ${late || closed ? `<section class="hj-box hj-close"><span>${B.ph('moon')}</span><div class="qg-sp"><b>${closed ? 'Dia fechado' : 'Fechar o dia'}</b><small>${closed ? 'O amanhã já está montado.' : 'Veja o resumo e deixe amanhã montado.'}</small></div><button type="button" class="qg-btn light" data-hj="close">${closed ? 'Rever' : 'Fechar o dia'}</button></section>` : ''}`;
         box.dataset.current = current?.id || '';
         if (html === signature) return;
-        signature = html; box.innerHTML = html; B.hydrate(box);
+        signature = html; box.innerHTML = html; box.querySelector('[data-timer]').replaceWith(timer); B.hydrate(box); drawTimer(true);
     }
+    /* ---------- cronômetro exposto: espelha o cronômetro único do site ---------- */
+    const timer = document.createElement('section');
+    timer.className = 'hj-timer'; timer.setAttribute('aria-label', 'Cronômetro');
+    let timerKey = '';
+    function drawTimer(force) {
+        if (!document.getElementById('dashboard').classList.contains('active')) return;
+        const seconds = Math.floor(Math.max(0, currentSeconds || 0)), study = currentMode === 'estudo', { subject, topic } = window.KingMaterias.find(document.getElementById('activeSubjectSelect').value, window.KingEstudo.segment().topicId), kept = (appData.pendingStudySessions || []).some(item => item.grupo && item.grupo === window.KingEstudo.segment().grupo), alarm = document.getElementById('timerGoalActions').classList.contains('active'), hidden = window.kingTempoEscondido === true, can = study && (seconds >= 5 || kept), target = window.KingEstudo.targetMinutes();
+        const id = JSON.stringify([study, isRunning, subject?.id, topic?.id, can, alarm, hidden, target]);
+        if ((id !== timerKey || force) && !timer.contains(document.activeElement?.closest('.tg input'))) {
+            timerKey = id;
+            const back = timer.contains(document.activeElement) ? document.activeElement.dataset.ht : '';
+            if (study && subject) B.paint(timer, subject.subject, corSegura(subject.color)); else { timer.removeAttribute('data-subject-color'); timer.style.removeProperty('--c'); timer.style.removeProperty('--f'); }
+            timer.classList.toggle('run', isRunning);
+            const word = isRunning ? 'Pausar' : seconds >= 5 && study ? 'Continuar' : 'Começar';
+            timer.innerHTML = `<div class="qg-row"><button type="button" class="hj-subject" data-ht="subject" title="${subject ? 'Trocar assunto' : 'Escolher matéria'}">${subject ? `${topic ? window.KingMaterias.topicIcon(subject, topic, 26) : B.icon(subject.subject, 26)}<span>${esc(topic?.nome || subject.subject)}</span>${B.ph('caret-down')}` : '<span>Escolher matéria</span>'}</button><span class="qg-sp"></span><button type="button" class="hj-mini" data-ht="eye" aria-pressed="${hidden}" aria-label="${hidden ? 'Mostrar o tempo' : 'Esconder o tempo'}" title="${hidden ? 'Mostrar o tempo' : 'Esconder o tempo'}">${B.ph(hidden ? 'eye-slash' : 'eye')}</button><button type="button" class="hj-mini" data-ht="full" aria-label="Abrir em tela cheia" title="Tela cheia">${B.ph('arrows-out')}</button></div>
+                <div class="qg-row hj-run"><span class="hj-count"><b class="hj-clock qg-n" role="timer"></b><small class="hj-left"></small></span>${can ? `<button type="button" class="hj-round" data-ht="end" aria-label="Concluir" title="Concluir">${B.ph('check')}</button>` : ''}<button type="button" class="hj-round main" data-ht="play" aria-label="${word}" title="${word}">${B.ph(isRunning ? 'pause' : 'play')}</button></div>
+                <div class="qg-bar"><i></i></div>${alarm ? '<button type="button" class="qg-btn light" data-ht="quiet">Silenciar alarme</button>' : `<div class="hj-times" role="group" aria-label="Tempo de estudo">${[0, 25, 50, 90].map(value => `<button type="button" class="qg-pill${target === value ? ' on' : ''}" data-tg="${value}" aria-pressed="${target === value}">${value ? `${value} min` : 'Livre'}</button>`).join('')}</div>`}`;
+            B.hydrate(timer);
+            if (back) timer.querySelector(`[data-ht="${back}"]`)?.focus();
+        }
+        const text = hidden ? '• • •' : [seconds / 3600, seconds / 60 % 60, seconds % 60].map(value => String(Math.floor(value)).padStart(2, '0')).join(':'), clock = timer.querySelector('.hj-clock');
+        if (clock && clock.textContent !== text) clock.textContent = text;
+        const left = timer.querySelector('.hj-left');
+        if (left) {
+            const rest = target * 60 - seconds, text = hidden ? '' : !target ? 'Tempo livre' : rest > 0 ? `Faltam ${rest < 60 ? `${rest} s` : hm(Math.ceil(rest / 60) * 60)}` : 'Tempo cumprido';
+            timer.querySelector('.qg-bar i').style.width = hidden || !target ? '0' : `${Math.min(100, seconds / target / 60 * 100)}%`;
+            if (left.textContent !== text) left.textContent = text;
+        }
+    }
+    timer.addEventListener('click', event => {
+        const action = event.target.closest('[data-ht]')?.dataset.ht, E = window.KingEstudo;
+        if (!action) return;
+        if (action === 'eye') window.alternarTempoEscondido();
+        if (action === 'full') E.openFocus();
+        if (action === 'subject') E.switchTopic();
+        if (action === 'quiet') stopAlarm();
+        if (action === 'play') E.play();
+        if (action === 'end') E.end();
+        E.render(true); drawTimer(true);
+    });
+    setInterval(() => { if (!document.hidden) drawTimer(); }, 500);
     function mark(id, changes) {
         const plan = planFor(iso());
         savePlan({ ...plan, itens: plan.itens.map(item => item.id === id ? { ...item, ...changes } : item) });
@@ -105,7 +146,8 @@
         const free = currentSeconds < 5 && !isRunning && !appData.pendingStudySession, block = item.blockId && blocksOf(iso()).find(entry => String(entry.id) === String(item.blockId));
         if (free && block) { window.KingSchedule.goCurrentWeek(); window.KingSchedule.startBlock(block.id); }
         else if (free) { document.getElementById('inputHours').value = Math.floor(item.min / 60); document.getElementById('inputMinutes').value = item.min % 60; document.getElementById('inputSeconds').value = 0; sincronizarTempo(); }
-        window.KingEstudo.study(subject.id, item.topicId, '', item.tipo);
+        window.KingEstudo.study(subject.id, item.topicId, '', item.tipo, true);
+        drawTimer(true); timer.scrollIntoView({ block: 'nearest' });
     }
 
     /* ---------- Fechar o dia ---------- */
@@ -167,7 +209,7 @@
         if (action === 'start') start();
         if (action === 'block') start(button.dataset.id);
         if (action === 'done') { const id = box.dataset.current; mark(id, { estado: 'feito' }); mostrarDesfazer('Marcado como feito.', () => mark(id, { estado: 'pendente' })); }
-        if (action === 'extra') window.KingEstudo.pick({ title: 'O que estudar agora', whole: true }, next => { window.KingEstudo.study(next.subjectId, next.topicId, next.itemId, 'teoria'); });
+        if (action === 'extra') window.KingEstudo.pick({ title: 'O que estudar agora', whole: true }, next => { window.KingEstudo.study(next.subjectId, next.topicId, next.itemId, 'teoria', true); drawTimer(true); });
         if (action === 'review') window.KingRevisoes.start();
         if (action === 'insight') window.KingRevisoes.mini(insight.subjectId, insight.topicId);
         if (action === 'close') closeDay();

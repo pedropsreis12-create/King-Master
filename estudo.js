@@ -75,16 +75,32 @@
     let wasFocused = null, painted = '';
     function openFocus() { if (!focus.hidden) return; wasFocused = document.activeElement; focus.hidden = false; document.documentElement.classList.add('fc-open'); render(true); $('playPauseBtn').focus(); }
     function closeFocus() { if (focus.hidden) return; focus.hidden = true; document.documentElement.classList.remove('fc-open'); wasFocused?.focus?.(); window.KingHoje?.render?.(); }
+    /* Texto que muda a cada segundo: sem refazer botões. */
+    function tick() {
+        const target = targetMinutes() * 60, rest = Math.ceil(target - currentSeconds), today = todaySeconds() + (currentMode === 'estudo' ? Math.floor(currentSeconds) : 0) + parts().reduce((n, p) => n + p.seconds, 0);
+        const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+        focus.classList.toggle('run', isRunning);
+        focus.toggleAttribute('data-free', !target);
+        set('fcState', isRunning ? 'Estudando' : currentSeconds >= 5 ? 'Pausado' : 'Pronto para começar');
+        set('fcLeft', !target ? 'Tempo livre' : rest <= 0 ? 'Tempo cumprido' : `Faltam ${rest < 60 ? `${rest} s` : hm(Math.ceil(rest / 60) * 60)}${isRunning ? ` · termina às ${new Date(Date.now() + rest * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}`);
+        set('fcToday', `${hm(today)} de ${hm(goal()).replace('h00', 'h')}`);
+        $('fcTodayBar').style.width = `${Math.min(100, today / goal() * 100)}%`;
+    }
     function render(force) {
+        tick();
         const { subject, topic } = current(), seg = segment(), item = itemOf(topic, seg.itemId), list = parts();
         const key = JSON.stringify([subject?.id, topic?.id, item?.id, seg.tipo, currentMode, isRunning, list.length, currentSeconds >= 5, $('inputHours').value, $('inputMinutes').value]);
         if (key === painted && !force) return;
         painted = key;
         focus.dataset.mode = currentMode;
         B.paint(focus, subject?.subject || '', subject ? corSegura(subject.color) : '');
-        $('fcTopic').innerHTML = subject ? `${topic ? M.topicIcon(subject, topic, 74) : B.icon(subject.subject, 74)}<span class="fc-title">${esc(item?.nome || topic?.nome || subject.subject)}</span><small>${esc(item ? `${subject.subject}, ${topic.nome}` : topic ? subject.subject : 'Sem conteúdo específico')}</small>` : '<span class="fc-title">Escolha o assunto</span><small>O tempo vai para a matéria certa.</small>';
-        $('fcTypes').innerHTML = Object.entries(Core.TYPES).map(([id, label]) => `<button type="button" class="qg-pill${seg.tipo === id ? ' on' : ''}" data-fc-type="${id}" aria-pressed="${seg.tipo === id}">${label}</button>`).join('');
+        $('fcTopic').innerHTML = subject ? `${topic ? M.topicIcon(subject, topic, 52) : B.icon(subject.subject, 52)}<span><span class="fc-title">${esc(item?.nome || topic?.nome || subject.subject)}</span><small>${esc(item ? `${subject.subject}, ${topic.nome}` : topic ? subject.subject : 'Sem conteúdo específico')}</small></span>` : '<span><span class="fc-title">Escolha o assunto</span><small>O tempo vai para a matéria certa.</small></span>';
+        $('fcTypes').innerHTML = Object.entries(Core.TYPES).map(([id, label]) => `<button type="button" class="${seg.tipo === id ? 'on' : ''}" data-fc-type="${id}" aria-pressed="${seg.tipo === id}">${label}</button>`).join('');
         $('fcAlarm').innerHTML = goalHtml();
+        const items = topic && currentMode === 'estudo' ? Core.items(topic) : [], scroll = $('fcItems').querySelector('.fc-items')?.scrollTop || 0;
+        $('fcItems').hidden = !items.length;
+        $('fcItems').innerHTML = items.length ? `<h3>O que você está estudando</h3><div class="fc-items">${items.map(entry => `<button type="button" class="${entry === item || entry.id === item?.id ? 'on' : ''}" data-fc-item="${esc(entry.id)}" aria-pressed="${entry.id === item?.id}"><span>${esc(entry.nome)}</span>${entry.feito ? `<span data-ph="check-circle" title="Já estudado"></span>` : ''}</button>`).join('')}</div>` : '';
+        if (items.length) $('fcItems').lastElementChild.scrollTop = scroll;
         $('fcParts').textContent = list.length ? `${list.length} ${list.length === 1 ? 'trecho guardado' : 'trechos guardados'}: ${hm(list.reduce((n, p) => n + p.seconds, 0))}` : '';
         $('fcSwitch').hidden = currentMode !== 'estudo';
         $('fcSwitch').querySelector('b').textContent = subject ? 'Trocar assunto' : 'Escolher assunto';
@@ -264,6 +280,14 @@
         if ('fcClose' in data) closeFocus();
     });
     $('fcSwitch').addEventListener('click', switchTopic);
+    $('fcItems').addEventListener('click', event => {
+        const id = event.target.closest('[data-fc-item]')?.dataset.fcItem, seg = segment();
+        if (!id || String(seg.itemId) === id) return;
+        // Sem assunto escolhido, o tempo já contado vai para ele; trocando de assunto, o trecho anterior fica guardado.
+        if (seg.itemId) cut();
+        setSegment(subjectId(), seg.topicId, id);
+        $('fcItems').querySelector('.on')?.focus();
+    });
     $('fcDrop').addEventListener('click', drop);
     $('endSessionBtnDash').addEventListener('click', end);
     $('playPauseBtn').addEventListener('click', () => setTimeout(render, 0));

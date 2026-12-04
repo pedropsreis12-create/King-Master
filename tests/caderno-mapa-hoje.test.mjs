@@ -26,8 +26,9 @@ test('caderno: excluir compara pelo id, nunca pelo objeto, que é refeito a cada
     assert.ok(!js.includes('filter(entry => entry !== item)'));
     assert.match(js, /data-question/);
 });
-test('hoje: sem cronômetro repetido; o botão flutuante fica', () => {
+test('hoje: mini cronômetro espelha o único do site, sem repetir ids', () => {
     const js = read('hoje.js');
-    assert.doesNotMatch(js + read('hoje.css'), /hj-timer/);
+    assert.match(js, /hj-timer/);
+    assert.match(js, /hj-first/);
     assert.doesNotMatch(js, /id="(timeDisplay|playPauseBtn)"/);
 });

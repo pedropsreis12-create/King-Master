@@ -56,7 +56,6 @@ function guardar(disc, fonte, ref, sub, dif, prova, ano, img) {
 const DIF = { 'Fácil': 1, 'Médio': 2, 'Difícil': 3 };
 
 // ----- ENEM -----
-const AREA_API = { linguagens: 'linguagens', 'ciencias-humanas': 'humanas', 'ciencias-natureza': 'natureza', matematica: 'matematica' };
 const PADRAO = { linguagens: 'portugues', humanas: 'historia', natureza: 'biologia', matematica: 'matematica' };
 const exames = await json('https://api.enem.dev/v1/exams');
 let totalEnem = 0;
@@ -79,7 +78,8 @@ for (const exame of exames) {
         return [...todas.values()];
     });
     for (const q of questoes) {
-        const area = AREA_API[q.discipline];
+        // A área vem da posição na prova: a da api.enem.dev está errada em algumas questões.
+        const area = A.areaEnem(ano, q.index);
         if (!area) continue;
         let disc;
         if (area === 'linguagens' && q.language) disc = q.language === 'ingles' ? 'ingles' : 'espanhol';

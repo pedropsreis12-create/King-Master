@@ -428,6 +428,14 @@
         }
     }
     const contar = (texto, re) => re ? (texto.match(re) || []).length : 0;
+    // Área de uma questão do ENEM pela posição na prova (a área que vem da fonte às vezes está errada).
+    // Até 2016: Humanas, Natureza, Linguagens, Matemática; em 2009 Natureza vem antes de Humanas; de 2017 em diante: Linguagens, Humanas, Natureza, Matemática.
+    function areaEnem(ano, numero) {
+        const n = Number(numero), bloco = Math.ceil(n / 45) - 1;
+        if (!Number.isInteger(n) || n < 1 || n > 180) return '';
+        const ordem = Number(ano) >= 2017 ? ['linguagens', 'humanas', 'natureza', 'matematica'] : Number(ano) === 2009 ? ['natureza', 'humanas', 'linguagens', 'matematica'] : ['humanas', 'natureza', 'linguagens', 'matematica'];
+        return ordem[bloco];
+    }
     const discDaArea = area => Object.keys(DISCIPLINAS).filter(d => DISCIPLINAS[d].area === area);
 
     // Melhor subtema de uma disciplina para um texto. Devolve "tema.sub" ou "".
@@ -472,5 +480,5 @@
     const nomeSub = (disc, chave) => { const [t, s] = String(chave || '').split('.'); return DISCIPLINAS[disc]?.temas[t]?.subs[s]?.[0] || ''; };
     const nomeTema = (disc, chave) => DISCIPLINAS[disc]?.temas[String(chave || '').split('.')[0]]?.nome || '';
 
-    raiz.KingQuestoesAssuntos = Object.freeze({ DISCIPLINAS, norm, subtema, disciplina, discDaArea, nomeSub, nomeTema });
+    raiz.KingQuestoesAssuntos = Object.freeze({ DISCIPLINAS, norm, subtema, disciplina, discDaArea, areaEnem, nomeSub, nomeTema });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -73,6 +73,15 @@
         return writes.length;
     }
 
+    /* Cópia de antes de uma mudança grande (ex.: limpeza dos conteúdos): nunca é apagada pela rotação. */
+    async function marco(reason) {
+        const data = currentData();
+        if (!data) return null;
+        const account = String(data.accountUid || ''), now = Date.now(), id = `marco:${account}:${now}`;
+        await tx('readwrite', store => store.put({ id, kind: 'marco', day: dayKey(now), account, reason, createdAt: now, summary: summary(data), data: JSON.parse(JSON.stringify(data)) }));
+        return id;
+    }
+
     async function prune(account) {
         const list = (await all()).filter(item => item.account === account);
         const extra = kind => list.filter(item => item.kind === kind).sort((a, b) => b.createdAt - a.createdAt).slice(kind === 'daily' ? DAILY_KEEP : RECENT_KEEP);
@@ -184,5 +193,5 @@
     window.addEventListener('king-master-auth-ready', schedule);
     window.addEventListener('king-master-auth-ready', agendarRecuperacao);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true }); else mount();
-    window.KingAutoBackup = Object.freeze({ snapshot, list, restore, render: renderPanel, sessoesApagadas, recuperarSessoes });
+    window.KingAutoBackup = Object.freeze({ marco, snapshot, list, restore, render: renderPanel, sessoesApagadas, recuperarSessoes });
 })();

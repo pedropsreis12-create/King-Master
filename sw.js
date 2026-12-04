@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261203-v23';
+const CACHE_VERSION = 'king-master-20261203-v24';
 const APP_SHELL = [
     './',
     './index.html',
@@ -57,6 +57,8 @@ const APP_SHELL = [
     './subject-lab.js',
     './syllabus-pdf.js',
     './academic-context.js',
+    './limpeza-conteudos-core.js',
+    './limpeza-conteudos.js',
     './ai-assistant.js',
     './flashcards.js',
     './mock-exams.js',

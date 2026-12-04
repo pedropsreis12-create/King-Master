@@ -1395,7 +1395,7 @@ function restoreTimerSession() {
                 timerInterval = setInterval(tickTimer, 500);
                 playPauseBtn.innerHTML = '&#10074;&#10074;';
                 const target = getTargetSeconds();
-                if (currentMode === 'estudo' && target > 0 && currentSeconds >= target && !alarmTriggered) {
+                if (currentMode === 'estudo' && target > 0 && segundosDoBloco() >= target && !alarmTriggered) {
                     alarmTriggered = true;
                     triggerAlarm();
                     notificarMetaTimer();
@@ -1413,18 +1413,28 @@ function restoreTimerSession() {
     renderizarAvisoSessaoPendente();
 }
 
+/* Relógio do bloco: trocar Teoria/Questões/Revisão ou o assunto guarda o trecho (cada um com seu tipo),
+   mas o relógio visível, a meta e o "Faltam" contam o bloco inteiro: trechos guardados + o que está correndo. */
+function segundosGuardadosDoBloco() {
+    const grupo = appData.studySegment?.grupo;
+    if (currentMode !== 'estudo' || !grupo) return 0;
+    return (appData.pendingStudySessions || []).filter(sessao => sessao.grupo === grupo).reduce((total, sessao) => total + (Number(sessao.seconds) || 0), 0);
+}
+function segundosDoBloco() { return currentMode === 'estudo' ? Math.max(0, currentSeconds) + segundosGuardadosDoBloco() : currentSeconds; }
+
 function updateProgress() {
     if(!timeDisplay) return;
     if (currentSeconds < 0) currentSeconds = 0;
-    timeDisplay.textContent = formatHistoryTime(currentSeconds);
+    const bloco = segundosDoBloco();
+    timeDisplay.textContent = formatHistoryTime(bloco);
     const target = getTargetSeconds();
-    let pct = target > 0 ? (currentMode === 'estudo' ? currentSeconds / target : (target - currentSeconds) / target) : (currentMode === 'estudo' ? 0 : 1);
+    let pct = target > 0 ? (currentMode === 'estudo' ? bloco / target : (target - currentSeconds) / target) : (currentMode === 'estudo' ? 0 : 1);
     if(progressRing) progressRing.style.strokeDashoffset = currentMode === 'estudo' ? circ - (Math.max(0, Math.min(1, pct)) * circ) : (circ - (Math.max(0, Math.min(1, pct)) * circ));
     
     if (isRunning) {
         const icone = currentMode === 'estudo' ? '⏱️' : '☕';
         // Com o tempo escondido, a aba do navegador também não mostra quanto falta.
-        document.title = (typeof window !== "undefined" && window.kingTempoEscondido === true) ? `${icone} ${currentMode === 'estudo' ? 'Estudando' : 'Descansando'} - King Master` : `${icone} ${formatHistoryTime(currentSeconds)} - King Master`;
+        document.title = (typeof window !== "undefined" && window.kingTempoEscondido === true) ? `${icone} ${currentMode === 'estudo' ? 'Estudando' : 'Descansando'} - King Master` : `${icone} ${formatHistoryTime(segundosDoBloco())} - King Master`;
     } else {
         document.title = "King Master";
     }
@@ -1869,12 +1879,12 @@ function toggleTimer() {
         
         lastTickTime = Date.now(); 
         
-        alarmTriggered = (target > 0 && currentSeconds >= target); 
+        alarmTriggered = (target > 0 && segundosDoBloco() >= target); 
         
         timerInterval = setInterval(tickTimer, 500);
         playPauseBtn.innerHTML = '&#10074;&#10074;';
         isRunning = true;
-        if (currentMode === 'estudo' && target > currentSeconds) prepararAvisoMetaTimer(target - currentSeconds);
+        if (currentMode === 'estudo' && target > segundosDoBloco()) prepararAvisoMetaTimer(target - segundosDoBloco());
         lastTimerCloudSave = Date.now();
         saveAppData();
         updateProgress();
@@ -1897,7 +1907,7 @@ function tickTimer() {
                     
                     updateProgress();
                     
-                    if (target > 0 && currentSeconds >= target && !alarmTriggered) { 
+                    if (target > 0 && segundosDoBloco() >= target && !alarmTriggered) { 
                         alarmTriggered = true; 
                         document.title = "⏰ META ATINGIDA! - King Master";
                         triggerAlarm(); 

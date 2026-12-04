@@ -59,7 +59,7 @@
     /* ---------- tempo que o aluno quer estudar ---------- */
     const targetMinutes = () => Number($('inputHours').value) * 60 + Number($('inputMinutes').value);
     function setTarget(value) {
-        const minutes = Math.max(0, Math.min(720, Math.floor(Number(value) || 0))), left = minutes * 60 - currentSeconds;
+        const minutes = Math.max(0, Math.min(720, Math.floor(Number(value) || 0))), left = minutes * 60 - segundosDoBloco();
         $('inputHours').value = Math.floor(minutes / 60); $('inputMinutes').value = minutes % 60; $('inputSeconds').value = 0;
         if ($('timerGoalActions').classList.contains('active')) stopAlarm();
         // Meta nova já passada não toca na hora; meta à frente volta a avisar.
@@ -77,14 +77,27 @@
     function closeFocus() { if (focus.hidden) return; focus.hidden = true; document.documentElement.classList.remove('fc-open'); wasFocused?.focus?.(); window.KingHoje?.render?.(); }
     /* Texto que muda a cada segundo: sem refazer botões. */
     function tick() {
-        const target = targetMinutes() * 60, rest = Math.ceil(target - currentSeconds), today = todaySeconds() + (currentMode === 'estudo' ? Math.floor(currentSeconds) : 0) + parts().reduce((n, p) => n + p.seconds, 0);
+        const target = targetMinutes() * 60, rest = Math.ceil(target - segundosDoBloco()), today = todaySeconds() + (currentMode === 'estudo' ? Math.floor(currentSeconds) : 0) + parts().reduce((n, p) => n + p.seconds, 0);
         const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
         focus.classList.toggle('run', isRunning);
         focus.toggleAttribute('data-free', !target);
         set('fcState', isRunning ? 'Estudando' : currentSeconds >= 5 ? 'Pausado' : 'Pronto para começar');
         set('fcLeft', !target ? 'Tempo livre' : rest <= 0 ? 'Tempo cumprido' : `Faltam ${rest < 60 ? `${rest} s` : hm(Math.ceil(rest / 60) * 60)}${isRunning ? ` · termina às ${new Date(Date.now() + rest * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}`);
+        set('fcSplit', splitText());
         set('fcToday', `${hm(today)} de ${hm(goal()).replace('h00', 'h')}`);
         $('fcTodayBar').style.width = `${Math.min(100, today / goal() * 100)}%`;
+    }
+    /* "Teoria 11min · Questões 4min": trechos guardados do bloco + o que está correndo agora. */
+    function splitByType() {
+        const out = {};
+        for (const p of parts()) { const tipo = Core.TYPES[p.tipoEstudo] ? p.tipoEstudo : 'teoria'; out[tipo] = (out[tipo] || 0) + (Number(p.seconds) || 0); }
+        if (currentMode === 'estudo' && currentSeconds > 0) out[segment().tipo] = (out[segment().tipo] || 0) + Math.floor(currentSeconds);
+        return out;
+    }
+    const minutos = seconds => seconds < 60 ? `${Math.floor(seconds)}s` : hm(Math.floor(seconds / 60) * 60).replace(/^0h/, '');
+    function splitText() {
+        const out = splitByType(), tipos = Object.keys(Core.TYPES).filter(tipo => out[tipo] >= 1);
+        return tipos.length > 1 ? tipos.map(tipo => `${Core.TYPES[tipo]} ${minutos(out[tipo])}`).join(' · ') : '';
     }
     function render(force) {
         tick();
@@ -123,7 +136,8 @@
         seg.grupo ||= UI.uid('grupo');
         appData.pendingStudySessions = [...queue(), { id: `sessao-${now}-${Math.random().toString(36).slice(2, 8)}`, seconds, ...trechoDeEstudoAtual(), subjectId: subjectId(), origem: 'troca-assunto', createdAt: now, grupo: seg.grupo, scheduleWeekKey: '', scheduleBlockId: '', scheduleCreditNeeded: false, holdsTimer: false, deferredAt: now }];
         appData.pendingStudySession = appData.pendingStudySessions[0];
-        currentSeconds = 0; alarmTriggered = false; lastTickTime = now;
+        // O trecho vai para a fila, mas o relógio visível continua no total do bloco (segundosDoBloco).
+        currentSeconds = 0; lastTickTime = now;
         updateProgress(); renderizarAvisoSessaoPendente();
     }
     const switchTopic = () => pick({ title: subjectId() ? 'Trocar assunto' : undefined, start: subjectId() }, next => {
@@ -293,6 +307,6 @@
     $('playPauseBtn').addEventListener('click', () => setTimeout(render, 0));
     focus.addEventListener('keydown', event => { if (event.key === 'Escape' && !document.querySelector('.king-modal')) closeFocus(); });
     setInterval(() => { if (currentMode !== 'estudo') setMode('estudo'); if (!document.hidden && !focus.hidden && !focus.contains(document.activeElement?.closest('.tg input'))) render(); }, 1000);
-    window.KingEstudo = { goalHtml, targetMinutes, setTarget, pick, start, study, play, manual, finish, end, openFocus, closeFocus, switchTopic, setSegment, segment, render, goal, todaySeconds, itemOf };
+    window.KingEstudo = { splitByType, splitText, goalHtml, targetMinutes, setTarget, pick, start, study, play, manual, finish, end, openFocus, closeFocus, switchTopic, setSegment, segment, render, goal, todaySeconds, itemOf };
     render(true); updateProgress();
 })();

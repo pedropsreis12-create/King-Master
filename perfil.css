@@ -89,6 +89,5 @@
 .pf-ach .qg-ring [data-ph] { font-size: 22px; }
 #historico .dp-details > .evolution-heatmap, #historico .dp-details > .evolution-annual { margin: 0; padding: 22px 0; border: 0; border-bottom: 1px solid var(--border-color); border-radius: 0; background: none; box-shadow: none; }
 .dp-details .section-list-heading .workspace-kicker { display: none; }
-.dp-details .history-toolbar { margin-top: 20px; }
 .settings-panel .ks-group small { font-size: .84rem; }
 .settings-panel .ks-group strong { font-size: .95rem; }

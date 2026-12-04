@@ -813,6 +813,54 @@ function soltarBlocoDaSessao(sessao) {
     return () => mudancas.forEach(([alvo, antes]) => Object.assign(alvo, antes));
 }
 
+// Sem nenhuma outra sessão do conteúdo, a revisão que nasceu dela (e ainda não foi respondida) sai junto. Devolve como desfazer.
+function soltarRevisoesDasSessoes(sessoes) {
+    const antes = appData.revisoesItems, trilhas = [], saem = new Set();
+    const mesmo = (a, b) => normalizarRevisaoTexto(a) === normalizarRevisaoTexto(b);
+    for (const sessao of sessoes) {
+        const restante = appData.historyItems.some(item => sessao.topicId ? String(item.topicId || '') === String(sessao.topicId) : mesmo(item.materia, sessao.materia) && mesmo(item.assunto, sessao.assunto));
+        if (restante || !(sessao.topicId || sessao.assunto)) continue;
+        const minhas = antes.filter(item => revisaoEstaAtiva(item) && !item.respostas?.length && /^(trilha|sessao)/.test(item.origem || '')
+            && (sessao.topicId && item.topicId ? String(item.topicId) === String(sessao.topicId) : mesmo(item.materia, sessao.materia) && mesmo(item.assunto, sessao.assunto)));
+        const topico = sessao.topicId && window.KingTopicCore?.findById(appData, sessao.topicId)?.topic;
+        const etapas = topico?.trilha?.etapas || [], respondida = etapas.some(etapa => etapa.status === 'concluida' || Number(etapa.tentativasFracas) > 0);
+        if (topico?.trilha && !respondida) { trilhas.push([topico, topico.trilha]); topico.trilha = null; }
+        minhas.filter(item => item.origem !== 'trilha' || !respondida).forEach(item => saem.add(item.id));
+    }
+    const tiradas = antes.filter(item => saem.has(item.id));
+    appData.revisoesItems = antes.filter(item => !saem.has(item.id));
+    return () => {
+        const ids = new Set(appData.revisoesItems.map(item => item.id));
+        appData.revisoesItems.push(...tiradas.filter(item => !ids.has(item.id)));
+        trilhas.forEach(([topico, trilha]) => { const atual = window.KingTopicCore.findById(appData, topico.id)?.topic; if (atual && !atual.trilha) atual.trilha = trilha; });
+    };
+}
+
+// Apaga sessões do histórico e tudo que dependia só delas. Dá para desfazer.
+function apagarSessoes(ids = []) {
+    const alvo = new Set(ids.map(String)), sessoes = appData.historyItems.filter(item => alvo.has(String(item.id)));
+    if (!sessoes.length) return;
+    sessoes.forEach(sessao => ajustarQuestoesDaSessao(sessao, -1));
+    const blocos = sessoes.map(soltarBlocoDaSessao);
+    appData.historyItems = appData.historyItems.filter(item => !alvo.has(String(item.id)));
+    appData.deletedSessionIds = [...(appData.deletedSessionIds || []).filter(x => !alvo.has(String(x))), ...alvo].slice(-500);
+    const devolverRevisoes = soltarRevisoesDasSessoes(sessoes);
+    const atualizar = () => { window.KingSchedule?.reconcile?.(); renderizarHistorico(); renderizarCiclo(); renderizarRevisoes(); window.KingMaterias?.render(); window.KingDesempenho?.render(); window.KingHoje?.render?.(); atualizarIndicadoresNavegacao(); };
+    saveAppData(); atualizar();
+    mostrarDesfazer(sessoes.length === 1 ? `Sessão apagada: menos ${formatShortTime(Number(sessoes[0].tempoSegundos) || 0)}.` : `${sessoes.length} sessões apagadas.`, () => {
+        appData.deletedSessionIds = (appData.deletedSessionIds || []).filter(x => !alvo.has(String(x)));
+        sessoes.forEach(sessao => ajustarQuestoesDaSessao(sessao, 1));
+        [...blocos].reverse().forEach(devolver => devolver());
+        devolverRevisoes();
+        devolverSessoesAoHistorico(sessoes); atualizar();
+    });
+}
+function apagarDiaDoHistorico(chave) {
+    const sessoes = appData.historyItems.filter(item => (dataHistoricoISO(item) || item.dataChave || 'sem-data') === chave);
+    const total = formatShortTime(sessoes.reduce((n, item) => n + (Number(item.tempoSegundos) || 0), 0));
+    abrirModalDeletar('history', sessoes.map(item => item.id), 'Apagar este dia?', `${pluralizar(sessoes.length, 'sessão será apagada', 'sessões serão apagadas')}, com ${total} no total.`);
+}
+
 // Totais de tempo sempre recalculados a partir das sessões, nunca guardados à parte.
 function recalcularTotaisEstudo() {
     if (!window.KingStudyTotals) return;
@@ -886,25 +934,7 @@ function confirmarDelecao() {
     if (tipo === 'personalSpace' || tipo === 'personalItem' || tipo === 'personalNote') {
         window.KingPersonalDevelopment?.confirmDelete?.(tipo, id);
     }
-    else if (tipo === 'history') { 
-        const sessaoApagada = appData.historyItems.find(i => i.id === id);
-        if (!sessaoApagada) return;
-        ajustarQuestoesDaSessao(sessaoApagada, -1);
-        const devolverBloco = soltarBlocoDaSessao(sessaoApagada);
-        appData.historyItems = appData.historyItems.filter(i => i.id !== id);
-        appData.deletedSessionIds = [...(appData.deletedSessionIds || []).filter(x => x !== String(id)), String(id)].slice(-500);
-        saveAppData();
-        window.KingSchedule?.reconcile?.();
-        renderizarHistorico(); renderizarCiclo(); window.KingMaterias?.render();
-        mostrarDesfazer('Sessão apagada. Os totais foram atualizados.', () => {
-            appData.deletedSessionIds = (appData.deletedSessionIds || []).filter(x => x !== String(id));
-            ajustarQuestoesDaSessao(sessaoApagada, 1);
-            devolverBloco();
-            devolverSessoesAoHistorico([sessaoApagada]);
-            window.KingSchedule?.reconcile?.();
-            renderizarCiclo(); window.KingMaterias?.render();
-        });
-    }
+    else if (tipo === 'history') apagarSessoes([].concat(id));
     else if (tipo === 'agenda') { 
         appData.agendaItems = appData.agendaItems.filter(i => i.id !== id); 
         saveAppData(); 
@@ -2049,7 +2079,7 @@ function obterNivelDominioTopico(topico) {
     return 0;
 }
 
-function abrirModalEditarHistorico(id) { const h = appData.historyItems.find(i => i.id === id); if(h) { document.getElementById('histEditId').value = h.id; document.getElementById('histSubject').value = h.materia; document.getElementById('histComment').value = h.comentario || ''; document.getElementById('editHistoryModal').classList.add('active'); } }
+function abrirModalEditarHistorico(id) { const h = appData.historyItems.find(i => i.id === id); if(h) { document.getElementById('histEditId').value = h.id; document.getElementById('histSubject').value = h.materia; document.getElementById('histComment').value = h.comentario || ''; const min = document.getElementById('histMinutes'); min.value = Math.max(1, Math.round((Number(h.tempoSegundos) || 0) / 60)); min.dataset.antes = min.value; min.closest('.cycle-form-group').hidden = Boolean(h.registroRapido); document.getElementById('editHistoryModal').classList.add('active'); } }
 // Ao trocar a matéria, o tempo sai da antiga e entra na nova em todas as telas.
 function trocarMateriaDaSessao(sessao, nome) {
     if (!nome || normalizarRevisaoTexto(nome) === normalizarRevisaoTexto(sessao.materia)) return;
@@ -2059,9 +2089,11 @@ function trocarMateriaDaSessao(sessao, nome) {
     delete sessao.topicId; delete sessao.itemId;
     ajustarQuestoesDaSessao(sessao, 1);
 }
-function salvarEdicaoHistorico(e) { e.preventDefault(); const idx = appData.historyItems.findIndex(h => h.id === parseInt(document.getElementById('histEditId').value)); if(idx > -1) { trocarMateriaDaSessao(appData.historyItems[idx], document.getElementById('histSubject').value.trim()); appData.historyItems[idx].comentario = document.getElementById('histComment').value; saveAppData(); renderizarHistorico(); fecharModal('editHistoryModal'); showToast('✏️ Histórico atualizado!'); } }
+function salvarEdicaoHistorico(e) { e.preventDefault(); const idx = appData.historyItems.findIndex(h => h.id === parseInt(document.getElementById('histEditId').value)); if(idx > -1) { trocarMateriaDaSessao(appData.historyItems[idx], document.getElementById('histSubject').value.trim()); appData.historyItems[idx].comentario = document.getElementById('histComment').value; const min = document.getElementById('histMinutes'); if (!appData.historyItems[idx].registroRapido && min.value !== min.dataset.antes) appData.historyItems[idx].tempoSegundos = Math.max(1, Math.min(1080, Math.round(Number(min.value) || 1))) * 60; saveAppData(); renderizarHistorico(); renderizarCiclo(); window.KingMaterias?.render(); window.KingDesempenho?.render(); fecharModal('editHistoryModal'); showToast('✏️ Histórico atualizado!'); } }
 
+let historicoVisivel = 30;
 function filtrarHistorico(alteracao = {}) {
+    historicoVisivel = 30;
     filtroHistoricoAtual = { ...filtroHistoricoAtual, ...alteracao };
     document.querySelectorAll('[data-history-period]').forEach(botao => botao.setAttribute('aria-pressed', String(botao.dataset.historyPeriod === filtroHistoricoAtual.periodo)));
     renderizarHistorico();
@@ -2091,22 +2123,23 @@ function renderizarHistorico() {
         return;
     }
     const grupos = {};
-    itens.forEach(item => {
+    itens.slice(0, historicoVisivel).forEach(item => {
         const chave = dataHistoricoISO(item) || item.dataChave || 'sem-data';
         if (!grupos[chave]) grupos[chave] = { itens: [], total: 0 };
         grupos[chave].itens.push(item);
         grupos[chave].total += Number(item.tempoSegundos) || 0;
     });
     const { icon, ph, hydrate } = window.KingBase;
+    const corDe = sessao => { const materia = appData.cycleItems.find(item => String(item.id) === String(sessao.subjectId || '')) || appData.cycleItems.find(item => normalizarRevisaoTexto(item.subject) === normalizarRevisaoTexto(sessao.materia)); return materia ? window.KingMaterias.color(materia) : 'data-subject-color="outra"'; };
     cont.innerHTML = Object.entries(grupos).map(([chave, grupo]) => {
         const data = dataISOParaLocal(chave);
         const titulo = data ? data.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Sem data';
-        return `<h3 class="dp-day"><span>${titulo}</span><small>${formatShortTime(grupo.total)}</small></h3>${grupo.itens.map(sessao => {
+        return `<h3 class="dp-day"><span>${titulo}</span><small>${formatShortTime(grupo.total)}</small><button type="button" class="qs-link" onclick="apagarDiaDoHistorico('${chave}')">Apagar dia</button></h3>${grupo.itens.map(sessao => {
             const materia = escaparRevisaoHtml(sessao.materia || 'Sem matéria');
             const atividade = sessao.registroRapido ? 'Registro rápido' : ({ simulado: 'Simulado', redacao: 'Redação' }[sessao.atividade] || ({ questoes: 'Questões', revisao: 'Revisão' }[sessao.tipoEstudo] || 'Estudo'));
-            return `<article class="dp-session" data-subject-color="${window.KingBase.key(sessao.materia) || 'outra'}">${icon(sessao.materia, 34)}<div><b>${escaparRevisaoHtml(sessao.assunto || 'Sessão livre')}</b><small>${materia} · ${atividade}${sessao.questoes ? ` · ${Number(sessao.acertos) || 0} de ${Number(sessao.questoes)} certas` : ''}</small>${sessao.comentario ? `<p>${escaparRevisaoHtml(sessao.comentario)}</p>` : ''}</div><strong>${sessao.registroRapido ? '' : formatShortTime(Number(sessao.tempoSegundos) || 0)}</strong><button type="button" class="qg-pill" onclick="abrirModalEditarHistorico(${Number(sessao.id)})" aria-label="Editar sessão de ${materia}">${ph('pencil-simple')}</button><button type="button" class="qg-pill" onclick="abrirModalDeletar('history', ${Number(sessao.id)}, 'Excluir registro?', 'A sessão será removida do histórico.')" aria-label="Excluir sessão de ${materia}">${ph('trash')}</button></article>`;
+            return `<article class="dp-session" ${corDe(sessao)}>${icon(sessao.materia, 34)}<div><b>${escaparRevisaoHtml(sessao.assunto || 'Sessão livre')}</b><small>${materia} · ${atividade}${sessao.questoes ? ` · ${Number(sessao.acertos) || 0} de ${Number(sessao.questoes)} certas` : ''}</small>${sessao.comentario ? `<p>${escaparRevisaoHtml(sessao.comentario)}</p>` : ''}</div><strong>${sessao.registroRapido ? '' : formatShortTime(Number(sessao.tempoSegundos) || 0)}</strong><button type="button" class="qg-pill" onclick="abrirModalEditarHistorico(${Number(sessao.id)})" aria-label="Editar sessão de ${materia}">${ph('pencil-simple')}</button><button type="button" class="qg-pill" onclick="abrirModalDeletar('history', ${Number(sessao.id)}, 'Excluir registro?', 'O tempo sai dos totais e dos gráficos. Dá para desfazer logo depois.')" aria-label="Excluir sessão de ${materia}">${ph('trash')}</button></article>`;
         }).join('')}`;
-    }).join('');
+    }).join('') + (itens.length > historicoVisivel ? `<button type="button" class="qg-btn light dp-more" onclick="historicoVisivel += 30; renderizarHistorico()">Ver mais</button>` : '');
     hydrate(cont);
 }
 
@@ -2612,7 +2645,7 @@ async function salvarRevisao(e) {
     }
 }
 
-function marcarRevisaoDominada(id) {
+function marcarRevisaoDominada(id, quieto = false) {
     const item = appData.revisoesItems.find(revisao => revisao.id === Number(id));
     if (!item || item.dominadoEm) return;
     const agora = Date.now();
@@ -2639,18 +2672,18 @@ function marcarRevisaoDominada(id) {
     item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: 'dominado', em: agora }].slice(-20);
     saveAppData();
     renderizarRevisoes();
-    showToast('Assunto dominado. Ele não será agendado para novas revisões.');
+    if (!quieto) showToast('Assunto dominado. Ele não será agendado para novas revisões.');
 }
 
 function adiarRevisao(id, dias = 1) {
     const item = appData.revisoesItems.find(revisao => revisao.id === Number(id));
     if (!item) return;
     const hoje = dataISOParaLocal(dataLocalISO());
-    const atual = dataISOParaLocal(item.dataAlvo);
+    const atual = dataISOParaLocal(window.KingRevisoes?.dueOf?.(item) || item.dataAlvo);
     const base = atual && atual > hoje ? atual : hoje;
     item.dataAlvo = dataRevisaoComDias(Math.max(1, Number(dias) || 1), base);
     if (item.origem === 'trilha') window.KingReviewTrailCore?.reschedule(encontrarAssuntoDaTrilha(item)?.topic, item.dataAlvo);
-    item.status = 'pendente';
+    if (item.status !== 'fraco') item.status = 'pendente';
     item.atualizadoEm = Date.now();
     item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: 'adiada', dias: Number(dias) || 1, em: Date.now(), dataAlvo: item.dataAlvo }].slice(-20);
     saveAppData(); renderizarRevisoes();
@@ -2805,8 +2838,10 @@ function definirDataRevisaoFechamento(id, dias) {
     const item = appData.revisoesItems.find(revisao => revisao.id === Number(id));
     if (!item) return;
     item.dataAlvo = dataRevisaoComDias(Number(dias) || 0);
+    if (item.origem === 'trilha') window.KingReviewTrailCore?.reschedule(encontrarAssuntoDaTrilha(item)?.topic, item.dataAlvo);
     item.status = 'pendente';
     item.atualizadoEm = Date.now();
+    item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: 'reagendada', em: Date.now(), dataAlvo: item.dataAlvo }].slice(-20);
     saveAppData();
     renderizarRevisoes();
     const dataDoFechamento = document.getElementById('scheduleDayCloseReviews')?.dataset.date || dataLocalISO();

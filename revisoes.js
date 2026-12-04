@@ -21,6 +21,8 @@
     /* A revisão de 24h do formato antigo vira a de 7 dias. */
     function dueOf(item) {
         if (item.status === 'fraco' || item.respostas?.length || !item.dataAlvo) return item.dataAlvo;
+        // Data escolhida pelo aluno vale sempre.
+        if ((item.historicoRevisoes || []).some(entry => ['adiada', 'reagendada'].includes(entry.acao))) return item.dataAlvo;
         const trail = trailOf(item), first = trail ? Number(item.trilhaEtapa) === 1 && Number(trail.intervalos?.[0]) === 1 : /^sessao/.test(item.origem || '') && Core.daysBetween(item.dataEstudo, item.dataAlvo) === 1;
         return first ? Core.addDays(item.dataEstudo, Core.FIRST_INTERVAL) : item.dataAlvo;
     }
@@ -111,11 +113,13 @@
         document.documentElement.classList.add('tr-open');
         run = { node, queue, index: 0, title, focus: document.activeElement, done: 0, won: 0, weak: 0, mastered: 0 };
         node.addEventListener('click', click);
-        node.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+        document.addEventListener('keydown', escape);
         show();
     }
+    const escape = event => { if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('.modal-overlay.active, dialog[open]')) close(); };
     function close() {
         if (!run) return;
+        document.removeEventListener('keydown', escape);
         const { node, focus } = run;
         stopVoice(); node.remove(); run = null;
         document.documentElement.classList.remove('tr-open');
@@ -124,8 +128,12 @@
     }
     const color = subject => subject ? window.KingMaterias.color(subject) : 'data-subject-color="outra" style="--c:var(--accent-color)"';
     const picture = (entry, size) => entry.topic ? window.KingMaterias.topicIcon(entry.subject, entry.topic, size) : entry.subject ? B.icon(entry.subject.subject, size) : B.picture('books', size);
+    const exists = entry => entry.kind === 'review' ? reviewItem(entry) : entry.kind === 'error' ? window.KingErros.find(entry.id) : appData.flashcards.cards.some(card => card.id === entry.id);
     function show() {
-        const r = run, entry = r.queue[r.index];
+        const r = run;
+        // Item apagado no meio da sessão: pula só ele.
+        while (r.queue[r.index] && !exists(r.queue[r.index])) r.index++;
+        const entry = r.queue[r.index];
         if (!entry) return finish();
         r.card = { startedAt: Date.now(), checked: false, text: '', forgot: new Set(), flipped: false, rated: false, quick: null, quickAt: 0, right: 0 };
         draw(true);
@@ -270,7 +278,7 @@
             self() { c.rated = true; settle(window.KingErros.find(entry.id), button.dataset.ok === '1'); draw(); },
             next() { keepRule(entry); next(); },
             later() { adiarRevisao(entry.id, 1); next(); },
-            stop() { const snapshot = structuredClone({ revisoesItems: appData.revisoesItems, cycleItems: appData.cycleItems }); marcarRevisaoDominada(entry.id); mostrarDesfazer('Este conteúdo não volta mais.', () => { Object.assign(appData, snapshot); saveAppData(); refresh(); }); next(); },
+            stop() { const snapshot = structuredClone({ revisoesItems: appData.revisoesItems, cycleItems: appData.cycleItems }); marcarRevisaoDominada(entry.id, true); mostrarDesfazer('Este conteúdo não volta mais.', () => { Object.assign(appData, snapshot); saveAppData(); refresh(); }); next(); },
             rate() {
                 const answer = button.dataset.answer;
                 if (entry.kind === 'card') { if (!rateCard(entry.id, answer)) return; }
@@ -292,7 +300,7 @@
         if (r.won) B.celebrate();
         if (!left.today.length && left.done.count && !(appData.queueClears || []).some(item => item.id === today())) { appData.queueClears = [...(appData.queueClears || []), { id: today() }].slice(-400); save(); }
         const facts = [[r.done, 'revisado', 'revisados', 'check-circle'], [r.won, 'erro superado', 'erros superados', 'trophy'], [r.mastered, 'conteúdo dominado', 'conteúdos dominados', 'star'], [r.weak, 'ficou fraco', 'ficaram fracos', 'warning']].filter(([n], i) => n || !i);
-        r.node.innerHTML = `<header class="qs-top"><button type="button" class="qg-round" data-rv="close" aria-label="Fechar">${B.ph('x')}</button><div class="qs-progress"><i style="width:100%"></i></div></header><div class="rv-end"><h1>Sessão feita</h1><div class="rv-facts">${facts.map(([n, one, many, icon]) => `<div>${B.ph(icon)}<b class="qg-n">${n}</b><span>${n === 1 ? one : many}</span></div>`).join('')}</div><p>Amanhã: ${tomorrow.count ? `${plural(tomorrow.count, ...WORDS)}, cerca de ${tomorrow.minutes} min` : 'nada marcado'}</p><div class="qg-row">${left.today.length ? '<button type="button" class="qg-btn light" data-rv="again">Continuar</button>' : ''}<button type="button" class="qg-btn" data-rv="close">Concluir</button></div></div>`;
+        r.node.innerHTML = `<header class="qs-top"><button type="button" class="qg-round" data-rv="close" aria-label="Fechar">${B.ph('x')}</button><div class="qs-progress"><i style="width:100%"></i></div></header><div class="rv-end"><h1>${r.done ? 'Sessão feita' : 'Nada revisado desta vez'}</h1><div class="rv-facts">${facts.map(([n, one, many, icon]) => `<div>${B.ph(icon)}<b class="qg-n">${n}</b><span>${n === 1 ? one : many}</span></div>`).join('')}</div><p>Amanhã: ${tomorrow.count ? `${plural(tomorrow.count, ...WORDS)}, cerca de ${tomorrow.minutes} min` : 'nada marcado'}</p><div class="qg-row">${left.today.length ? '<button type="button" class="qg-btn light" data-rv="again">Continuar</button>' : ''}<button type="button" class="qg-btn" data-rv="close">Concluir</button></div></div>`;
         B.hydrate(r.node);
         r.node.querySelector('[data-rv=again]')?.addEventListener('click', () => start());
     }
@@ -315,18 +323,42 @@
     /* ---------- tela Sessão do dia ---------- */
     function forecastHtml(data) {
         const max = Math.max(data.budget, ...data.forecast.map(day => day.minutes));
-        return `<section class="rv-forecast"><h2>Próximos 7 dias</h2><div class="rv-days">${data.forecast.map((day, i) => `<div class="${day.over ? 'over' : ''}" title="${plural(day.count, ...WORDS)}, ${day.minutes} min"><b>${day.count}</b><span><i style="height:${day.minutes / max * 100}%"></i></span><small>${i ? new Date(`${day.date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') : 'hoje'}</small></div>`).join('')}</div>${data.forecast.some(day => day.over) ? `<p class="qg-muted">Em âmbar: mais de ${data.budget} min.</p>` : ''}</section>`;
+        return `<section class="rv-forecast"><h2>Próximos 7 dias</h2><div class="rv-days">${data.forecast.map((day, i) => `<div class="${day.over ? 'over' : ''}" title="${plural(day.count, ...WORDS)}, ${day.minutes} min"><b>${day.count}</b><span><i style="height:${day.minutes / max * 100}%"${day.count ? '' : ' hidden'}></i></span><small>${i ? new Date(`${day.date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') : 'hoje'}</small></div>`).join('')}</div>${data.forecast.some(day => day.over) ? `<p class="qg-muted">Em âmbar: mais de ${data.budget} min.</p>` : ''}</section>`;
+    }
+    /* Conteúdos marcados: adiar ou tirar sem precisar abrir a sessão. */
+    const marked = () => appData.revisoesItems.filter(item => revisaoEstaAtiva(item) && item.dataAlvo).map(item => { const subject = subjectOf(item); return { item, subject, topic: topicOf(item, subject), due: dueOf(item) }; }).sort((a, b) => a.due.localeCompare(b.due));
+    const when = due => { const days = Core.daysBetween(today(), due); return days < 0 ? `${plural(-days, 'dia', 'dias')} de atraso` : days === 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`; };
+    let allMarked = false;
+    function planHtml() {
+        const list = marked(), shown = allMarked ? list : list.slice(0, 6);
+        return list.length ? `<section class="rv-plan"><h2>Conteúdos marcados <span>${list.length}</span></h2>${shown.map(({ item, subject, topic, due }) => `<article ${color(subject)}>${picture({ subject, topic }, 36)}<span><b>${esc(item.assunto)}</b><small class="${due < today() ? 'late' : ''}">${esc(item.materia)} · ${when(due)}</small></span><button type="button" class="qg-round" data-rv-home="now" data-id="${item.id}" aria-label="Revisar ${esc(item.assunto)} agora" title="Revisar agora">${B.ph('play')}</button><button type="button" class="qg-round" data-rv-home="later" data-id="${item.id}" aria-label="Adiar ${esc(item.assunto)} 1 dia" title="Adiar 1 dia">${B.ph('clock')}</button><button type="button" class="qg-round" data-rv-home="out" data-id="${item.id}" aria-label="Tirar a revisão de ${esc(item.assunto)}" title="Tirar">${B.ph('trash')}</button></article>`).join('')}${list.length > 6 ? `<button type="button" class="qs-link" data-rv-home="all">${allMarked ? 'Mostrar menos' : `Ver os ${list.length}`}</button>` : ''}</section>` : '';
+    }
+    function removeReview(id) {
+        const item = appData.revisoesItems.find(entry => Number(entry.id) === Number(id));
+        if (!item) return;
+        const topic = item.origem === 'trilha' ? encontrarAssuntoDaTrilha(item)?.topic : null, trail = topic?.trilha;
+        const gone = appData.revisoesItems.filter(entry => entry === item || (topic && entry.origem === 'trilha' && revisaoEstaAtiva(entry) && String(entry.topicId) === String(topic.id))), ids = gone.map(entry => entry.id);
+        if (topic) topic.trilha = null;
+        appData.revisoesItems = appData.revisoesItems.filter(entry => !ids.includes(entry.id));
+        save(); refresh();
+        mostrarDesfazer('Revisão tirada.', () => {
+            const now = topic && window.KingTopicCore.findById(appData, topic.id)?.topic, have = new Set(appData.revisoesItems.map(entry => entry.id));
+            if (now && !now.trilha) now.trilha = trail;
+            appData.revisoesItems.push(...gone.filter(entry => !have.has(entry.id)));
+            save(); refresh();
+        });
     }
     function render() {
         if (!document.getElementById('revisoes').classList.contains('active')) return;
         const data = view(), backlog = Core.backlog(log().reviewBacklogDays, today(), data.overdueMinutes, data.budget), counts = { review: 0, error: 0, card: 0 };
         log().reviewBacklogDays = backlog.days;
         data.today.forEach(entry => { counts[entry.kind]++; });
+        const late = data.today.filter(entry => entry.due < today()).length;
         const clean = backlog.alert && !(log().reviewBoost?.until >= today()), friday = Core.friday(today());
-        box.innerHTML = `<div class="rv-hero">${data.today.length ? `<div class="rv-stack">${data.today.slice(0, 4).map(entry => `<span ${color(entry.subject)}>${picture(entry, 46)}</span>`).join('')}</div><h1>${plural(data.today.length, 'cartão', 'cartões')}, cerca de ${data.minutes} min</h1><div class="qg-row rv-kinds">${[['review', 'brain', 'conteúdo', 'conteúdos'], ['error', 'arrow-counter-clockwise', 'erro', 'erros'], ['card', 'cards', 'flashcard', 'flashcards']].filter(([kind]) => counts[kind]).map(([kind, icon, one, many]) => `<span class="qg-pill">${B.ph(icon)} ${plural(counts[kind], one, many)}</span>`).join('')}${data.overdue ? `<span class="qg-pill bad">${plural(data.overdue, 'atrasado', 'atrasados')}</span>` : ''}</div><button type="button" class="qg-btn qs-go" data-rv-home="start">${B.ph('play')} Começar sessão</button>` : `<span class="rv-ok">${B.ph('check-circle')}</span><h1>${data.overflow.length ? 'Limite de hoje cumprido' : data.done.count ? 'Sessão de hoje feita' : 'Nada para revisar hoje'}</h1>${data.overflow.length ? `<p class="qg-muted">${plural(data.overflow.length, 'item fica', 'itens ficam')} para amanhã.</p><button type="button" class="qg-btn light" data-rv-home="more">Fazer mais ${data.budget} min</button>` : ''}`}</div>
+        box.innerHTML = `<div class="rv-hero">${data.today.length ? `<div class="rv-stack">${data.today.slice(0, 4).map(entry => `<span ${color(entry.subject)}>${picture(entry, 46)}</span>`).join('')}</div><h1>${plural(data.today.length, 'cartão', 'cartões')}, cerca de ${data.minutes} min</h1><div class="qg-row rv-kinds">${[['review', 'brain', 'conteúdo', 'conteúdos'], ['error', 'arrow-counter-clockwise', 'erro', 'erros'], ['card', 'cards', 'flashcard', 'flashcards']].filter(([kind]) => counts[kind]).map(([kind, icon, one, many]) => `<span class="qg-pill">${B.ph(icon)} ${plural(counts[kind], one, many)}</span>`).join('')}${late ? `<span class="qg-pill bad">${plural(late, 'atrasado', 'atrasados')}</span>${data.overflow.length ? `<span class="qg-pill">${plural(data.overflow.length, 'fica', 'ficam')} para amanhã</span>` : ''}` : ''}</div><button type="button" class="qg-btn qs-go" data-rv-home="start">${B.ph('play')} Começar sessão</button>` : `<span class="rv-ok">${B.ph('check-circle')}</span><h1>${data.overflow.length ? 'Limite de hoje cumprido' : data.done.count ? 'Sessão de hoje feita' : 'Nada para revisar hoje'}</h1>${data.overflow.length ? `<p class="qg-muted">${plural(data.overflow.length, 'item fica', 'itens ficam')} para amanhã.</p><button type="button" class="qg-btn light" data-rv-home="more">Fazer mais ${data.budget} min</button>` : ''}`}</div>
             ${data.done.count ? `<p class="rv-done qg-muted">Hoje você já revisou ${plural(data.done.count, ...WORDS)}.</p>` : ''}
             ${clean ? `<section class="qs-resume"><div class="qg-sp"><b>As revisões acumularam por 3 dias</b><br><small>Sessão de limpeza: ${friday === today() ? 'hoje à tarde' : 'sexta à tarde'}, cerca de ${data.overdueMinutes} min.</small></div>${friday === today() ? '<button type="button" class="qg-btn" data-rv-home="clean">Começar limpeza</button>' : '<button type="button" class="qg-btn light" data-rv-home="schedule">Marcar na agenda</button>'}</section>` : ''}
-            ${forecastHtml(data)}<div class="qg-row"><label class="rv-limit">Limite por dia <select class="qg-input" data-rv-limit>${UI.options([10, 15, 20, 25, 30, 40, 60].map(n => [n, `${n} min`]), Core.limit(log().reviewMinutes))}</select></label><button type="button" class="qs-link" data-rv-home="add">${B.ph('plus')} Revisar um conteúdo depois</button></div>`;
+            <div class="rv-cols"><div>${forecastHtml(data)}<div class="qg-row"><label class="rv-limit">Limite por dia <select class="qg-input" data-rv-limit>${UI.options([10, 15, 20, 25, 30, 40, 60].map(n => [n, `${n} min`]), Core.limit(log().reviewMinutes))}</select></label><button type="button" class="qs-link" data-rv-home="add">${B.ph('plus')} Revisar um conteúdo depois</button></div></div>${planHtml()}</div>`;
         B.hydrate(box);
     }
     function cleanEvent() {
@@ -338,7 +370,11 @@
         mostrarDesfazer('Marcado para sexta às 14:00.', () => { appData.agendamentoItems = appData.agendamentoItems.filter(entry => entry.id !== item.id); saveAppData(); renderizarAgendamento(); });
     }
     box.addEventListener('click', event => {
-        const action = event.target.closest('[data-rv-home]')?.dataset.rvHome;
+        const button = event.target.closest('[data-rv-home]'), action = button?.dataset.rvHome, id = Number(button?.dataset.id);
+        if (action === 'all') { allMarked = !allMarked; render(); }
+        if (action === 'now') { const row = marked().find(entry => Number(entry.item.id) === id); if (row) start({ list: [{ kind: 'review', id, key: `review-${id}`, due: row.due, subject: row.subject, topic: row.topic, minutes: Core.MINUTES.review }], title: row.item.assunto }); }
+        if (action === 'later') { adiarRevisao(id, 1); refresh(); }
+        if (action === 'out') removeReview(id);
         if (action === 'start') start();
         if (action === 'clean') start({ all: true, title: 'Sessão de limpeza' });
         if (action === 'more') start({ list: Core.build(entries(), { today: today(), budget: budget() }).today, title: 'Mais revisões' });
@@ -405,6 +441,6 @@
     function refresh() { render(); renderMap(); window.KingErros?.render(); window.KingMaterias?.render(); window.KingHoje?.render?.(); atualizarIndicadoresNavegacao(); }
     window.addEventListener('king-master-section', event => { if (event.detail === 'revisoes') render(); if (event.detail === 'mapa-memoria') renderMap(); });
     window.addEventListener('king-master-data-changed', () => { if (!run) { render(); renderMap(); } });
-    window.KingRevisoes = { render, renderMap, view, rate, start, startError, mini, strength, mapRows };
+    window.KingRevisoes = { dueOf, render, renderMap, view, rate, start, startError, mini, strength, mapRows };
     render(); renderMap();
 })();

@@ -64,7 +64,8 @@
     .hj-now h2 { font-size: 1.25rem; }
     .hj-now .qg-ico { width: 60px; height: 60px; }
     .hj-done [data-ph] { font-size: 46px; }
-    .hj-do { flex-wrap: nowrap; gap: 8px; }
+    .hj-do { flex-wrap: wrap; gap: 8px; }
+    .hj-do [data-hj="caderno"] { flex-basis: 100%; justify-content: center; }
     .hj-do .qg-btn { padding: 0 13px; white-space: nowrap; }
     .hj-grid { grid-template-columns: 1fr; }
     .hj-plan { grid-template-columns: 32px minmax(0, 1fr) 70px; }

@@ -107,7 +107,7 @@
         painted = key;
         focus.dataset.mode = currentMode;
         B.paint(focus, subject?.subject || '', subject ? corSegura(subject.color) : '');
-        $('fcTopic').innerHTML = subject ? `${topic ? M.topicIcon(subject, topic, 52) : B.icon(subject.subject, 52)}<span><span class="fc-title">${esc(item?.nome || topic?.nome || subject.subject)}</span><small>${esc(item ? `${subject.subject}, ${topic.nome}` : topic ? subject.subject : 'Sem conteúdo específico')}</small></span>` : '<span><span class="fc-title">Escolha o assunto</span><small>O tempo vai para a matéria certa.</small></span>';
+        $('fcTopic').innerHTML = subject ? `${topic ? M.topicIcon(subject, topic, 52) : B.icon(subject.subject, 52)}<span><span class="fc-title">${esc(item?.nome || topic?.nome || subject.subject)}</span><small>${esc(item ? `${subject.subject}, ${topic.nome}` : topic ? subject.subject : 'Sem conteúdo específico')}</small>${topic && window.KingCadernos ? `<button type="button" class="qs-link fc-cad" data-fc-caderno data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" data-item="${esc(item?.id || '')}">${B.ph('note-pencil')} Abrir caderno</button>` : ''}</span>` : '<span><span class="fc-title">Escolha o assunto</span><small>O tempo vai para a matéria certa.</small></span>';
         $('fcTypes').innerHTML = Object.entries(Core.TYPES).map(([id, label]) => `<button type="button" class="${seg.tipo === id ? 'on' : ''}" data-fc-type="${id}" aria-pressed="${seg.tipo === id}">${label}</button>`).join('');
         $('fcAlarm').innerHTML = goalHtml();
         const items = topic && currentMode === 'estudo' ? Core.items(topic) : [], scroll = $('fcItems').querySelector('.fc-items')?.scrollTop || 0;
@@ -293,6 +293,7 @@
         if (!data) return;
         if (data.fcType && data.fcType !== segment().tipo) { if (currentSeconds >= 60) cut(); segment().tipo = data.fcType; saveAppData(); render(true); }
         if ('fcClose' in data) closeFocus();
+        if ('fcCaderno' in data) window.KingCadernos?.abrirSobre(data.subject, data.topic, data.item);
     });
     $('fcSwitch').addEventListener('click', switchTopic);
     $('fcItems').addEventListener('click', event => {
@@ -308,6 +309,6 @@
     $('playPauseBtn').addEventListener('click', () => setTimeout(render, 0));
     focus.addEventListener('keydown', event => { if (event.key === 'Escape' && !document.querySelector('.king-modal')) closeFocus(); });
     setInterval(() => { if (currentMode !== 'estudo') setMode('estudo'); if (!document.hidden && !focus.hidden && !focus.contains(document.activeElement?.closest('.tg input'))) render(); }, 1000);
-    window.KingEstudo = { splitByType, splitText, goalHtml, targetMinutes, setTarget, pick, start, study, play, manual, finish, end, openFocus, closeFocus, switchTopic, setSegment, segment, render, goal, todaySeconds, itemOf };
+    window.KingEstudo = { minimize: closeFocus, splitByType, splitText, goalHtml, targetMinutes, setTarget, pick, start, study, play, manual, finish, end, openFocus, closeFocus, switchTopic, setSegment, segment, render, goal, todaySeconds, itemOf };
     render(true); updateProgress();
 })();

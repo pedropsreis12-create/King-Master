@@ -175,3 +175,10 @@ html[data-a11y-motion="reduced"] .fc-back, html[data-a11y-motion="off"] .fc-back
 html[data-a11y-motion="reduced"] .fc-card.flipped .fc-front, html[data-a11y-motion="off"] .fc-card.flipped .fc-front { opacity: 0; }
 html[data-a11y-motion="reduced"] .fc-card.flipped .fc-back, html[data-a11y-motion="off"] .fc-card.flipped .fc-back { opacity: 1; }
 html[data-a11y-motion="reduced"] .fc-tint, html[data-a11y-motion="off"] .fc-tint { transform: none; }
+.fc-colors { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 14px; }
+.fc-colors legend { padding: 0 6px; font-weight: 700; }
+.fc-colors small { flex-basis: 100%; }
+.fc-form .fc-color { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; }
+.fc-form .fc-color input { width: 20px; height: 20px; margin: 0; }
+.fc-swatch { width: 18px; height: 18px; border-radius: 6px; border: 1px solid var(--border-color); }
+.cad-fc-count { cursor: pointer; }

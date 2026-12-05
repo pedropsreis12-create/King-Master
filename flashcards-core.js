@@ -82,6 +82,8 @@
 
     /* ---------- dados ---------- */
     const FREE = 'livre';
+    /* Cores do marca-texto do Caderno que viram cartão (padrão: amarelo e verde). */
+    const HIGHLIGHT_COLORS_ALL = ['amarelo', 'verde', 'azul', 'rosa'], HIGHLIGHT_COLORS = ['amarelo', 'verde'];
     const topicDeck = topicId => `t:${topicId}`;
     function ensure(data) {
         if (!data.flashcards || typeof data.flashcards !== 'object' || Array.isArray(data.flashcards)) data.flashcards = {};
@@ -97,7 +99,8 @@
     }
     function config(data) {
         const raw = ensure(data).config || {};
-        return { retention: clamp(Number(raw.retention) || RETENTION, 0.8, 0.95), newPerDay: clamp(Math.round(Number(raw.newPerDay ?? NEW_PER_DAY)) || 0, 0, 200) };
+        const colors = Array.isArray(raw.colors) ? raw.colors.filter(cor => HIGHLIGHT_COLORS_ALL.includes(cor)) : HIGHLIGHT_COLORS;
+        return { retention: clamp(Number(raw.retention) || RETENTION, 0.8, 0.95), newPerDay: clamp(Math.round(Number(raw.newPerDay ?? NEW_PER_DAY)) || 0, 0, 200), colors: [...new Set(colors)] };
     }
 
     /* Cada conteúdo de cada matéria tem o seu baralho. Mais o Baralho livre. */
@@ -113,7 +116,7 @@
        Cartão de um conteúdo que deixou de existir cai no Baralho livre (nunca some). */
     const trashed = (data, card) => ensure(data).trash.some(entry => entry.deck?.id === card.deckId);
     function deckOf(data, card, list = decks(data)) {
-        if (trashed(data, card)) return null;
+        if (card.archived || trashed(data, card)) return null;
         return list.find(deck => deck.id === card.deckId) || list.find(deck => deck.free);
     }
 
@@ -184,7 +187,7 @@
         const box = ensure(data), list = decks(data), byId = new Map(list.map(deck => [deck.id, deck])), free = list.at(-1), start = new Date(now), out = new Map();
         start.setHours(0, 0, 0, 0);
         for (const card of box.cards) {
-            if (trashed(data, card)) continue;
+            if (card.archived || trashed(data, card)) continue;
             const deck = byId.get(card.deckId) || free, state = box.states[card.id];
             if (!out.has(deck.id)) out.set(deck.id, blankStats());
             const row = out.get(deck.id);
@@ -271,8 +274,74 @@
         return made;
     }
 
+    /* ---------- destaque do Caderno → cartão de lacuna ----------
+       Esconde a palavra-chave do trecho destacado (ou o trecho inteiro, se for curto e houver a frase em volta). */
+    const BLANK = '[…]';
+    const STOP = new Set('a o as os um uma uns umas de da do das dos e em no na nos nas que se por para com sem ao aos pelo pela pelos pelas mais menos como ou seu sua seus suas este esta esse essa isso isto entre sobre quando onde muito tambem sao ser foi tem pode cada'.split(' '));
+    const escRe = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    /* A frase do texto onde o trecho está (até 400 letras). */
+    function sentenceAround(full, quote, offset = 0) {
+        full = String(full || ''); quote = text(quote, 1500);
+        if (!quote) return '';
+        const flat = full.replace(/\s+/g, ' '), at = flat.slice(offset, offset + quote.length) === quote ? offset : flat.indexOf(quote);
+        if (at < 0) return '';
+        const before = flat.slice(0, at), after = flat.slice(at + quote.length);
+        const start = Math.max(before.lastIndexOf('. '), before.lastIndexOf('? '), before.lastIndexOf('! '), before.lastIndexOf(': ')) + 1;
+        const m = after.search(/[.?!](\s|$)/), end = m < 0 ? after.length : m + 1;
+        let out = (before.slice(start) + quote + after.slice(0, end)).trim();
+        if (out.length > 400) out = (before.slice(-120) + quote + after.slice(0, 120)).trim();
+        return text(out, 400);
+    }
+    function keyword(quote) {
+        const words = (quote.match(/[\p{L}\p{N}][\p{L}\p{N}-]*/gu) || []).filter(word => !STOP.has(plain(word)) && (word.length >= 4 || /\d/.test(word)));
+        return words.sort((a, b) => (/\d/.test(b) - /\d/.test(a)) || b.length - a.length)[0] || '';
+    }
+    function clozeOf(quote, ctx = '') {
+        const q = text(quote, 400), c = text(ctx, 400);
+        if (q.length < 2) return null;
+        const inside = c && c !== q && c.includes(q);
+        if (inside && c.length >= q.length + 12 && q.split(' ').length <= 8) return normalizeCandidate({ front: c.replace(q, BLANK), back: q });
+        const word = keyword(q);
+        if (!word) return inside ? normalizeCandidate({ front: c.replace(q, BLANK), back: q }) : null;
+        const hidden = q.replace(new RegExp(`(^|[^\\p{L}\\p{N}])${escRe(word)}(?=$|[^\\p{L}\\p{N}])`, 'u'), `$1${BLANK}`);
+        if (hidden === q) return null;
+        return normalizeCandidate({ front: inside && c.length <= 300 ? c.replace(q, hidden) : hidden, back: word });
+    }
+    /* Mantém os cartões ligados aos destaques: cria (uma vez só), atualiza quando o texto muda
+       e arquiva quando o destaque é apagado. textOf(alvo) devolve o texto atual ou null (não sei agora). */
+    function syncHighlights(data, { highlights = [], textOf = () => null, topicOf = () => '', makeId, now = Date.now() } = {}) {
+        const box = ensure(data), colors = new Set(config(data).colors), done = new Set((box.fromHighlights || []).map(String)), out = { made: [], updated: 0, archived: 0, restored: 0 };
+        const live = new Map(highlights.filter(d => d && d.id && !d.apagado).map(d => [String(d.id), d]));
+        const ctxOf = d => { const full = textOf(d.alvo); if (full == null) return { ctx: text(d.ctx, 400), gone: false }; const ctx = sentenceAround(full, d.quote, d.offset); return { ctx, gone: !ctx }; };
+        for (const card of box.cards) {
+            if (!card.highlightId) continue;
+            done.add(String(card.highlightId));
+            const d = live.get(String(card.highlightId)), info = d && ctxOf(d);
+            if (!d || info.gone) { if (!card.archived) { card.archived = true; card.updatedAt = now; out.archived++; } continue; }
+            if (card.archived) { card.archived = false; card.updatedAt = now; out.restored++; }
+            const made = clozeOf(d.quote, info.ctx);
+            if (made && (made.front !== card.front || made.back !== card.back)) { Object.assign(card, made, { cor: d.cor, updatedAt: now }); out.updated++; }
+        }
+        for (const d of live.values()) {
+            if (done.has(String(d.id)) || !colors.has(d.cor)) continue;
+            const info = ctxOf(d), made = !info.gone && clozeOf(d.quote, info.ctx);
+            if (!made) continue;
+            const topicId = topicOf(d.alvo), result = addCard(data, { deckId: topicId ? topicDeck(topicId) : FREE, ...made, makeId, now, source: 'destaque', cloze: true, highlightId: String(d.id), alvo: String(d.alvo), cor: d.cor, sourceLabel: 'Destaque do caderno' });
+            done.add(String(d.id));
+            if (result.created) out.made.push(result.card);
+        }
+        if (done.size !== (box.fromHighlights || []).length) box.fromHighlights = [...done].slice(-5000);
+        return out;
+    }
+    /* "12 cartões vindos deste caderno": destaques dos alvos dele + cartões da IA feitos com ele. */
+    function fromNotebook(data, { alvos = [], notebook = '' } = {}) {
+        const prefixes = alvos.map(String).filter(Boolean);
+        return ensure(data).cards.filter(card => !card.archived && ((card.alvo && prefixes.some(p => card.alvo === p || card.alvo.startsWith(p))) || (notebook && card.notebook === notebook))).length;
+    }
+
     return { DAY, W, DECAY, FACTOR, GRADE, STUBBORN, NEW_PER_DAY, CLEANUP, RETENTION, FREE, UNDO_DAYS, SECONDS_PER_CARD,
         retrievability, interval, initS, initD, nextD, recallS, forgetS, shortS, review, fromSM2, isNew, stubborn,
         ensure, config, decks, deckOf, topicDeck, findTopic, migrate, canUndo, newToday, interleave, queue, statsByDeck, deckStats, dueCards, contacts,
-        normalizeCandidate, validateCandidates, addCard, cardFromError, syncErrors, key, text, iso };
+        normalizeCandidate, validateCandidates, addCard, cardFromError, syncErrors, key, text, iso,
+        HIGHLIGHT_COLORS, HIGHLIGHT_COLORS_ALL, BLANK, sentenceAround, keyword, clozeOf, syncHighlights, fromNotebook };
 });

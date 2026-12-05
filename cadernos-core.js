@@ -89,10 +89,12 @@
     const corDe = cor => CORES[cor] ? cor : 'amarelo';
     const inicio = (d, texto) => texto.slice(d.offset, d.offset + d.quote.length) === d.quote ? d.offset : texto.indexOf(d.quote);
     const destaques = (data, alvo) => ensure(data).destaques.filter(d => d.alvo === alvo && !d.apagado);
-    function destacar(data, { alvo, quote, offset, cor }, now = Date.now()) {
+    function destacar(data, { alvo, quote, offset, cor, ctx = '' }, now = Date.now()) {
         const texto = String(quote || '').trim();
         if (!alvo || !texto || texto.length > 1500) return null;
         const item = { id: `destaque-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`, alvo: String(alvo), quote: texto, offset: Math.max(0, Number(offset) || 0), cor: corDe(cor), em: now };
+        const frase = String(ctx || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+        if (frase) item.ctx = frase; // frase em volta: vira a frente do flashcard de lacuna
         ensure(data).destaques.push(item);
         return item;
     }

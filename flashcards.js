@@ -91,6 +91,50 @@
         return made.length;
     }
 
+    /* ---------- destaque do Caderno → cartão de lacuna ---------- */
+    const plainCache = new Map();
+    function plainOf(md) {
+        if (plainCache.has(md)) return plainCache.get(md);
+        const div = document.createElement('div');
+        div.innerHTML = window.KingCadernosCore.render(md).html;
+        const out = div.textContent || '';
+        if (plainCache.size > 60) plainCache.clear();
+        plainCache.set(md, out);
+        return out;
+    }
+    /* Texto atual do alvo (nota do aluno) ou null para o arquivo do caderno (usa a frase guardada no destaque). */
+    function highlightText(alvo) {
+        const m = /^nota:(.+)$/.exec(String(alvo));
+        if (!m) return null;
+        const nota = window.KingCadernosCore.nota(appData, m[1]);
+        return nota ? plainOf(nota.texto || '') : '';
+    }
+    function highlightTopic(alvo) {
+        const C = window.KingCadernosCore, s = String(alvo), m = /^nota:(.+)$/.exec(s);
+        if (m) return String(C.nota(appData, m[1])?.topicId || '');
+        const a = /^arq:([^#]+)#/.exec(s)?.[1];
+        if (!a) return '';
+        for (const subject of appData.cycleItems || []) for (const topic of subject.topicos || []) {
+            if (String(topic.id) === a || String(topic.base || '') === a || (Check?.items ? Check.items(topic) : topic.itens || []).some(item => String(item.id) === a)) return String(topic.id);
+        }
+        return '';
+    }
+    function syncHighlights({ quiet = false } = {}) {
+        const C = window.KingCadernosCore;
+        if (!migrated() || !C || box().migrationUndone) return 0;
+        const before = JSON.stringify(box().cards.length) + (box().fromHighlights || []).length;
+        const out = core.syncHighlights(appData, { highlights: C.ensure(appData).destaques, textOf: highlightText, topicOf: highlightTopic, makeId: UI.uid });
+        const changed = out.made.length || out.updated || out.archived || out.restored || before !== JSON.stringify(box().cards.length) + (box().fromHighlights || []).length;
+        if (changed && persist()) {
+            if (!quiet && out.made.length) showToast(out.made.length === 1 ? 'O destaque virou um flashcard de lacuna.' : `${out.made.length} destaques viraram flashcards.`);
+            if (!quiet && out.archived) showToast(out.archived === 1 ? 'Destaque apagado: o cartão dele foi arquivado.' : `${out.archived} cartões arquivados (destaques apagados).`);
+            if (isOpen()) render();
+            updateDashboard();
+        }
+        return out.made.length;
+    }
+    const fromNotebook = ({ alvos = [], notebook = '' } = {}) => migrated() ? core.fromNotebook(appData, { alvos, notebook }) : 0;
+
     /* ---------- tela principal ---------- */
     const isOpen = () => document.getElementById('flashcards')?.classList.contains('active');
     const expanded = new Set();
@@ -108,7 +152,9 @@
             <div class="fc-deck-actions">${empty ? `<button type="button" class="qs-link" data-fc="add">${B.ph('plus')} Cartão</button><button type="button" class="qs-link" data-fc="ai">${B.ph('sparkle')} IA</button>` : `<button type="button" class="qg-btn light" data-fc="study-deck"${stats.due + stats.new ? '' : ' disabled'}>${B.ph('play')} Estudar</button><button type="button" class="qs-link" data-fc="manage">Gerenciar</button>`}</div>
         </article>`;
     }
+    let syncing = false;
     function render() {
+        if (migrated() && !syncing) { syncing = true; try { syncHighlights({ quiet: true }); } finally { syncing = false; } }
         if (!migrated()) {
             root.innerHTML = box().migrationUndone
                 ? `<div class="fc-blank">${B.ph('cards')}<h2>Você desfez a troca</h2><p>Seus cartões estão guardados como eram antes. Quando quiser, volte para os Flashcards novos.</p><button type="button" class="qg-btn" data-fc="redo">Usar os Flashcards novos</button></div>`
@@ -162,11 +208,12 @@
         const cfg = core.config(appData);
         const node = UI.modal('fcSettings', 'Ajustes dos flashcards', `<div class="fc-form">
             <label>Meta de lembrança: <b data-ret-label>${Math.round(cfg.retention * 100)}%</b><input type="range" min="80" max="95" step="1" value="${Math.round(cfg.retention * 100)}" data-ret><small class="qg-muted">Mais alta: revisões mais frequentes. 90% é o equilíbrio recomendado.</small></label>
-            <label>Cartões novos por dia<input class="qg-input" type="number" min="0" max="200" value="${cfg.newPerDay}" data-new></label></div>`, '<button type="button" class="qg-btn" data-save>Salvar</button>');
+            <label>Cartões novos por dia<input class="qg-input" type="number" min="0" max="200" value="${cfg.newPerDay}" data-new></label>
+            <fieldset class="fc-colors"><legend>Destaques do Caderno que viram cartão</legend>${core.HIGHLIGHT_COLORS_ALL.map(cor => `<label class="fc-color"><input type="checkbox" data-cor="${cor}"${cfg.colors.includes(cor) ? ' checked' : ''}><i class="fc-swatch" style="background:${window.KingCadernosCore?.CORES?.[cor]?.[1] || '#ddd'}" aria-hidden="true"></i>${({ amarelo: 'Amarelo', verde: 'Verde', azul: 'Azul', rosa: 'Rosa' })[cor]}</label>`).join('')}<small class="qg-muted">Cada trecho destacado nessas cores vira um cartão de lacuna. Apagar o destaque arquiva o cartão.</small></fieldset></div>`, '<button type="button" class="qg-btn" data-save>Salvar</button>');
         node.querySelector('[data-ret]').addEventListener('input', event => { node.querySelector('[data-ret-label]').textContent = `${event.target.value}%`; });
         node.querySelector('[data-save]').addEventListener('click', () => {
-            box().config = { retention: Number(node.querySelector('[data-ret]').value) / 100, newPerDay: Math.max(0, Math.min(200, Math.round(Number(node.querySelector('[data-new]').value) || 0))) };
-            if (persist('Ajuste salvo.')) { node.close(); render(); refreshOthers(); }
+            box().config = { retention: Number(node.querySelector('[data-ret]').value) / 100, newPerDay: Math.max(0, Math.min(200, Math.round(Number(node.querySelector('[data-new]').value) || 0))), colors: [...node.querySelectorAll('[data-cor]:checked')].map(input => input.dataset.cor) };
+            if (persist('Ajuste salvo.')) { node.close(); syncHighlights(); render(); refreshOthers(); }
         });
     }
 
@@ -322,16 +369,17 @@
     /* ---------- sugestões da IA (depois de estudar, ou num baralho) ---------- */
     function sourceFor(subject, topic) {
         const points = Check?.items ? Check.items(topic).map(item => item.nome).filter(Boolean) : [];
-        const notes = (topic.caderno?.paginas || []).map(page => `${page.titulo || ''}: ${page.texto || ''}`).join('\n').trim();
+        const notas = window.KingCadernosCore ? window.KingCadernosCore.ensure(appData).notas.filter(n => String(n.topicId) === String(topic.id)) : [];
+        const notes = [...notas.map(n => `${n.titulo || ''}: ${n.texto || ''}`), ...(topic.caderno?.paginas || []).map(page => `${page.titulo || ''}: ${page.texto || ''}`)].join('\n').trim();
         const text = [points.length ? `Tópicos do conteúdo: ${points.join('; ')}.` : '', topic.contexto || '', notes].filter(Boolean).join('\n').slice(0, 12000);
         return text.length >= 60 && notes ? { sourceType: 'text', sourceLabel: `Estudo de ${topic.nome}`.slice(0, 100), source: text } : { sourceType: 'topic', sourceLabel: 'Conteúdo do checklist', source: text };
     }
-    async function suggest({ deckId, choices = [] }) {
+    async function suggest({ deckId, choices = [], title = 'Criar cartões deste estudo', generate = null, notebook = '', label = 'Sugestão da IA' }) {
         if (!migrated()) return;
         const all = core.decks(appData);
         let deck = all.find(item => item.id === deckId);
         if (!deck || deck.free) return showToast('Escolha um conteúdo para a IA sugerir cartões.', true);
-        const node = UI.modal('fcSuggest', 'Criar cartões deste estudo', `<div class="fc-suggest">${choices.length > 1 ? `<label>Conteúdo<select class="qg-input" data-topic>${choices.map(id => all.find(item => item.id === id)).filter(Boolean).map(item => `<option value="${esc(item.id)}"${item.id === deck.id ? ' selected' : ''}>${esc(DECK_LABEL(item))}</option>`).join('')}</select></label>` : `<p class="fc-from">${esc(DECK_LABEL(deck))}</p>`}<p class="qg-muted" data-status role="status"></p><div class="fc-cands" data-list></div></div>`,
+        const node = UI.modal('fcSuggest', title, `<div class="fc-suggest">${choices.length > 1 ? `<label>Conteúdo<select class="qg-input" data-topic>${choices.map(id => all.find(item => item.id === id)).filter(Boolean).map(item => `<option value="${esc(item.id)}"${item.id === deck.id ? ' selected' : ''}>${esc(DECK_LABEL(item))}</option>`).join('')}</select></label>` : `<p class="fc-from">${esc(DECK_LABEL(deck))}</p>`}<p class="qg-muted" data-status role="status"></p><div class="fc-cands" data-list></div></div>`,
             '<button type="button" class="qg-btn light" data-close>Fechar</button><button type="button" class="qg-btn" data-all disabled>Aceitar todos</button>', true);
         let list = [], ticket = 0;
         const statusLine = text => { node.querySelector('[data-status]').textContent = text; };
@@ -344,7 +392,7 @@
         const keep = indexes => {
             const before = structuredClone(box());
             let saved = 0;
-            for (const i of indexes) { read(i); const result = core.addCard(appData, { deckId: deck.id, front: list[i].front, back: list[i].back, makeId: UI.uid, sourceLabel: 'Sugestão da IA' }); if (result.created) { list[i].state = 'saved'; saved++; } else if (result.reason === 'duplicate') list[i].state = 'gone'; }
+            for (const i of indexes) { read(i); const result = core.addCard(appData, { deckId: deck.id, front: list[i].front, back: list[i].back, makeId: UI.uid, sourceLabel: label, ...(notebook ? { notebook } : {}) }); if (result.created) { list[i].state = 'saved'; saved++; } else if (result.reason === 'duplicate') list[i].state = 'gone'; }
             if (saved && !persist()) { appData.flashcards = before; list.forEach(item => { if (item.state === 'saved') item.state = 'open'; }); }
             draw(); afterChange();
             if (!list.some(item => item.state === 'open')) statusLine(`${plural(list.filter(item => item.state === 'saved').length, 'cartão salvo', 'cartões salvos')} em ${deck.name}.`);
@@ -359,13 +407,13 @@
             const mine = ++ticket, subject = subjectById(deck.subjectId), topic = topicOf(deck);
             list = []; draw();
             if (!subject || !topic) return statusLine('Este conteúdo não existe mais.');
-            statusLine('A IA está sugerindo cartões curtos…');
+            statusLine(generate ? 'A IA está lendo só o seu caderno…' : 'A IA está sugerindo cartões curtos…');
             try {
                 await window.kingGeminiReady;
                 if (!window.kingGemini?.generateFlashcards) throw new Error('A IA não está disponível agora. Você pode criar cartões à mão.');
-                const result = await window.kingGemini.generateFlashcards({ subject: subject.subject, topic: topic.nome, ...sourceFor(subject, topic), count: 8, level: 'enem', type: 'misto' });
+                const result = generate ? await generate() : await window.kingGemini.generateFlashcards({ subject: subject.subject, topic: topic.nome, ...sourceFor(subject, topic), count: 8, level: 'enem', type: 'misto' });
                 if (mine !== ticket) return;
-                list = core.validateCandidates(result, box().cards.filter(card => card.deckId === deck.id), 8).map(item => ({ ...item, state: 'open' }));
+                list = core.validateCandidates(result, box().cards.filter(card => card.deckId === deck.id), generate ? 10 : 8).map(item => ({ ...item, state: 'open' }));
                 statusLine(list.length ? 'Aceite, edite ou descarte cada um. Nada é salvo sem você aceitar.' : 'A IA não trouxe cartões novos para este conteúdo.');
                 draw();
             } catch (error) {
@@ -401,6 +449,7 @@
     let run = null;
     function study({ deckIds = null, ids = null, title = 'Flashcards' } = {}) {
         if (!migrated()) return showToast('Os flashcards ainda estão sendo preparados.', true);
+        if (!ids) syncHighlights({ quiet: true });
         const list = ids || core.queue(appData, { deckIds }).items.map(row => row.card.id);
         if (!list.length) return showToast('Nenhum cartão para agora.');
         close();
@@ -612,6 +661,6 @@
         if (action === 'expand') { const id = button.dataset.subject; expanded.has(id) ? expanded.delete(id) : expanded.add(id); render(); }
     });
     window.addEventListener('king-master-auth-ready', () => setTimeout(migrateNow, 4000));
-    window.KingFlashcards = { render, updateDashboard, study, create: openDrawer, manage, fromError, fromStudy, suggest, syncErrors, migrate: migrateNow, undo: undoMigration, settings };
+    window.KingFlashcards = { render, updateDashboard, syncHighlights, fromNotebook, study, create: openDrawer, manage, fromError, fromStudy, suggest, syncErrors, migrate: migrateNow, undo: undoMigration, settings };
     if (isOpen()) render(); else updateDashboard();
 })();

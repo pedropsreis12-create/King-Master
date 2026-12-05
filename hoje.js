@@ -71,7 +71,7 @@
     function nowHtml(current, plan) {
         if (!current) return `<section class="hj-now done"><span class="hj-done">${B.ph('check-circle')}</span><div class="qg-sp"><h2>${plan.itens.length ? 'Plano de hoje feito' : 'Dia livre'}</h2><p>${plan.itens.length ? 'O que vier agora é extra.' : 'Nada planejado para hoje.'}</p><div class="hj-do"><button type="button" class="qg-btn" data-hj="extra">${B.ph('play')} Estudar</button></div></div></section>`;
         const subject = subjectOf(current), topic = topicOf(current);
-        return `<section class="hj-now" ${color(subject)}>${icon(current, 72)}<div class="qg-sp"><p class="hj-when">${[subject?.subject, span(current), current.vemDe ? `pendente de ${br(current.vemDe).slice(0, 5)}` : ''].filter(Boolean).map(esc).join(' · ')}</p><h2>${esc(current.nome)}</h2>${topic ? `<p>${Check.items(topic).filter(i => i.feito).length} de ${Check.items(topic).length} assuntos</p>` : ''}<div class="hj-do"><button type="button" class="qg-btn subject hj-go" data-hj="start">${B.ph('play')} Iniciar</button><button type="button" class="qg-btn light" data-hj="done">${B.ph('check')} Já fiz</button></div></div></section>`;
+        return `<section class="hj-now" ${color(subject)}>${icon(current, 72)}<div class="qg-sp"><p class="hj-when">${[subject?.subject, span(current), current.vemDe ? `pendente de ${br(current.vemDe).slice(0, 5)}` : ''].filter(Boolean).map(esc).join(' · ')}</p><h2>${esc(current.nome)}</h2>${topic ? `<p>${Check.items(topic).filter(i => i.feito).length} de ${Check.items(topic).length} assuntos</p>` : ''}<div class="hj-do"><button type="button" class="qg-btn subject hj-go" data-hj="start">${B.ph('play')} Iniciar</button><button type="button" class="qg-btn light" data-hj="done">${B.ph('check')} Já fiz</button>${subject && topic && window.KingCadernos ? `<button type="button" class="qg-btn light" data-hj="caderno" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" data-item="${esc(current.itemId || '')}">${B.ph('note-pencil')} Abrir caderno</button>` : ''}</div></div></section>`;
     }
     const blockHtml = (item, history, currentId) => `<button type="button" class="hj-block${Core.done(item, history) ? ' ok' : ''}" data-hj="block" data-id="${esc(item.id)}"${item.id === currentId ? ' aria-current="true"' : ''} ${color(subjectOf(item))}>${icon(item, 38)}<span><b>${esc(item.nome)}</b><small>${span(item)}</small></span>${Core.done(item, history) ? B.ph('check-circle') : ''}</button>`;
     function activitiesHtml(date) {
@@ -245,6 +245,7 @@
     box.addEventListener('click', event => {
         const button = event.target.closest('[data-hj]'), action = button?.dataset.hj;
         if (action === 'start') start();
+        if (action === 'caderno') window.KingCadernos?.abrirConteudo(button.dataset.subject, button.dataset.topic, button.dataset.item);
         if (action === 'block') start(button.dataset.id);
         if (action === 'done') { const id = box.dataset.current; mark(id, { estado: 'feito' }); mostrarDesfazer('Marcado como feito.', () => mark(id, { estado: 'pendente' })); }
         if (action === 'extra') window.KingEstudo.pick({ title: 'O que estudar agora', whole: true }, next => { window.KingEstudo.study(next.subjectId, next.topicId, next.itemId, 'teoria', true); drawTimer(true); });

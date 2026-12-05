@@ -37,23 +37,14 @@
 
     /* ---------- assuntos com caderno ---------- */
     const itensDe = topic => Check?.items ? Check.items(topic) : (topic.itens || []);
-    function assuntos() {
-        const lista = [], notas = dados().notas, idx = indice || new Map();
-        for (const subject of appData.cycleItems || []) for (const topic of subject.topicos || []) {
-            const doConteudo = notas.find(n => String(n.topicId) === String(topic.id) && !n.itemId);
-            const arqConteudo = topic.base ? idx.get(String(topic.base)) || null : null;
-            if (doConteudo || arqConteudo) lista.push({ subject, topic, item: null, nota: doConteudo || null, arquivo: arqConteudo });
-            for (const item of itensDe(topic)) {
-                const nota = notas.find(n => String(n.topicId) === String(topic.id) && String(n.itemId) === String(item.id)) || null;
-                const arquivo = idx.get(String(item.id)) || null;
-                if (nota || arquivo) lista.push({ subject, topic, item, nota, arquivo });
-            }
-        }
-        return lista;
-    }
-    const chaveDe = a => C.chave({ topicId: a.topic.id, itemId: a.item?.id || '' }) + `@${a.topic.id}`;
+    const opcoes = () => ({ itensDe, indice: indice || new Map() });
+    // A árvore tem todo assunto do checklist; "assuntos()" são só os que já têm caderno (IA e revisão do período).
+    const arvore = () => C.arvore(appData, opcoes());
+    const assuntos = () => arvore().flatMap(m => m.conteudos.flatMap(c => c.linhas)).filter(a => a.nota || a.arquivo);
+    const chaveDe = a => a.chave || `${C.chave({ topicId: a.topic.id, itemId: a.item?.id || '' })}@${a.topic.id}`;
     const tituloDe = a => a.nota?.titulo && a.nota.titulo !== 'Caderno' ? a.nota.titulo : a.arquivo?.titulo || a.item?.nome || a.topic.nome;
-    const atual = () => assuntos().find(a => chaveDe(a) === state.sel) || null;
+    const atual = () => state.sel ? C.porChave(appData, state.sel, opcoes()) : null;
+    const nomeLinha = a => a.item ? a.item.nome : 'Visão geral do conteúdo';
     /* Assunto tem caderno? (para o ícone no Mapa da memória e em Matérias) */
     function temCaderno(subject, topic) {
         if (!topic) return false;
@@ -62,20 +53,51 @@
     }
 
     /* ---------- lista ---------- */
+    function recentesHtml() {
+        const lista = C.recentes(appData).map(r => C.porChave(appData, r.chave, opcoes())).filter(Boolean);
+        if (!lista.length) return '';
+        return `<section class="cad-recentes" aria-label="Continuar de onde parei"><h2>Continuar de onde parei</h2><div>${lista.map(a => `<button type="button" class="cad-recente" data-abrir="${esc(a.chave)}" ${window.KingMaterias?.color(a.subject) || ''}>${B.icon(a.subject.subject, 26)}<span><b>${esc(tituloDe(a))}</b><small>${esc(a.subject.subject)} · ${esc(a.topic.nome)}</small></span></button>`).join('')}</div></section>`;
+    }
+    /* Todas as matérias > conteúdos > assuntos; o ponto cheio mostra quem já tem caderno. */
+    function arvoreHtml() {
+        const sel = atual(), aberto = id => state.abertos.has(id) || (sel && (id === `m${sel.subject.id}` || id === `c${sel.topic.id}`));
+        const materias = arvore();
+        if (!materias.length) return '<p class="qg-muted cad-vazio">Cadastre suas matérias no Checklist para ver os cadernos aqui.</p>';
+        return `<nav class="cad-arvore" aria-label="Cadernos por matéria">${materias.map(({ subject, conteudos, comCaderno }) => `<details class="cad-materia" data-grupo="m${esc(subject.id)}"${aberto(`m${subject.id}`) ? ' open' : ''} ${window.KingMaterias?.color(subject) || ''}><summary>${B.icon(subject.subject, 26)}<b>${esc(subject.subject)}</b>${comCaderno ? `<span title="${comCaderno} com caderno">${comCaderno}</span>` : ''}</summary>
+            ${conteudos.map(({ topic, linhas, comCaderno: n }) => `<details class="cad-conteudo" data-grupo="c${esc(topic.id)}"${aberto(`c${topic.id}`) ? ' open' : ''}><summary><span>${esc(topic.nome)}</span>${n ? `<i class="cad-pts" title="${n} com caderno">${n}</i>` : ''}</summary>${linhas.map(a => `<button type="button" class="cad-item${a.chave === state.sel ? ' on' : ''}${a.item ? '' : ' geral'}" data-abrir="${esc(a.chave)}"${a.chave === state.sel ? ' aria-current="true"' : ''}><i class="cad-ponto${a.tem ? ' tem' : ''}" aria-hidden="true"></i><span>${esc(nomeLinha(a))}</span>${a.tem ? '<small class="sr-only">tem caderno</small>' : ''}</button>`).join('')}</details>`).join('')}</details>`).join('')}</nav>`;
+    }
+    function resultadosHtml() {
+        const r = state.resultados;
+        if (!r) return '<div class="qs-load"><i></i><i></i><i></i></div>';
+        if (!r.length) return `<p class="qg-muted cad-vazio">Nada encontrado para “${esc(state.busca.trim())}”.</p>`;
+        return `<div class="cad-resultados">${r.map(x => `<button type="button" class="cad-res" data-abrir="${esc(x.chave)}" ${window.KingMaterias?.color(x.a.subject) || ''}><b>${esc(x.titulo)}</b><small>${esc(x.a.subject.subject)} · ${esc(x.a.topic.nome)}</small>${x.trecho ? `<p>${esc(x.trecho.antes)}<mark>${esc(x.trecho.achado)}</mark>${esc(x.trecho.depois)}</p>` : ''}</button>`).join('')}</div>`;
+    }
+    const buscando = () => state.busca.trim().length >= 2;
     function listaHtml() {
-        const termo = UI.norm(state.busca), todos = assuntos().filter(a => !termo || UI.norm(`${a.subject.subject} ${a.topic.nome} ${a.item?.nome || ''} ${tituloDe(a)} ${a.nota?.texto || ''}`).includes(termo));
-        const materias = new Map();
-        for (const a of todos) {
-            const m = materias.get(a.subject.id) || { subject: a.subject, conteudos: new Map() };
-            const c = m.conteudos.get(a.topic.id) || { topic: a.topic, itens: [] };
-            c.itens.push(a); m.conteudos.set(a.topic.id, c); materias.set(a.subject.id, m);
+        return `<div class="cad-busca"><input class="qg-input" type="search" data-cad-busca value="${esc(state.busca)}" placeholder="Buscar em todos os cadernos" aria-label="Buscar no texto de todos os cadernos"></div>
+            <div class="cad-lugar">${buscando() ? resultadosHtml() : `${recentesHtml()}${arvoreHtml()}`}</div>
+            <div class="qg-row cad-acoes"><button type="button" class="qg-pill" data-cad="semana">${B.ph('calendar-blank')} Revisão da semana</button><button type="button" class="qg-pill" data-cad="mes">${B.ph('calendar-blank')} Revisão do mês</button><button type="button" class="qg-pill" data-cad="backup">${B.ph('upload-simple')} Backup (JSON)</button></div>`;
+    }
+    /* Busca no texto de todos os cadernos: o do aluno e os em arquivo (cada arquivo é lido uma vez). */
+    let buscaVez = 0;
+    async function fazerBusca() {
+        const termo = state.busca.trim(), vez = ++buscaVez;
+        if (termo.length < 2) { state.resultados = null; return trocarLista(); }
+        const partes = [];
+        for (const a of assuntos()) {
+            let texto = a.nota?.texto || '';
+            if (a.arquivo) try { texto = `${C.lerArquivo(await lerArquivo(a.arquivo.arquivo)).corpo}\n\n${texto}`; } catch { /* sem o arquivo agora */ }
+            partes.push({ chave: a.chave, titulo: tituloDe(a), texto, a });
         }
-        const aberto = id => termo || state.abertos.has(id) || [...materias.values()].some(m => [...m.conteudos.values()].some(c => c.itens.some(a => chaveDe(a) === state.sel) && (id === `m${m.subject.id}` || id === `c${c.topic.id}`)));
-        return `<div class="cad-busca"><input class="qg-input" type="search" data-cad-busca value="${esc(state.busca)}" placeholder="Buscar nos cadernos" aria-label="Buscar nos cadernos"></div>
-            <div class="qg-row cad-acoes"><button type="button" class="qg-btn" data-cad="novo">${B.ph('plus')} Novo caderno</button></div>
-            <div class="qg-row cad-acoes"><button type="button" class="qg-pill" data-cad="semana">${B.ph('calendar-blank')} Revisão da semana</button><button type="button" class="qg-pill" data-cad="mes">${B.ph('calendar-blank')} Revisão do mês</button><button type="button" class="qg-pill" data-cad="backup">${B.ph('upload-simple')} Backup (JSON)</button></div>
-            <nav class="cad-arvore" aria-label="Cadernos por matéria">${materias.size ? [...materias.values()].map(m => `<details class="cad-materia" data-grupo="m${esc(m.subject.id)}"${aberto(`m${m.subject.id}`) ? ' open' : ''} ${window.KingMaterias?.color(m.subject) || ''}><summary>${B.icon(m.subject.subject, 26)}<b>${esc(m.subject.subject)}</b><span>${[...m.conteudos.values()].reduce((n, c) => n + c.itens.length, 0)}</span></summary>
-                ${[...m.conteudos.values()].map(c => `<details class="cad-conteudo" data-grupo="c${esc(c.topic.id)}"${aberto(`c${c.topic.id}`) ? ' open' : ''}><summary>${esc(c.topic.nome)}</summary>${c.itens.map(a => `<button type="button" class="cad-item${chaveDe(a) === state.sel ? ' on' : ''}" data-abrir="${esc(chaveDe(a))}"${chaveDe(a) === state.sel ? ' aria-current="true"' : ''}><span>${esc(tituloDe(a))}</span><small>${a.arquivo ? 'arquivo' : ''}${a.arquivo && a.nota?.texto ? ' + ' : ''}${a.nota?.texto ? 'minhas notas' : ''}${a.nota?.status === 'revisado' ? ' · revisado' : ''}</small></button>`).join('')}</details>`).join('')}</details>`).join('') : `<p class="qg-muted cad-vazio">${state.busca ? 'Nada encontrado.' : 'Nenhum caderno ainda. Toque em Novo caderno e escolha a matéria, o conteúdo e o assunto.'}</p>`}</nav>`;
+        if (vez !== buscaVez) return;
+        state.resultados = C.buscar(partes, termo);
+        trocarLista();
+    }
+    function trocarLista() {
+        const lugar = box.querySelector('.cad-lugar');
+        if (!lugar) return;
+        lugar.innerHTML = buscando() ? resultadosHtml() : `${recentesHtml()}${arvoreHtml()}`;
+        B.hydrate(lugar);
     }
 
     /* ---------- leitura ---------- */
@@ -107,16 +129,17 @@
         const arquivoHtml = secoes.length ? `<section class="cad-arquivo" aria-label="Caderno">${secoes.map(s => { const alvo = alvoArq(s), nota2 = C.anotacao(appData, alvo); return `<div class="cad-sec"><div class="cad-texto markdown-cad" data-alvo="${esc(alvo)}">${C.render(s.texto, { prefixo: `cad-a-${s.id}` }).html}</div>${sobreposto ? (nota2 ? `<aside class="cad-anot"><b>Minha anotação</b><p>${esc(nota2)}</p></aside>` : '') : `<details class="cad-anot"${nota2 ? ' open' : ''}><summary>${B.ph('pencil-line')} ${nota2 ? 'Minha anotação' : 'Anotar nesta parte'}</summary><textarea class="qg-input" data-anot="${esc(alvo)}" rows="3" maxlength="4000" placeholder="Sua anotação fica só na sua conta, sem mudar o caderno.">${esc(nota2)}</textarea></details>`}</div>`; }).join('')}</section>` : (a.arquivo && !partesArquivo ? '<div class="qs-load"><i></i><i></i><i></i></div>' : '');
         const editor = state.editando && !sobreposto;
         if (editor) return `${cabecalho(a)}${barra(a)}<p class="qg-muted cad-dica">Aqui você edita as suas notas.${secoes.length ? " O caderno em arquivo continua igual e volta a aparecer quando você salvar." : ""}</p><article class="cad-corpo">${editorHtml(a)}</article>${state.msg ? `<p class="cad-msg" role="status">${esc(state.msg)}</p>` : ""}`;
-        const proprioHtml = editor ? editorHtml(a) : nota?.texto ? `<section class="cad-nota"><h2 id="cad-minhas" class="cad-rotulo">${secoes.length ? 'Minhas notas' : ''}</h2><div class="cad-texto markdown-cad" data-alvo="nota:${esc(nota.id)}">${proprio.html}</div></section>` : secoes.length ? '' : `<p class="qg-muted cad-vazio">Este caderno ainda não tem texto. Toque em Editar para escrever.</p>`;
+        const proprioHtml = editor ? editorHtml(a) : nota?.texto ? `<section class="cad-nota"><h2 id="cad-minhas" class="cad-rotulo">${secoes.length ? 'Minhas notas' : ''}</h2><div class="cad-texto markdown-cad" data-alvo="nota:${esc(nota.id)}">${proprio.html}</div></section>` : secoes.length ? '' : `<div class="cad-vazio cad-novo-aqui"><p class="qg-muted">Este assunto ainda não tem caderno. Ele é criado sozinho quando você começa a escrever.</p><button type="button" class="qg-btn" data-cad="editar">${B.ph('pencil-simple')} Escrever</button></div>`;
         return `${cabecalho(a)}${sobreposto ? corBotoes() : barra(a)}${titulos.length > 1 && !editor ? `<details class="cad-sumario"${titulos.length <= 12 ? ' open' : ''}><summary>Sumário</summary><ol>${titulos.map(t => `<li class="n${t.nivel}"><a href="#${esc(t.id)}" data-ir="${esc(t.id)}">${esc(t.texto)}</a></li>`).join('')}</ol></details>` : ''}
             <article class="cad-corpo${state.borracha ? ' apagando' : state.marcador ? ' pintando' : ''}">${arquivoHtml}${proprioHtml}</article>${state.msg ? `<p class="cad-msg" role="status">${esc(state.msg)}</p>` : ''}`;
     }
 
     /* ---------- editor ---------- */
     const chaveRascunho = id => `qg_caderno_rascunho:${id}`;
+    const rascunhoDe = a => a.nota?.id || a.chave;
     const lerRascunho = id => { try { return JSON.parse(localStorage.getItem(chaveRascunho(id)) || 'null'); } catch { return null; } };
     function editorHtml(a) {
-        const nota = a.nota, outros = dados().notas.filter(n => n.id !== nota.id);
+        const nota = a.nota || { id: '', titulo: tituloDe(a), fonte: '', status: 'rascunho', relacionados: [] }, outros = dados().notas.filter(n => n.id !== nota.id);
         const ferramentas = [['h2', 'Título', 'T'], ['h3', 'Subtítulo', 't'], ['bold', 'Negrito', '<b>N</b>'], ['italic', 'Itálico', '<i>I</i>'], ['ul', 'Lista', '•'], ['ol', 'Lista numerada', '1.'], ['tabela', 'Tabela', '▦'], ['imagem', 'Imagem', B.ph('image')], ['formula', 'Fórmula', '∑']];
         return `<form class="cad-form" data-cad-form>
             <div class="cad-campos"><label>Título<input class="qg-input" name="titulo" maxlength="120" value="${esc(nota.titulo === 'Caderno' ? tituloDe(a) : nota.titulo)}"></label>
@@ -125,7 +148,7 @@
             ${outros.length ? `<label>Cadernos relacionados<select class="qg-input" name="relacionados" multiple size="${Math.min(5, outros.length)}">${outros.map(n => `<option value="${esc(n.id)}"${(nota.relacionados || []).includes(n.id) ? ' selected' : ''}>${esc(n.titulo)}</option>`).join('')}</select></label>` : ''}</div>
             <div class="cad-ferramentas" role="toolbar" aria-label="Formatação">${ferramentas.map(([id, nome, rotulo]) => `<button type="button" data-fmt="${id}" aria-label="${nome}" title="${nome}">${rotulo}</button>`).join('')}<input type="file" accept="image/*" data-cad-imagem hidden></div>
             <div class="cad-texto markdown-cad cad-editor" contenteditable="true" spellcheck="true" data-editor aria-label="Texto do caderno"></div>
-            <div class="qg-row cad-salvar"><button type="submit" class="qg-btn">${B.ph('check')} Salvar</button><button type="button" class="qg-btn light" data-cad="cancelar">Cancelar</button><small class="qg-muted">O rascunho fica salvo neste aparelho enquanto você escreve.</small></div></form>`;
+            <div class="qg-row cad-salvar"><button type="submit" class="qg-btn">${B.ph('check')} Salvar</button><button type="button" class="qg-btn light" data-cad="cancelar">Cancelar</button><small class="qg-muted">${a.nota ? 'O rascunho fica salvo neste aparelho enquanto você escreve.' : 'O caderno deste assunto é criado quando você salvar algum texto.'}</small></div></form>`;
     }
     // Colar de outro lugar: mantém títulos, negrito, listas, tabelas e imagens, e joga fora o resto (como o safeDraftHtml do Fênix).
     const PERMITIDAS = new Set(['P', 'DIV', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'H1', 'H2', 'H3', 'H4', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'HR', 'SPAN', 'IMG', 'A']);
@@ -144,10 +167,10 @@
     function abrirEditor(a) {
         const area = box.querySelector('[data-editor]');
         if (!area) return;
-        const salvo = lerRascunho(a.nota.id);
-        area.innerHTML = htmlSeguro(salvo?.html || C.render(a.nota.texto).html);
+        const salvo = lerRascunho(rascunhoDe(a)), base = a.nota?.texto || '';
+        area.innerHTML = htmlSeguro(salvo?.html || C.render(base).html);
         imagensNuvem(area);
-        if (salvo) state.msg = salvo.base !== a.nota.texto ? 'Rascunho recuperado. O texto salvo mudou depois; confira antes de salvar.' : 'Rascunho recuperado deste aparelho.';
+        if (salvo) state.msg = salvo.base !== base ? 'Rascunho recuperado. O texto salvo mudou depois; confira antes de salvar.' : 'Rascunho recuperado deste aparelho.';
         area.addEventListener('input', () => guardarRascunho(a));
         area.addEventListener('paste', event => {
             event.preventDefault();
@@ -162,18 +185,20 @@
     function guardarRascunho(a) {
         const area = box.querySelector('[data-editor]');
         if (!area) return;
-        try { localStorage.setItem(chaveRascunho(a.nota.id), JSON.stringify({ html: area.innerHTML, base: a.nota.texto, em: Date.now() })); }
+        try { localStorage.setItem(chaveRascunho(rascunhoDe(a)), JSON.stringify({ html: area.innerHTML, base: a.nota?.texto || '', em: Date.now() })); }
         catch { aviso('Sem espaço para o rascunho neste aparelho. Salve antes de sair.', true); }
     }
     function salvarEditor(a) {
         const form = box.querySelector('[data-cad-form]'), area = box.querySelector('[data-editor]');
         if (!form || !area) return;
         const texto = C.paraMarkdown(area), campos = new FormData(form);
-        const antes = structuredClone(dados());
+        if (!a.nota && !C.temTexto(texto) && !/!\[/.test(texto)) return aviso('Escreva alguma coisa para criar o caderno deste assunto.', true);
+        const antes = structuredClone(dados()), rascunho = rascunhoDe(a);
         try {
-            C.salvar(appData, a.nota.id, { titulo: campos.get('titulo') || tituloDe(a), fonte: campos.get('fonte'), status: campos.get('status'), relacionados: campos.getAll('relacionados'), texto });
+            const nota = garantirNota(a);
+            C.salvar(appData, nota.id, { titulo: campos.get('titulo') || tituloDe(a), fonte: campos.get('fonte'), status: campos.get('status'), relacionados: campos.getAll('relacionados'), texto });
             if (!guardar(antes)) return;
-            try { localStorage.removeItem(chaveRascunho(a.nota.id)); } catch { /* fica o rascunho */ }
+            try { localStorage.removeItem(chaveRascunho(rascunho)); } catch { /* fica o rascunho */ }
             state.editando = false; state.msg = 'Caderno salvo. A versão anterior ficou guardada em Versões.';
             render();
         } catch (erro) { aviso(erro.message, true); }
@@ -219,7 +244,7 @@
             aviso('Preparando a imagem…');
             const img = await comprimir(arquivo), id = UI.uid('cadimg').slice(0, 60);
             await imagemLocal(id, { id, ...img });
-            window.kingCloud?.saveReviewImage?.({ id, reviewId: `caderno-${a.nota.id}`.slice(0, 40), name: String(arquivo.name || 'Imagem do caderno').slice(0, 100), ...img }).catch(() => {});
+            window.kingCloud?.saveReviewImage?.({ id, reviewId: `caderno-${a.nota?.id || a.topic.id}`.slice(0, 40), name: String(arquivo.name || 'Imagem do caderno').slice(0, 100), ...img }).catch(() => {});
             box.querySelector('[data-editor]')?.focus();
             document.execCommand('insertHTML', false, `<img data-nimg="${esc(id)}" src="${esc(img.dataUrl)}" alt="${esc(String(arquivo.name || 'imagem').replace(/\.[a-z]+$/i, '').slice(0, 80))}"><p><br></p>`);
             guardarRascunho(a); aviso('');
@@ -334,9 +359,10 @@
         if (!document.getElementById('caderno-revisao')?.classList.contains('active')) return;
         if (box.contains(document.activeElement) && document.activeElement.matches('[data-editor], textarea, input[type=search]')) return;
         if (!indice) await carregarIndice();
+        migrarUmaVez();
         const a = atual();
         if (!a) { state.painel = 'lista'; partesArquivo = null; }
-        box.innerHTML = `<div class="cad-layout painel-${state.painel}"><aside class="cad-lista">${listaHtml()}</aside><main class="cad-leitura">${a ? leituraHtml(a) : '<div class="cad-boasvindas"><h1>Caderno de Revisão</h1><p class="qg-muted">Um caderno por assunto, ligado às suas revisões. Escolha um na lista ou crie um novo.</p></div>'}</main></div>`;
+        box.innerHTML = `${avisoMigracao()}<div class="cad-layout painel-${state.painel}"><aside class="cad-lista">${listaHtml()}</aside><main class="cad-leitura">${a ? leituraHtml(a) : `<div class="cad-boasvindas"><h1>Caderno de Revisão</h1><p class="qg-muted">Um caderno para cada assunto do seu checklist. Toque em qualquer assunto na lista: a página abre na hora e o caderno é criado quando você começa a escrever.</p>${recentesHtml()}</div>`}</main></div>`;
         B.hydrate(box);
         if (!a) return;
         if (a.arquivo && !partesArquivo && !state.editando) { carregarPartes(a); return; }
@@ -352,9 +378,23 @@
         catch (erro) { partesArquivo = { caminho, secoes: [] }; state.msg = erro.message; }
         render();
     }
+    /* Cópia dos cadernos antes da mudança para o Caderno novo; "Desfazer" fica 7 dias. */
+    function migrarUmaVez() {
+        const antes = structuredClone(dados());
+        const migrou = C.migrar(appData), limpou = C.limparMigracao(appData);
+        if (migrou || limpou) guardar(antes);
+    }
+    function avisoMigracao() {
+        if (!C.podeDesfazer(appData)) return '';
+        const ate = new Date(dados().migracao.em + C.DIAS_DESFAZER * 864e5).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        return `<div class="cad-migra" role="status">${B.ph('arrows-clockwise')}<p>Seus cadernos passaram para o Caderno novo, com uma cópia guardada. Se algo ficou estranho, dá para voltar até ${ate}.</p><button type="button" class="qs-link" data-cad="desfazer-migracao">Desfazer</button></div>`;
+    }
     function abrir(chave) {
         if (state.editando && !confirm('Sair da edição? O rascunho continua salvo neste aparelho.')) return;
-        state.sel = chave; state.painel = 'leitura'; state.editando = false; state.msg = ''; partesArquivo = null;
+        const a = C.porChave(appData, chave, opcoes());
+        // Assunto sem caderno abre direto para escrever; o caderno só nasce quando salvar algum texto.
+        state.sel = chave; state.painel = 'leitura'; state.editando = !!a && !a.nota && !a.arquivo; state.msg = ''; partesArquivo = null;
+        if (a) { C.abriu(appData, chave); guardar(); }
         try { sessionStorage.setItem('qg_caderno_sel', chave); } catch { /* só nesta visita */ }
         render();
         box.querySelector('.cad-leitura')?.scrollIntoView?.({ block: 'start' });
@@ -363,31 +403,6 @@
         if (a.nota) return a.nota;
         const nota = C.criar(appData, { subjectId: a.subject.id, topicId: a.topic.id, itemId: a.item?.id || '', titulo: tituloDe(a) }, { makeId: UI.uid });
         return nota;
-    }
-
-    /* ---------- novo caderno ---------- */
-    function novo() {
-        const materias = (appData.cycleItems || []).filter(s => (s.topicos || []).length);
-        if (!materias.length) return showToast('Cadastre suas matérias antes de criar um caderno.', true);
-        const node = UI.modal('cadNovo', 'Novo caderno', `<form class="cad-novo" data-novo><label>Matéria<select class="qg-input" name="materia" required>${UI.options(materias.map(s => [s.id, s.subject]), materias[0].id)}</select></label><label>Conteúdo<select class="qg-input" name="conteudo" required></select></label><label>Assunto<select class="qg-input" name="assunto"></select></label><label>Título (opcional)<input class="qg-input" name="titulo" maxlength="120"></label></form>`, '<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn" data-criar>Criar</button>');
-        const form = node.querySelector('[data-novo]'), sel = n => form.elements[n];
-        const encher = nivel => {
-            const s = materias.find(x => String(x.id) === sel('materia').value);
-            if (nivel <= 1) sel('conteudo').innerHTML = UI.options((s?.topicos || []).map(t => [t.id, t.nome]), '');
-            const t = s?.topicos?.find(x => String(x.id) === sel('conteudo').value);
-            sel('assunto').innerHTML = `<option value="">Conteúdo inteiro</option>${UI.options(itensDe(t || {}).map(i => [i.id, i.nome]), itensDe(t || {})[0]?.id || '')}`;
-        };
-        sel('materia').addEventListener('change', () => encher(1)); sel('conteudo').addEventListener('change', () => encher(2)); encher(1);
-        node.querySelector('[data-criar]').addEventListener('click', () => {
-            const s = materias.find(x => String(x.id) === sel('materia').value), t = s?.topicos?.find(x => String(x.id) === sel('conteudo').value), item = itensDe(t || {}).find(i => String(i.id) === sel('assunto').value) || null;
-            if (!s || !t) return;
-            const antes = structuredClone(dados());
-            const nota = C.criar(appData, { subjectId: s.id, topicId: t.id, itemId: item?.id || '', titulo: sel('titulo').value || item?.nome || t.nome }, { makeId: UI.uid });
-            if (!guardar(antes)) return;
-            node.close();
-            state.sel = chaveDe({ subject: s, topic: t, item }); state.painel = 'leitura'; state.editando = !nota.texto; state.msg = ''; partesArquivo = null;
-            render();
-        });
     }
 
     /* ---------- versões ---------- */
@@ -411,8 +426,7 @@
             const resposta = e.target.closest('[data-nota]')?.dataset.nota;
             if (!resposta) return;
             const antes = structuredClone(dados());
-            const nota = garantirNota(a);
-            C.revisei(appData, nota.id, hoje());
+            if (a.nota) C.revisei(appData, a.nota.id, hoje());
             const resultado = window.KingRevisoes?.rateTopic?.(a.subject.id, a.topic.id, resposta);
             if (!resultado && !guardar(antes)) return;
             node.close();
@@ -533,11 +547,16 @@
         const acao = e.target.closest('[data-cad]')?.dataset.cad, a = atual();
         if (!acao) return;
         const acoes = {
-            novo, backup, semana: () => revisaoPeriodo('semana'), mes: () => revisaoPeriodo('mes'),
+            backup, semana: () => revisaoPeriodo('semana'), mes: () => revisaoPeriodo('mes'),
             voltar() { state.painel = 'lista'; render(); },
+            'desfazer-migracao'() {
+                if (!confirm('Voltar os cadernos para como estavam antes da mudança? O texto de agora fica guardado em Versões.')) return;
+                const antes = structuredClone(dados());
+                if (C.desfazerMigracao(appData) && guardar(antes)) { state.msg = 'Pronto: voltou como estava. O texto de agora ficou guardado em Versões.'; render(); }
+            },
             borracha() { state.borracha = !state.borracha; state.msg = state.borracha ? 'Borracha ligada: toque num destaque para apagar.' : ''; render(); },
-            editar() { if (!a) return; const antes = structuredClone(dados()); if (!a.nota) { garantirNota(a); if (!guardar(antes)) return; } state.editando = true; state.msg = ''; render(); },
-            cancelar() { const n = atual()?.nota; if (n && lerRascunho(n.id) && !confirm('Descartar o rascunho deste caderno?')) return; if (n) try { localStorage.removeItem(chaveRascunho(n.id)); } catch { /* nada */ } state.editando = false; state.msg = ''; render(); },
+            editar() { if (!a) return; state.editando = true; state.msg = ''; render(); },
+            cancelar() { const id = a && rascunhoDe(a); if (id && lerRascunho(id) && !confirm('Descartar o rascunho deste caderno?')) return; if (id) try { localStorage.removeItem(chaveRascunho(id)); } catch { /* nada */ } state.editando = false; state.msg = ''; render(); },
             revisei: () => a && revisei(a), versoes: () => a?.nota && versoes(a), word: () => a && word(a),
             questoes: () => a && escolherRecorte(a, 'Gerar questões do meu caderno', (partes, qtd) => gerarQuestoes(partes, qtd, `Questões: ${tituloDe(a)}`)),
             flash: () => a && escolherRecorte(a, 'Gerar flashcards do meu caderno', (partes, qtd) => gerarFlashcards(partes, qtd, a)),
@@ -551,7 +570,7 @@
     });
     box.addEventListener('submit', e => { if (e.target.matches('[data-cad-form]')) { e.preventDefault(); const a = atual(); if (a) salvarEditor(a); } });
     box.addEventListener('input', e => {
-        if (e.target.matches('[data-cad-busca]')) { state.busca = e.target.value; const lista = box.querySelector('.cad-arvore'); if (lista) { const tmp = document.createElement('div'); tmp.innerHTML = listaHtml(); lista.replaceWith(tmp.querySelector('.cad-arvore')); B.hydrate(box); } }
+        if (e.target.matches('[data-cad-busca]')) { state.busca = e.target.value; state.resultados = null; trocarLista(); clearTimeout(e.target._t); e.target._t = setTimeout(fazerBusca, 220); }
         if (e.target.matches('[data-anot]')) { clearTimeout(e.target._t); e.target._t = setTimeout(() => { C.anotar(appData, e.target.dataset.anot, e.target.value); guardar(); }, 600); }
     });
     box.addEventListener('change', e => { if (e.target.matches('[data-cad-imagem]')) { const a = atual(); if (a) inserirImagem(e.target.files?.[0], a); e.target.value = ''; } });
@@ -559,14 +578,30 @@
     window.addEventListener('beforeunload', () => { if (state.editando) { const a = atual(); if (a?.nota) guardarRascunho(a); } });
 
     /* ---------- abrir a partir da revisão (por cima da Sessão do dia) ---------- */
-    async function abrirSobre(subjectId, topicId) {
+    /* Linhas da árvore de um conteúdo; com itemId, o assunto escolhido vem primeiro. */
+    function doConteudo(subjectId, topicId) {
+        const m = arvore().find(x => String(x.subject.id) === String(subjectId)), c = m?.conteudos.find(x => String(x.topic.id) === String(topicId));
+        return c?.linhas || [];
+    }
+    async function abrirSobre(subjectId, topicId, itemId = '') {
         await carregarIndice();
-        const lista = assuntos().filter(a => String(a.subject.id) === String(subjectId) && String(a.topic.id) === String(topicId));
-        if (!lista.length) return showToast('Este conteúdo ainda não tem caderno.', true);
+        const todas = doConteudo(subjectId, topicId), pedido = itemId ? todas.find(a => String(a.item?.id || '') === String(itemId)) : null;
+        const lista = todas.filter(a => a.nota || a.arquivo || a === pedido);
+        if (!todas.length) return showToast('Não achei este conteúdo no checklist.', true);
+        // Sem caderno ainda: abre a página do assunto na aba do Caderno, pronta para escrever.
+        if (!lista.length || (pedido && !pedido.nota && !pedido.arquivo)) {
+            const a = pedido || todas[0];
+            if (!confirm(`${nomeLinha(a)} ainda não tem caderno. Abrir a página para escrever agora?`)) return;
+            document.querySelectorAll('.cad-camada').forEach(x => x.remove());
+            window.KingEstudo?.minimize?.();
+            return abrirConteudo(subjectId, topicId, a.item?.id || '');
+        }
+        if (pedido) lista.splice(lista.indexOf(pedido), 1), lista.unshift(pedido);
         const camada = document.createElement('div');
         camada.className = 'qs-screen cad-camada'; camada.setAttribute('role', 'dialog'); camada.setAttribute('aria-modal', 'true'); camada.setAttribute('aria-label', 'Caderno');
         document.body.append(camada);
-        let escolhido = lista.sort((x, y) => (y.nota?.atualizadoEm || 0) - (x.nota?.atualizadoEm || 0))[0];
+        let escolhido = pedido || lista.sort((x, y) => (y.nota?.atualizadoEm || 0) - (x.nota?.atualizadoEm || 0))[0];
+        C.abriu(appData, chaveDe(escolhido)); guardar();
         const fechar = () => { camada.remove(); document.removeEventListener('keydown', esc2); };
         const esc2 = ev => { if (ev.key === 'Escape') fechar(); };
         document.addEventListener('keydown', esc2);
@@ -592,11 +627,19 @@
         desenhar();
     }
     /* Abre a aba já no caderno do conteúdo. */
-    async function abrirConteudo(subjectId, topicId) {
+    async function abrirConteudo(subjectId, topicId, itemId = '') {
         await carregarIndice();
-        const a = assuntos().find(x => String(x.subject.id) === String(subjectId) && String(x.topic.id) === String(topicId));
-        if (a) { state.sel = chaveDe(a); state.painel = 'leitura'; state.editando = false; partesArquivo = null; }
+        const todas = doConteudo(subjectId, topicId);
+        // O assunto pedido; senão o caderno mais recente do conteúdo; senão a visão geral do conteúdo.
+        const a = (itemId && todas.find(x => String(x.item?.id || '') === String(itemId))) || todas.filter(x => x.nota || x.arquivo).sort((x, y) => (y.nota?.atualizadoEm || 0) - (x.nota?.atualizadoEm || 0))[0] || todas[0];
+        if (a) {
+            state.sel = chaveDe(a); state.painel = 'leitura'; state.editando = !a.nota && !a.arquivo; state.msg = ''; state.busca = ''; partesArquivo = null;
+            state.abertos.add(`m${a.subject.id}`); state.abertos.add(`c${a.topic.id}`);
+            C.abriu(appData, state.sel); guardar();
+            try { sessionStorage.setItem('qg_caderno_sel', state.sel); } catch { /* só nesta visita */ }
+        }
         showSection('caderno-revisao');
+        render();
     }
 
     window.addEventListener('king-master-section', e => { if (e.detail === 'caderno-revisao') { carregarIndice(true).then(() => render()); } });

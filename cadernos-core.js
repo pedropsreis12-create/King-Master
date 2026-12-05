@@ -303,14 +303,108 @@
         return { conteudos, assuntos };
     }
 
+    /* ---------- árvore do checklist: toda matéria > conteúdo > assunto, com ou sem caderno ----------
+       itensDe(topic) devolve os assuntos do conteúdo; indice é um Map assunto -> caderno em arquivo. */
+    function arvore(data, { itensDe = t => lista(t.itens), indice = new Map() } = {}) {
+        const notas = ensure(data).notas;
+        return lista(data.cycleItems).map(subject => {
+            const conteudos = lista(subject.topicos).map(topic => {
+                const linha = item => {
+                    const itemId = item ? String(item.id) : '';
+                    const nota = notas.find(n => String(n.topicId) === String(topic.id) && String(n.itemId || '') === itemId) || null;
+                    const arquivo = (item ? indice.get(itemId) : topic.base ? indice.get(String(topic.base)) : null) || null;
+                    return { subject, topic, item: item || null, nota, arquivo, chave: `${chave({ topicId: topic.id, itemId })}@${topic.id}`, tem: !!(arquivo || (nota && temTexto(nota.texto))) };
+                };
+                const linhas = [linha(null), ...lista(itensDe(topic)).map(linha)];
+                return { topic, linhas, comCaderno: linhas.filter(l => l.tem).length };
+            });
+            return { subject, conteudos, comCaderno: conteudos.reduce((n, c) => n + c.comCaderno, 0) };
+        });
+    }
+    /* Acha o assunto pela chave, mesmo sem caderno ainda. */
+    function porChave(data, alvo, opcoes) {
+        for (const m of arvore(data, opcoes)) for (const c of m.conteudos) for (const l of c.linhas) if (l.chave === alvo) return l;
+        return null;
+    }
+
+    /* ---------- busca no texto de todos os cadernos (sem acento, sem maiúscula) ---------- */
+    function normalizado(texto) {
+        let saida = ''; const mapa = [];
+        const s = String(texto || '');
+        for (let i = 0; i < s.length; i++) { const k = key(s[i]) || (/\s/.test(s[i]) ? ' ' : ''); for (const ch of k) { saida += ch; mapa.push(i); } }
+        return { saida, mapa };
+    }
+    /* Trecho em volta da 1ª ocorrência: { antes, achado, depois, vezes } (null se não achou). */
+    function trecho(texto, termo, raio = 60) {
+        const alvo = key(termo).replace(/\s+/g, ' ');
+        if (alvo.length < 2) return null;
+        const limpo = String(texto || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/[#>*_`|~$]/g, ' ').replace(/\s+/g, ' ');
+        const { saida, mapa } = normalizado(limpo), achou = saida.indexOf(alvo);
+        if (achou < 0) return null;
+        const de = mapa[achou], ate = mapa[achou + alvo.length - 1] + 1, ini = Math.max(0, de - raio), fim = Math.min(limpo.length, ate + raio);
+        return { antes: (ini > 0 ? '…' : '') + limpo.slice(ini, de).trimStart(), achado: limpo.slice(de, ate), depois: limpo.slice(ate, fim).trimEnd() + (fim < limpo.length ? '…' : ''), vezes: saida.split(alvo).length - 1 };
+    }
+    /* partes: [{ chave, titulo, texto }] → resultados com o trecho achado; título também conta. */
+    function buscar(partes, termo, max = 30) {
+        const saida = [];
+        for (const p of lista(partes)) {
+            const noTitulo = key(p.titulo).includes(key(termo).trim()), t = trecho(p.texto, termo);
+            if (!t && !noTitulo) continue;
+            saida.push({ ...p, trecho: t, pontos: (t?.vezes || 0) + (noTitulo ? 5 : 0) });
+        }
+        return saida.sort((a, b) => b.pontos - a.pontos).slice(0, max);
+    }
+
+    /* ---------- continuar de onde parei (vai para a nuvem: abre no PC, continua no tablet) ---------- */
+    function abriu(data, alvo, now = Date.now()) {
+        const box = ensure(data);
+        box.recentes = [{ chave: String(alvo), em: now }, ...lista(box.recentes).filter(r => r.chave !== String(alvo))].slice(0, 10);
+        return box.recentes;
+    }
+    const recentes = (data, n = 3) => lista(ensure(data).recentes).slice(0, n);
+
+    /* ---------- migração para o caderno novo: cópia antes e "Desfazer" por 7 dias ---------- */
+    const FORMATO = 2, DIAS_DESFAZER = 7;
+    function migrar(data, now = Date.now()) {
+        const box = ensure(data);
+        if (box.formato >= FORMATO) return false;
+        const copia = JSON.parse(JSON.stringify({ notas: box.notas, versoes: box.versoes, destaques: box.destaques, anotacoes: box.anotacoes }));
+        box.migracao = { em: now, de: Number(box.formato) || 1, copia };
+        box.formato = FORMATO;
+        return true;
+    }
+    const podeDesfazer = (data, now = Date.now()) => { const m = ensure(data).migracao; return !!(m?.copia && !m.desfeitaEm && now - m.em < DIAS_DESFAZER * 864e5); };
+    /* Volta textos, destaques e anotações para antes da migração. O texto de agora vira versão (nada se perde). */
+    function desfazerMigracao(data, now = Date.now()) {
+        if (!podeDesfazer(data, now)) return false;
+        const box = ensure(data), { copia } = box.migracao;
+        for (const antiga of copia.notas) {
+            const atual = nota(data, antiga.id);
+            if (atual) salvar(data, antiga.id, { titulo: antiga.titulo, texto: antiga.texto, fonte: antiga.fonte, status: antiga.status }, now);
+            else box.notas.push(antiga);
+        }
+        const ids = new Set(box.versoes.map(v => v.id));
+        box.versoes.push(...copia.versoes.filter(v => !ids.has(v.id)));
+        box.destaques = copia.destaques; box.anotacoes = copia.anotacoes;
+        box.migracao.desfeitaEm = now;
+        return true;
+    }
+    /* Depois dos 7 dias a cópia sai, para não ocupar espaço. */
+    function limparMigracao(data, now = Date.now()) {
+        const m = ensure(data).migracao;
+        if (m?.copia && now - m.em >= DIAS_DESFAZER * 864e5) { delete m.copia; return true; }
+        return false;
+    }
+
     /* ---------- exportar ---------- */
     function word(titulo, corpoHtml, info = '') {
         return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.45}h1{font-size:20pt}h2{font-size:15pt;margin-top:18pt}h3{font-size:13pt}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4pt 6pt}blockquote{border-left:3pt solid #999;margin-left:0;padding-left:8pt;color:#444}</style></head><body><h1>${esc(titulo)}</h1>${info ? `<p><i>${esc(info)}</i></p>` : ''}${corpoHtml}</body></html>`;
     }
-    const backup = data => JSON.stringify({ tipo: 'king-master-cadernos', versao: 1, exportadoEm: new Date().toISOString(), ...ensure(data) }, null, 1);
+    const backup = data => { const { migracao, ...resto } = ensure(data); return JSON.stringify({ tipo: 'king-master-cadernos', versao: 1, exportadoEm: new Date().toISOString(), ...resto }, null, 1); };
     const tamanho = data => JSON.stringify(ensure(data)).length;
 
     return { STATUS, CORES, MAX_VERSOES, MAX_IMAGEM, key, slug, ensure, nota, chave, doAssunto, criar, salvar, versoes, restaurar, apagar, revisei,
         destaques, destacar, apagarDestaques, faixas, inicio, anotar, anotacao, urlImagem, inline, render, sumario, lerArquivo, paraMarkdown,
-        temTexto, fonteIa, periodo, estudados, word, backup, tamanho };
+        temTexto, fonteIa, periodo, estudados, word, backup, tamanho, arvore, porChave, trecho, buscar, abriu, recentes,
+        FORMATO, DIAS_DESFAZER, migrar, podeDesfazer, desfazerMigracao, limparMigracao };
 });

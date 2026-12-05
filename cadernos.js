@@ -115,7 +115,7 @@
     function barra(a) {
         return `<div class="cad-barra">${contadorCartoes(a)}<div class="cad-papel" role="group" aria-label="Fundo do papel">${PAPEIS.map(([id, nome]) => `<button type="button" data-papel="${id}" aria-pressed="${papelAtual() === id}" title="Papel ${nome.toLowerCase()}"><i class="pp-${id}" aria-hidden="true"></i><span class="sr-only">Papel ${nome.toLowerCase()}</span></button>`).join('')}</div>
             <span class="cad-salvo" data-salvo aria-live="polite">${a.nota ? `${B.ph('check')} Salvo` : 'Escreva para criar'}</span>
-            <div class="qg-row cad-botoes"><button type="button" class="qg-btn light cad-so-icone" data-cad="foco" aria-label="Tela cheia" title="Tela cheia">${B.ph(state.foco ? 'x' : 'arrows-out')}</button><button type="button" class="qg-btn" data-cad="revisei">${B.ph('check')} Revisei</button>
+            <div class="qg-row cad-botoes"><button type="button" class="qg-btn light" data-caneta aria-pressed="${caneta.on}" title="Escrever com a caneta (S Pen). O dedo continua rolando.">${B.ph('pencil-simple')} Caneta</button><button type="button" class="qg-btn light cad-so-icone" data-cad="foco" aria-label="Tela cheia" title="Tela cheia">${B.ph(state.foco ? 'x' : 'arrows-out')}</button><button type="button" class="qg-btn" data-cad="revisei">${B.ph('check')} Revisei</button>
             <details class="cad-mais"><summary class="qg-btn light">Mais ${B.ph('caret-down')}</summary><div>
             <button type="button" class="qs-link" data-cad="detalhes">${B.ph('pencil-simple')} Título, fonte e situação</button>
             <button type="button" class="qs-link" data-cad="questoes">${B.ph('lightning')} Gerar questões do meu caderno</button>
@@ -191,7 +191,7 @@
         if (!area || area.dataset.ligado) return;
         area.dataset.ligado = '1';
         state.sessao ||= UI.uid('sessao');
-        area.addEventListener('input', () => { agendarSalvar(); conferirBarra(area); });
+        area.addEventListener('input', () => { agendarSalvar(); conferirBarra(area); redesenharTinta(); });
         // Ao sair da página: salva e desenha as fórmulas digitadas como $...$.
         area.addEventListener('blur', () => { if (timerSalvar) salvarAgora(); setTimeout(() => { if (document.activeElement !== area && area.isConnected) formulasEditor(area); }, 0); });
         area.addEventListener('paste', event => {
@@ -587,6 +587,230 @@
     }
     function aviso(texto, erro) { state.msg = texto; const p = box.querySelector('.cad-msg'); if (p) p.textContent = texto; else if (texto) showToast(texto, erro); }
 
+    /* ---------- caneta (S Pen): só pointerType "pen" escreve; o dedo continua rolando; a palma é ignorada ---------- */
+    const CAN = C.CANETA, SVGNS = 'http://www.w3.org/2000/svg';
+    const caneta = { on: false, ferramenta: 'caneta', cor: { caneta: CAN.caneta[0], marca: CAN.marca[0] }, esp: CAN.espessuras[1], ativo: null, dedo: null, inercia: 0 };
+    let barraCaneta = null;
+    const areasTinta = raiz => [...(raiz || box).querySelectorAll('.cad-corpo [data-alvo], .cad-corpo [data-editor]')];
+    const blocosDe = area => [...area.children].filter(el => !el.matches('[data-skip], .cad-ia-espera'));
+    function camada(area) {
+        const pai = area.parentElement;
+        pai.classList.add('cad-com-tinta');
+        let svg = [...pai.children].find(el => el.__area === area);
+        if (!svg) { svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('class', 'cad-tinta'); svg.setAttribute('aria-hidden', 'true'); svg.__area = area; pai.appendChild(svg); }
+        return svg;
+    }
+    function geometria(area) {
+        const ra = area.getBoundingClientRect(), blocos = blocosDe(area);
+        return { ra, blocos, ass: blocos.map(b => C.assinatura(b.textContent)), tops: blocos.map(b => b.getBoundingClientRect().top - ra.top) };
+    }
+    // Onde cada traço aparece agora: escala pela largura atual e desce junto com o bloco dele.
+    const posicao = (t, g) => { const i = C.blocoDoTraco(t.ancora, g.ass); return { s: g.ra.width / t.w, dy: i >= 0 ? g.tops[i] : 0 }; };
+    function desenharTinta(area) {
+        if (!area?.isConnected) return;
+        const alvo = area.dataset.alvo, lista = alvo ? C.tracos(appData, alvo) : [];
+        let svg = [...area.parentElement.children].find(el => el.__area === area);
+        if (!lista.length && !caneta.on) { svg?.remove(); return; }
+        svg = camada(area);
+        const g = geometria(area), rp = area.parentElement.getBoundingClientRect();
+        svg.style.left = `${g.ra.left - rp.left}px`; svg.style.top = `${g.ra.top - rp.top}px`;
+        svg.setAttribute('width', g.ra.width); svg.setAttribute('height', g.ra.height); svg.setAttribute('viewBox', `0 0 ${g.ra.width} ${g.ra.height}`);
+        svg.innerHTML = lista.map(t => { const { s, dy } = posicao(t, g); return `<path data-traco="${esc(t.id)}"${t.tipo === 'marca' ? ' class="marca"' : ''} d="${C.caminho(t.pts, s, 0, dy)}" stroke="${t.cor}" stroke-width="${Math.round(C.largura(t) * s * 10) / 10}"/>`; }).join('');
+    }
+    let quadroTinta = 0;
+    const redesenharTinta = () => { cancelAnimationFrame(quadroTinta); quadroTinta = requestAnimationFrame(() => areasTinta().forEach(desenharTinta)); };
+    const observaTamanho = 'ResizeObserver' in window ? new ResizeObserver(redesenharTinta) : null;
+    function ligarTinta(raiz) {
+        for (const area of areasTinta(raiz)) { observaTamanho?.observe(area); desenharTinta(area); if (caneta.on && area.matches('[data-editor]')) area.contentEditable = 'false'; }
+        if (caneta.on) mostrarBarraCaneta();
+    }
+
+    function ligarCaneta(on) {
+        caneta.on = on;
+        if (timerSalvar) salvarAgora();
+        esconderBarra(); fecharMenu();
+        box.classList.toggle('cad-canetando', on);
+        // Com a caneta ligada o teclado não abre ao tocar a folha; ao desligar, volta a escrever digitando.
+        box.querySelectorAll('[data-editor]').forEach(ed => { ed.contentEditable = on ? 'false' : 'true'; });
+        box.querySelectorAll('[data-caneta]').forEach(b => b.setAttribute('aria-pressed', String(on)));
+        if (on) mostrarBarraCaneta(); else { barraCaneta?.remove(); barraCaneta = null; }
+        areasTinta().forEach(desenharTinta);
+    }
+    function mostrarBarraCaneta() {
+        if (!barraCaneta?.isConnected) { barraCaneta = document.createElement('div'); barraCaneta.className = 'cad-canetas'; barraCaneta.setAttribute('role', 'toolbar'); barraCaneta.setAttribute('aria-label', 'Caneta'); box.append(barraCaneta); }
+        const f = caneta.ferramenta, cores = f === 'borracha' ? [] : CAN[f];
+        barraCaneta.innerHTML = `<div class="cad-can-grupo">${[['caneta', 'pencil-simple', 'Caneta'], ['marca', 'bookmark-simple', 'Marca-texto'], ['borracha', 'x-circle', 'Borracha']].map(([id, ic, nome]) => `<button type="button" data-can-f="${id}" aria-pressed="${f === id}" title="${nome}">${B.ph(ic)}<span>${nome}</span></button>`).join('')}</div>
+            ${cores.length ? `<div class="cad-can-grupo" role="group" aria-label="Cor">${cores.map(c => `<button type="button" class="cad-can-cor${f === 'marca' ? ' marca' : ''}" data-can-cor="${c}" aria-pressed="${caneta.cor[f] === c}" style="--c:${c}" title="Cor"><span class="sr-only">Cor ${c}</span></button>`).join('')}</div>
+            <div class="cad-can-grupo" role="group" aria-label="Espessura">${CAN.espessuras.map(n => `<button type="button" class="cad-can-esp" data-can-esp="${n}" aria-pressed="${caneta.esp === n}" title="Espessura ${n}"><i style="--e:${n * 2}px"></i><span class="sr-only">Espessura ${n}</span></button>`).join('')}</div>` : ''}
+            <div class="cad-can-grupo"><button type="button" data-can="desfazer" title="Desfazer o último traço">${B.ph('arrow-counter-clockwise')}<span>Desfazer</span></button><button type="button" data-can="transcrever" title="Transcrever a letra com IA">${B.ph('sparkle')}<span>Transcrever</span></button><button type="button" data-can="fechar" title="Fechar a caneta">${B.ph('x')}<span>Fechar</span></button></div>
+            <small class="cad-can-dica">Só a caneta escreve. O dedo rola a página.</small>`;
+        B.hydrate(barraCaneta);
+    }
+    const alvosComTinta = () => areasTinta().map(a => a.dataset.alvo).filter(Boolean);
+    function cliqueCaneta(e) {
+        const b = e.target.closest('[data-can-f], [data-can-cor], [data-can-esp], [data-can]');
+        if (!b || !barraCaneta?.contains(b)) return false;
+        if (b.dataset.canF) caneta.ferramenta = b.dataset.canF;
+        else if (b.dataset.canCor) caneta.cor[caneta.ferramenta] = b.dataset.canCor;
+        else if (b.dataset.canEsp) caneta.esp = Number(b.dataset.canEsp);
+        else if (b.dataset.can === 'fechar') { ligarCaneta(false); return true; }
+        else if (b.dataset.can === 'desfazer') { const antes = structuredClone(dados()); if (C.desfazerTraco(appData, alvosComTinta()) && guardar(antes)) areasTinta().forEach(desenharTinta); return true; }
+        else if (b.dataset.can === 'transcrever') { transcrever(); return true; }
+        mostrarBarraCaneta();
+        return true;
+    }
+
+    /* Ponteiros: caneta desenha; dedo rola (com um pouco de embalo); toque enquanto a caneta escreve é palma e não faz nada. */
+    const areaDoToque = alvo => alvo.closest?.('.cad-corpo [data-alvo], .cad-corpo [data-editor]') || alvo.closest?.('.cad-corpo .cad-folha, .cad-corpo .cad-sec')?.querySelector('[data-alvo], [data-editor]') || null;
+    function rolador(el) {
+        for (let n = el; n && n !== document.body; n = n.parentElement) { const st = getComputedStyle(n); if (/(auto|scroll)/.test(st.overflowY) && n.scrollHeight > n.clientHeight + 2) return n; }
+        return document.scrollingElement || document.documentElement;
+    }
+    const pressao = e => e.pressure > 0 ? e.pressure : 0.5;
+    function pontoNa(e, a) { return [e.clientX - a.g.ra.left, e.clientY - a.g.ra.top - a.base, pressao(e)]; }
+    function apagarEm(area, e) {
+        const g = geometria(area), x = e.clientX - g.ra.left, y = e.clientY - g.ra.top, alvo = area.dataset.alvo;
+        if (!alvo) return;
+        for (const t of C.tracos(appData, alvo)) {
+            const { s, dy } = posicao(t, g), raio = Math.max(10, C.largura(t) * s / 2 + 6);
+            if (t.pts.some(([px, py]) => Math.hypot(px * s - x, py * s + dy - y) < raio)) { C.apagarTraco(appData, t.id); caneta.ativo.apagou++; }
+        }
+        if (caneta.ativo.apagou) desenharTinta(area);
+    }
+    box.addEventListener('pointerdown', e => {
+        if (!caneta.on) return;
+        cancelAnimationFrame(caneta.inercia);
+        if (e.pointerType === 'pen') {
+            const area = areaDoToque(e.target);
+            if (!area) return;
+            e.preventDefault(); e.stopPropagation();
+            caneta.dedo = null;
+            try { area.setPointerCapture(e.pointerId); } catch { /* sem captura */ }
+            if (caneta.ferramenta === 'borracha') { caneta.ativo = { borracha: true, area, id: e.pointerId, antes: structuredClone(dados()), apagou: 0 }; apagarEm(area, e); return; }
+            const g = geometria(area), y = e.clientY - g.ra.top;
+            let i = -1;
+            g.tops.forEach((top, k) => { if (top <= y + 1) i = k; });
+            const svg = camada(area), tipo = caneta.ferramenta, ao = document.createElementNS(SVGNS, 'path');
+            if (tipo === 'marca') ao.setAttribute('class', 'marca');
+            ao.setAttribute('stroke', caneta.cor[tipo]);
+            svg.append(ao);
+            caneta.ativo = { area, id: e.pointerId, g, i, base: i >= 0 ? g.tops[i] : 0, tipo, cor: caneta.cor[tipo], esp: caneta.esp, path: ao, pts: [] };
+            caneta.ativo.pts.push(pontoNa(e, caneta.ativo));
+            tracarAoVivo();
+            return;
+        }
+        if (e.pointerType === 'touch' && e.target.closest('.cad-corpo')) {
+            if (caneta.ativo) { e.preventDefault(); return; }
+            caneta.dedo = { id: e.pointerId, y: e.clientY, t: performance.now(), v: 0, rolar: rolador(e.target) };
+        }
+    }, { capture: true });
+    function tracarAoVivo() {
+        const a = caneta.ativo, p = a.pts, media = p.reduce((s, x) => s + x[2], 0) / p.length;
+        a.path.setAttribute('d', C.caminho(p, 1, 0, a.base));
+        a.path.setAttribute('stroke-width', a.tipo === 'marca' ? a.esp * 4 : Math.round(a.esp * (0.6 + 0.8 * media) * 10) / 10);
+    }
+    box.addEventListener('pointermove', e => {
+        const a = caneta.ativo;
+        if (a && e.pointerId === a.id) {
+            e.preventDefault();
+            if (a.borracha) return apagarEm(a.area, e);
+            const juntos = e.getCoalescedEvents?.();
+            for (const ev of juntos?.length ? juntos : [e]) a.pts.push(pontoNa(ev, a));
+            return tracarAoVivo();
+        }
+        const d = caneta.dedo;
+        if (d && e.pointerId === d.id && !a) {
+            const agora = performance.now(), dy = e.clientY - d.y;
+            d.rolar.scrollBy(0, -dy);
+            d.v = dy / Math.max(1, agora - d.t); d.y = e.clientY; d.t = agora;
+        }
+    }, { capture: true });
+    function soltar(e) {
+        const a = caneta.ativo;
+        if (a && e.pointerId === a.id) {
+            caneta.ativo = null;
+            if (a.borracha) { if (a.apagou && !guardar(a.antes)) desenharTinta(a.area); return; }
+            if (e.type === 'pointercancel' && a.pts.length < 3) { a.path.remove(); return; }
+            const alvo = a.area.dataset.alvo || (a.area.matches('[data-editor]') ? alvoPronto(a.area) : '');
+            if (!alvo) { a.path.remove(); return; }
+            const antes = structuredClone(dados()), bloco = a.i >= 0 ? a.g.blocos[a.i] : null;
+            C.addTraco(appData, { alvo, ancora: { i: a.i, txt: bloco?.textContent || '' }, w: a.g.ra.width, tipo: a.tipo, cor: a.cor, esp: a.esp, pts: a.pts });
+            guardar(antes);
+            desenharTinta(a.area);
+            return;
+        }
+        const d = caneta.dedo;
+        if (d && e.pointerId === d.id) {
+            caneta.dedo = null;
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            let v = d.v * 16;
+            const passo = () => { if (Math.abs(v) < 0.5) return; d.rolar.scrollBy(0, -v); v *= 0.94; caneta.inercia = requestAnimationFrame(passo); };
+            if (performance.now() - d.t < 80) caneta.inercia = requestAnimationFrame(passo);
+        }
+    }
+    box.addEventListener('pointerup', soltar, { capture: true });
+    box.addEventListener('pointercancel', soltar, { capture: true });
+
+    /* Transcrever (IA): lê a letra da caneta numa imagem e mostra antes de entrar no caderno; o desenho continua. */
+    function imagemDaTinta(area) {
+        const svg = [...area.parentElement.children].find(el => el.__area === area);
+        const paths = svg ? [...svg.querySelectorAll('path:not(.marca)')] : [];
+        if (!paths.length) return null;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const p of paths) { const b = p.getBBox(); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); }
+        const m = 16, esc2 = Math.min(2, 2000 / Math.max(1, x1 - x0 + m * 2, y1 - y0 + m * 2));
+        const cv = document.createElement('canvas');
+        cv.width = Math.ceil((x1 - x0 + m * 2) * esc2); cv.height = Math.ceil((y1 - y0 + m * 2) * esc2);
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.setTransform(esc2, 0, 0, esc2, (m - x0) * esc2, (m - y0) * esc2);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const p of paths) { ctx.strokeStyle = '#111'; ctx.lineWidth = Number(p.getAttribute('stroke-width')) || 2; ctx.stroke(new Path2D(p.getAttribute('d'))); }
+        return cv.toDataURL('image/png').split(',')[1];
+    }
+    async function transcrever() {
+        const a = atual();
+        const areas = areasTinta().filter(ar => ar.dataset.alvo && C.tracos(appData, ar.dataset.alvo).some(t => t.tipo === 'caneta'));
+        if (!a || !areas.length) return showToast('Escreva algo com a caneta primeiro.', true);
+        const fonte = areas.find(ar => ar.matches('[data-editor]')) || areas[0], base64 = imagemDaTinta(fonte);
+        if (!base64) return showToast('Escreva algo com a caneta primeiro.', true);
+        showToast('Lendo sua letra…');
+        let texto = '';
+        try {
+            await window.kingGeminiReady;
+            if (!window.kingGemini?.cadernoTranscrever) throw new Error('A IA não está disponível agora. Entre na sua conta e tente de novo.');
+            texto = await window.kingGemini.cadernoTranscrever({ base64, mimeType: 'image/png', subject: a.subject.subject, topic: tituloDe(a) });
+        } catch (erro) { return showToast(erro.message || 'A IA não respondeu agora.', true); }
+        previaTranscricao(texto, fonte);
+    }
+    function previaTranscricao(texto, fonte) {
+        const node = UI.modal('cadTranscrever', 'Transcrição da sua letra', `<p class="qg-muted">Confira e corrija antes de colocar no caderno. O desenho original continua na página.</p><textarea class="qg-input cad-transcricao" rows="8" data-transcricao>${esc(texto)}</textarea>`, '<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn" data-ok>Colocar no caderno</button>');
+        node.querySelector('[data-ok]').addEventListener('click', () => {
+            const final = node.querySelector('[data-transcricao]').value.trim();
+            node.close();
+            if (final) inserirTranscricao(final, fonte);
+        });
+    }
+    function inserirTranscricao(texto, fonte) {
+        const area = editorAberto();
+        if (!area) return;
+        // Entra logo abaixo do bloco onde a caneta escreveu (ou no fim, se a letra estava no caderno em arquivo).
+        let depois = null;
+        if (fonte === area) {
+            const g = geometria(area), meus = C.tracos(appData, area.dataset.alvo).filter(t => t.tipo === 'caneta');
+            const idx = Math.max(-1, ...meus.map(t => C.blocoDoTraco(t.ancora, g.ass)));
+            depois = idx >= 0 ? g.blocos[idx] : null;
+        }
+        const tmp = document.createElement('div');
+        tmp.innerHTML = htmlSeguro(C.render(texto).html);
+        const nos = [...tmp.childNodes];
+        if (depois) depois.after(...nos); else area.append(...nos);
+        salvarAgora();
+        formulasEditor(area);
+        areasTinta().forEach(desenharTinta);
+        showToast('Transcrição colocada no caderno.');
+    }
+
     /* ---------- tela ---------- */
     async function render() {
         if (!document.getElementById('caderno-revisao')?.classList.contains('active')) return;
@@ -599,13 +823,14 @@
         esconderBarra(); fecharMenu();
         box.innerHTML = `${avisoMigracao()}<div class="cad-layout painel-${state.painel}${state.foco ? ' foco' : ''}"><aside class="cad-lista">${listaHtml()}</aside><main class="cad-leitura">${a ? leituraHtml(a) : `<div class="cad-boasvindas"><h1>Caderno de Revisão</h1><p class="qg-muted">Um caderno para cada assunto do seu checklist. Toque em qualquer assunto na lista: a página abre na hora e o caderno é criado quando você começa a escrever.</p>${recentesHtml()}</div>`}</main></div>`;
         B.hydrate(box);
-        if (!a) return;
+        if (!a) { if (caneta.on) ligarCaneta(false); return; }
         if (a.arquivo && !partesArquivo) { carregarPartes(a); return; }
         depoisDeDesenhar(box.querySelector('.cad-leitura'));
     }
     async function depoisDeDesenhar(raiz) {
         ligarEditor(raiz.querySelector('[data-editor]'));
         await imagensNuvem(raiz); await formulas(raiz); pintar(raiz);
+        ligarTinta(raiz);
     }
     async function carregarPartes(a) {
         const caminho = a.arquivo.arquivo;
@@ -784,6 +1009,8 @@
 
     /* ---------- cliques ---------- */
     box.addEventListener('click', e => {
+        if (cliqueCaneta(e)) return;
+        if (e.target.closest('[data-caneta]')) return ligarCaneta(!caneta.on);
         const abrirBtn = e.target.closest('[data-abrir]');
         if (abrirBtn) return abrir(abrirBtn.dataset.abrir);
         const ir = e.target.closest('[data-ir]');
@@ -814,7 +1041,7 @@
             apagar() {
                 if (!a?.nota || !confirm('Apagar suas notas, versões e destaques deste caderno? O arquivo do caderno (se houver) continua.')) return;
                 const copia = C.apagar(appData, a.nota.id); saveAppData(); render();
-                mostrarDesfazer('Notas apagadas.', () => { const b = dados(); b.notas.push(copia.nota); b.versoes.push(...copia.versoes); b.destaques.push(...copia.destaques); saveAppData(); render(); });
+                mostrarDesfazer('Notas apagadas.', () => { const b = dados(); b.notas.push(copia.nota); b.versoes.push(...copia.versoes); b.destaques.push(...copia.destaques); if (copia.tinta?.length) (b.tinta ||= []).push(...copia.tinta); saveAppData(); render(); });
             }
         };
         acoes[acao]?.();

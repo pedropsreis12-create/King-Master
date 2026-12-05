@@ -78,10 +78,11 @@
     function apagar(data, id) {
         const box = ensure(data), item = nota(data, id);
         if (!item) return null;
-        const copia = { nota: item, versoes: box.versoes.filter(v => v.notaId === id), destaques: box.destaques.filter(d => d.alvo === `nota:${id}`) };
+        const copia = { nota: item, versoes: box.versoes.filter(v => v.notaId === id), destaques: box.destaques.filter(d => d.alvo === `nota:${id}`), tinta: (box.tinta || []).filter(t => t.alvo === `nota:${id}`) };
         box.notas = box.notas.filter(n => n.id !== id);
         box.versoes = box.versoes.filter(v => v.notaId !== id);
         box.destaques = box.destaques.filter(d => d.alvo !== `nota:${id}`);
+        if (Array.isArray(box.tinta)) box.tinta = box.tinta.filter(t => t.alvo !== `nota:${id}`);
         for (const outro of box.notas) outro.relacionados = lista(outro.relacionados).filter(x => x !== id);
         return copia;
     }
@@ -445,11 +446,88 @@
     function word(titulo, corpoHtml, info = '') {
         return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.45}h1{font-size:20pt}h2{font-size:15pt;margin-top:18pt}h3{font-size:13pt}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4pt 6pt}blockquote{border-left:3pt solid #999;margin-left:0;padding-left:8pt;color:#444}</style></head><body><h1>${esc(titulo)}</h1>${info ? `<p><i>${esc(info)}</i></p>` : ''}${corpoHtml}</body></html>`;
     }
+    /* ---------- caneta: traços vetoriais presos ao bloco onde foram desenhados ---------- */
+    const CANETA = {
+        caneta: ['#1f2937', '#1d5fd1', '#d1435b', '#2e9b57'],
+        marca: ['#ffd84d', '#7ee081', '#7cc7ff', '#ff9ec4'],
+        espessuras: [2, 4, 7],
+        MAX_PONTOS: 600, MAX_TRACOS: 1500
+    };
+    const tinta = data => { const box = ensure(data); if (!Array.isArray(box.tinta)) box.tinta = []; return box.tinta; };
+    const tracos = (data, alvo) => tinta(data).filter(t => t.alvo === alvo);
+    // Assinatura do bloco: começo do texto sem acento/espaço extra (acha o bloco mesmo se outro entrar acima).
+    const assinatura = texto => key(String(texto || '').slice(0, 120)).replace(/\s+/g, ' ').trim().slice(0, 40);
+    function limparPontos(pts) {
+        const r1 = n => Math.round(n * 10) / 10, saida = [];
+        for (const p of lista(pts)) {
+            const x = Number(p?.[0]), y = Number(p?.[1]), pr = Number(p?.[2]);
+            if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+            const ponto = [r1(x), r1(y), Number.isFinite(pr) ? Math.round(Math.min(1, Math.max(0, pr)) * 100) / 100 : 0.5];
+            const ult = saida.at(-1);
+            if (ult && Math.hypot(ult[0] - ponto[0], ult[1] - ponto[1]) < 1) continue;
+            saida.push(ponto);
+        }
+        if (saida.length <= CANETA.MAX_PONTOS) return saida;
+        const passo = saida.length / CANETA.MAX_PONTOS;
+        return Array.from({ length: CANETA.MAX_PONTOS }, (_, i) => saida[Math.min(saida.length - 1, Math.round(i * passo))]).concat([saida.at(-1)]);
+    }
+    function addTraco(data, campos, now = Date.now(), makeId) {
+        const alvo = String(campos?.alvo || '');
+        if (!/^(nota|arq):/.test(alvo)) return null;
+        const tipo = campos.tipo === 'marca' ? 'marca' : 'caneta';
+        const cor = /^#[0-9a-f]{6}$/i.test(campos.cor) ? campos.cor : CANETA[tipo][0];
+        const pts = limparPontos(campos.pts);
+        if (!pts.length) return null;
+        const ancora = { i: Math.max(-1, Math.round(Number(campos.ancora?.i) || 0)), txt: assinatura(campos.ancora?.txt) };
+        const traco = { id: makeId ? makeId('traco') : `traco-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`, alvo, ancora, w: Math.max(50, Math.round(Number(campos.w) || 600)),
+            tipo, cor, esp: Math.min(30, Math.max(1, Number(campos.esp) || 3)), pts, em: now };
+        const todos = tinta(data);
+        todos.push(traco);
+        // Limite por página: sai o traço mais antigo dela.
+        const daqui = todos.filter(t => t.alvo === alvo);
+        if (daqui.length > CANETA.MAX_TRACOS) ensure(data).tinta = todos.filter(t => t !== daqui[0]);
+        return traco;
+    }
+    function apagarTraco(data, id) {
+        const box = ensure(data), achado = tinta(data).find(t => t.id === id) || null;
+        if (achado) box.tinta = box.tinta.filter(t => t.id !== id);
+        return achado;
+    }
+    function desfazerTraco(data, alvos) {
+        const quais = new Set(lista(alvos)), ultimo = tinta(data).filter(t => quais.has(t.alvo)).sort((a, b) => a.em - b.em).at(-1);
+        return ultimo ? apagarTraco(data, ultimo.id) : null;
+    }
+    /* Bloco onde o traço mora: primeiro pela assinatura (perto do índice antigo), depois pelo índice. */
+    function blocoDoTraco(ancora, assinaturas) {
+        if (!ancora || ancora.i < 0 || !assinaturas.length) return -1;
+        if (ancora.txt) {
+            const iguais = assinaturas.map((s, i) => s === ancora.txt ? i : -1).filter(i => i >= 0);
+            if (iguais.length) return iguais.reduce((m, i) => Math.abs(i - ancora.i) < Math.abs(m - ancora.i) ? i : m);
+        }
+        return Math.min(ancora.i, assinaturas.length - 1);
+    }
+    /* Caminho SVG suave (pontos médios com curvas). escala: largura de agora / largura do desenho. */
+    function caminho(pts, escala = 1, dx = 0, dy = 0) {
+        const p = lista(pts).map(([x, y]) => [Math.round((x * escala + dx) * 10) / 10, Math.round((y * escala + dy) * 10) / 10]);
+        if (!p.length) return '';
+        if (p.length === 1) return `M${p[0][0]} ${p[0][1]}l0.1 0`;
+        if (p.length === 2) return `M${p[0][0]} ${p[0][1]}L${p[1][0]} ${p[1][1]}`;
+        let d = `M${p[0][0]} ${p[0][1]}`;
+        for (let i = 1; i < p.length - 1; i++) {
+            const mx = Math.round((p[i][0] + p[i + 1][0]) * 5) / 10, my = Math.round((p[i][1] + p[i + 1][1]) * 5) / 10;
+            d += `Q${p[i][0]} ${p[i][1]} ${mx} ${my}`;
+        }
+        return `${d}L${p.at(-1)[0]} ${p.at(-1)[1]}`;
+    }
+    // Espessura com a pressão média da caneta (marca-texto fica sempre largo e transparente).
+    const largura = t => t.tipo === 'marca' ? t.esp * 4 : Math.round(t.esp * (0.6 + 0.8 * (t.pts.reduce((s, p) => s + (p[2] ?? 0.5), 0) / (t.pts.length || 1))) * 10) / 10;
+
     const backup = data => { const { migracao, ...resto } = ensure(data); return JSON.stringify({ tipo: 'king-master-cadernos', versao: 1, exportadoEm: new Date().toISOString(), ...resto }, null, 1); };
     const tamanho = data => JSON.stringify(ensure(data)).length;
 
     return { STATUS, CORES, MAX_VERSOES, MAX_IMAGEM, key, slug, ensure, nota, chave, doAssunto, criar, salvar, versoes, restaurar, apagar, revisei,
         destaques, destacar, apagarDestaques, faixas, inicio, anotar, anotacao, urlImagem, inline, render, sumario, lerArquivo, paraMarkdown,
         temTexto, fonteIa, periodo, estudados, word, backup, tamanho, arvore, porChave, trecho, buscar, abriu, recentes,
-        FORMATO, DIAS_DESFAZER, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, blocoHtml, papel };
+        FORMATO, DIAS_DESFAZER, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, blocoHtml, papel,
+        CANETA, tracos, addTraco, apagarTraco, desfazerTraco, assinatura, blocoDoTraco, caminho, largura };
 });

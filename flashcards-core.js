@@ -407,10 +407,122 @@
     const hasMath = raw => splitMath(raw).some(part => part.tex);
     const typeOf = card => card?.type || (card?.cloze ? 'cloze' : card?.occlusion ? 'occlusion' : typeof card?.tf === 'boolean' ? 'tf' : hasMath(card?.front) || hasMath(card?.back) ? 'formula' : 'qa');
 
+    /* ---------- modo áudio: texto falável (fórmulas lidas em português) ---------- */
+    const GREEK = { alpha: 'alfa', beta: 'beta', gamma: 'gama', Delta: 'delta', delta: 'delta', theta: 'teta', lambda: 'lâmbda', mu: 'mi', pi: 'pi', rho: 'rô', sigma: 'sigma', Sigma: 'somatório', omega: 'ômega', Omega: 'ômega', phi: 'fi', epsilon: 'épsilon' };
+    function texToWords(tex) {
+        let t = String(tex || '');
+        for (let i = 0; i < 4; i++) {
+            t = t.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, ' $1 sobre $2 ')
+                .replace(/\\sqrt\{([^{}]*)\}/g, ' raiz quadrada de $1 ')
+                .replace(/\^\{?2\}?/g, ' ao quadrado ').replace(/\^\{?3\}?/g, ' ao cubo ')
+                .replace(/\^\{([^{}]*)\}/g, ' elevado a $1 ').replace(/\^(\w)/g, ' elevado a $1 ')
+                .replace(/_\{([^{}]*)\}/g, ' $1 ').replace(/_(\w)/g, ' $1 ');
+        }
+        t = t.replace(/\\([A-Za-z]+)/g, (m, name) => GREEK[name] ? ' ' + GREEK[name] + ' ' : name === 'cdot' || name === 'times' ? ' vezes ' : name === 'div' ? ' dividido por ' : name === 'approx' ? ' aproximadamente ' : name === 'leq' ? ' menor ou igual a ' : name === 'geq' ? ' maior ou igual a ' : name === 'neq' ? ' diferente de ' : name === 'to' || name === 'rightarrow' ? ' vai para ' : ' ');
+        return t.replace(/=/g, ' igual a ').replace(/\+/g, ' mais ').replace(/(\s|^)-(\s|$)/g, ' menos ').replace(/(\w)\s*-\s*(\w)/g, '$1 menos $2')
+            .replace(/\//g, ' dividido por ').replace(/[{}]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+    function speakable(raw) {
+        const out = splitMath(String(raw ?? '').replace(/\{\{([^{}]+)\}\}/g, (m, inner) => answerOf(inner) || ' ')).map(part => part.tex ? texToWords(part.tex) : part.text).join(' ');
+        return out.replace(/\[(…|\.\.\.)\]/g, ' lacuna ').replace(/\[([^\]]+)\]/g, ' lacuna, dica: $1 ').replace(/\s+/g, ' ').trim();
+    }
+    const audible = card => typeOf(card) !== 'occlusion';
+
+    /* ---------- Desafio relâmpago: 60 s, só cartões já vistos, V/F e lacunas curtas. NÃO mexe no FSRS. ---------- */
+    const CHALLENGE_SECONDS = 60, SHORT = 40;
+    function seenCards(data, { subjectId = '' } = {}) {
+        const box = ensure(data), list = decks(data);
+        return box.cards.map(card => ({ card, deck: deckOf(data, card, list) })).filter(row => row.deck && !isNew(box.states[row.card.id]) && (!subjectId || String(row.deck.subjectId) === String(subjectId)));
+    }
+    /* Resposta curta de uma lacuna (cartão {{ }} ou destaque do caderno). */
+    function clozeAnswer(card) {
+        if (card.cloze?.answer) return text(card.cloze.answer, SHORT + 1);
+        if ((card.source === 'destaque' || card.cloze === true) && /\[[^\]]*\]/.test(card.front)) return text(card.back, SHORT + 1);
+        return '';
+    }
+    function shuffle(list, rand) { const out = [...list]; for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; }
+    function challengeItems(data, { subjectId = '', rand = Math.random } = {}) {
+        const rows = seenCards(data, { subjectId }), items = [];
+        const answers = rows.map(row => clozeAnswer(row.card)).filter(a => a && a.length <= SHORT);
+        for (const { card, deck } of rows) {
+            if (typeOf(card) === 'tf') { items.push({ cardId: card.id, kind: 'tf', prompt: card.front, truth: card.tf, subjectId: deck.subjectId }); continue; }
+            const answer = clozeAnswer(card);
+            if (!answer || answer.length > SHORT) continue;
+            const others = [...new Set(answers.filter(a => key(a) !== key(answer)))];
+            if (others.length < 2) continue;
+            items.push({ cardId: card.id, kind: 'cloze', prompt: card.front, answer, options: shuffle([answer, ...shuffle(others, rand).slice(0, 2)], rand), subjectId: deck.subjectId });
+        }
+        return shuffle(items, rand);
+    }
+    const challengeBest = (data, subjectId = '') => Math.max(0, ...(ensure(data).challenges || []).filter(c => String(c.subjectId || '') === String(subjectId || '')).map(c => Number(c.right) || 0));
+    function saveChallenge(data, { subjectId = '', right = 0, wrong = 0, at = Date.now(), seconds = CHALLENGE_SECONDS } = {}) {
+        const box = ensure(data), best = challengeBest(data, subjectId), entry = { at, subjectId: String(subjectId || ''), right: Math.max(0, right | 0), wrong: Math.max(0, wrong | 0), seconds };
+        box.challenges = [...(box.challenges || []), entry].slice(-500);
+        return { entry, record: entry.right > best, best: Math.max(best, entry.right), xp: entry.right };
+    }
+    const challengeDays = data => new Set((data?.flashcards?.challenges || []).filter(c => (Number(c.right) || 0) + (Number(c.wrong) || 0) > 0).map(c => iso(c.at)));
+
+    /* ---------- tela principal: matérias fechadas, mapa de erros e gerenciar ---------- */
+    /* Soma dos baralhos de cada matéria (o Baralho livre fica com a chave FREE). */
+    function subjectStats(data, now = Date.now()) {
+        const byDeck = statsByDeck(data, now), list = decks(data), out = new Map();
+        for (const deck of list) {
+            const row = byDeck.get(deck.id); if (!row) continue;
+            const id = deck.free ? FREE : String(deck.subjectId);
+            if (!out.has(id)) out.set(id, { ...blankStats(), decks: 0 });
+            const sum = out.get(id);
+            for (const field of ['total', 'due', 'new', 'stubborn', 'learned']) sum[field] += row[field];
+            row.week.forEach((n, i) => { sum.week[i] += n; });
+            if (row.next && (!sum.next || row.next < sum.next)) sum.next = row.next;
+            sum.decks++;
+        }
+        return out;
+    }
+    /* Mapa de erros: por conteúdo, quantos cartões (tamanho) e a taxa de erro nas revisões recentes (cor). */
+    function heatmap(data, { now = Date.now(), days = 90 } = {}) {
+        const box = ensure(data), list = decks(data), since = now - days * DAY, byId = new Map(box.cards.map(card => [card.id, card])), rows = new Map();
+        for (const card of box.cards) {
+            const deck = deckOf(data, card, list);
+            if (!deck || deck.free) continue;
+            if (!rows.has(deck.id)) rows.set(deck.id, { deckId: deck.id, subjectId: deck.subjectId, topicId: deck.topicId, name: deck.name, cards: 0, reviews: 0, misses: 0, rate: null });
+            rows.get(deck.id).cards++;
+        }
+        for (const entry of box.reviews) {
+            if (!entry || Number(entry.at) < since) continue;
+            const card = byId.get(entry.cardId), row = card && rows.get(card.deckId);
+            if (!row) continue;
+            row.reviews++;
+            if (entry.rating === 'again') row.misses++;
+        }
+        for (const row of rows.values()) row.rate = row.reviews ? row.misses / row.reviews : null;
+        return [...rows.values()];
+    }
+    /* Cor do mapa: sem revisão (cinza), até 15% (verde), até 35% (amarelo), acima (vermelho). */
+    const heatLevel = rate => rate == null ? 'none' : rate <= 0.15 ? 'low' : rate <= 0.35 ? 'mid' : 'high';
+    function mostMissed(data, deckId, limit = 5) {
+        const box = ensure(data), misses = new Map();
+        for (const entry of box.reviews) if (entry?.rating === 'again') misses.set(entry.cardId, (misses.get(entry.cardId) || 0) + 1);
+        return box.cards.filter(card => card.deckId === deckId && !card.archived)
+            .map(card => ({ card, misses: Math.max(misses.get(card.id) || 0, Number(box.states[card.id]?.misses) || 0) }))
+            .filter(row => row.misses > 0).sort((a, b) => b.misses - a.misses).slice(0, limit);
+    }
+    /* Arquivar tira da revisão sem apagar nada (estado e histórico continuam). */
+    function archiveCards(data, ids, archived = true, now = Date.now()) {
+        const set = new Set(ids.map(String)); let n = 0;
+        for (const card of ensure(data).cards) {
+            if (!set.has(String(card.id)) || !!card.archived === archived) continue;
+            if (archived) card.archived = true; else delete card.archived;
+            card.updatedAt = now; n++;
+        }
+        return n;
+    }
+
     return { DAY, W, DECAY, FACTOR, GRADE, STUBBORN, NEW_PER_DAY, CLEANUP, RETENTION, FREE, UNDO_DAYS, SECONDS_PER_CARD,
         retrievability, interval, initS, initD, nextD, recallS, forgetS, shortS, review, fromSM2, isNew, stubborn,
         ensure, config, decks, deckOf, topicDeck, findTopic, migrate, canUndo, newToday, interleave, queue, statsByDeck, deckStats, dueCards, contacts,
         normalizeCandidate, validateCandidates, addCard, cardFromError, syncErrors, key, text, iso,
         HIGHLIGHT_COLORS, HIGHLIGHT_COLORS_ALL, BLANK, sentenceAround, keyword, clozeOf, syncHighlights, fromNotebook,
-        MAX_IMAGE, parseCloze, clozeCards, saveClozeGroup, tfCard, cleanRects, occlusionCards, imageBytes, splitMath, hasMath, typeOf };
+        MAX_IMAGE, parseCloze, clozeCards, saveClozeGroup, tfCard, cleanRects, occlusionCards, imageBytes, splitMath, hasMath, typeOf,
+        texToWords, speakable, audible, CHALLENGE_SECONDS, seenCards, clozeAnswer, challengeItems, challengeBest, saveChallenge, challengeDays,
+        subjectStats, heatmap, heatLevel, mostMissed, archiveCards };
 });

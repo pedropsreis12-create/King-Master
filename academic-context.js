@@ -23,7 +23,12 @@
         }
         if (/nota|anota|caderno|flashcard|resum/.test(ask)) {
             result.notas = (data.quickNotes || []).filter(noteBelongs).slice(-6).reverse().map(item => ({ titulo: short(item.title, 80), texto: short(item.text, 300), data: item.createdAt }));
-            result.flashcards = (data.flashcards?.decks || []).filter(deck => !explicit.length || (deck.subjectIds || [deck.subjectId]).some(id => selected.some(item => String(item.id) === String(id)))).slice(0, 8).map(deck => ({ nome: short(deck.name, 80), assunto: short(deck.topic, 100), cartoes: (data.flashcards?.cards || []).filter(card => card.deckId === deck.id).length }));
+            // Baralhos: um por conteúdo (t:ID), o Baralho livre e, em contas antigas, os decks manuais.
+            const decks = new Map((data.flashcards?.decks || []).map(deck => [deck.id, { nome: deck.name, assunto: deck.topic, subjectIds: (deck.subjectIds || [deck.subjectId]).map(String) }]));
+            for (const subject of data.cycleItems || []) for (const topic of subject.topicos || []) decks.set(`t:${topic.id}`, { nome: `${subject.subject} › ${topic.nome}`, assunto: topic.nome, subjectIds: [String(subject.id)] });
+            const counts = new Map();
+            for (const card of data.flashcards?.cards || []) counts.set(card.deckId, (counts.get(card.deckId) || 0) + 1);
+            result.flashcards = [...counts].map(([id, cartoes]) => ({ deck: decks.get(id) || { nome: 'Baralho livre', assunto: '', subjectIds: [] }, cartoes })).filter(({ deck }) => !explicit.length || deck.subjectIds.some(id => selected.some(item => String(item.id) === id))).slice(0, 8).map(({ deck, cartoes }) => ({ nome: short(deck.nome, 80), assunto: short(deck.assunto, 100), cartoes }));
         }
         if (/simulad|quest|desempenho|pior|estudo|plano/.test(ask)) result.simulados = (data.simuladosItems || []).slice(-4).reverse().map(item => ({ titulo: short(item.title, 80), data: item.date, acertos: item.acertos, total: item.total }));
         if (/hoje|estud|desempenho|pior|quest|flashcard|plano/.test(ask)) {

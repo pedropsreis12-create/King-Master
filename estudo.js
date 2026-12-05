@@ -218,9 +218,10 @@
     const refresh = () => { M.render(); renderizarRevisoes(); updateProgress(); renderizarAvisoSessaoPendente(); window.KingHoje?.render?.(); };
     const restore = before => { Object.assign(appData, before); saveAppData(); refresh(); };
 
-    function celebrateDay(before) {
+    function celebrateDay(before, studied = []) {
         const total = goal(), from = Math.min(100, before / total * 100), after = todaySeconds(), to = Math.min(100, after / total * 100), root = document.documentElement;
-        const node = UI.modal('estudoDone', 'Sessão salva', `<div class="es-done">${B.ring(to, 168, `<b class="qg-n">${hm(after)}</b><small>de ${hm(total)} hoje</small>`)}<p>${after >= total ? 'Meta do dia batida.' : `Faltam ${hm(total - after)} para a meta de hoje.`}</p></div>`, '<button type="button" class="qg-btn" data-close autofocus>Fechar</button>');
+        const node = UI.modal('estudoDone', 'Sessão salva', `<div class="es-done">${B.ring(to, 168, `<b class="qg-n">${hm(after)}</b><small>de ${hm(total)} hoje</small>`)}<p>${after >= total ? 'Meta do dia batida.' : `Faltam ${hm(total - after)} para a meta de hoje.`}</p></div>`, `${studied.some(row => row.topicId) && window.KingFlashcards?.fromStudy ? `<button type="button" class="qg-btn light" data-cards>${B.ph('cards')} Criar cartões deste estudo</button>` : ''}<button type="button" class="qg-btn" data-close autofocus>Fechar</button>`);
+        node.querySelector('[data-cards]')?.addEventListener('click', () => { node.close(); window.KingFlashcards.fromStudy(studied); });
         B.hydrate(node);
         const circle = node.querySelector('circle + circle');
         circle.style.animation = 'none';
@@ -252,7 +253,7 @@
             const before = snapshot(), was = todaySeconds();
             for (const row of rows) if (!registrarSessao(row.touched ? row.minutes * 60 : row.seconds, { ...details(row), pendingSession: { ...row.pending } })) return restore(before);
             segment().grupo = ''; saveAppData();
-            node.close(); stopAlarm(); closeFocus(); refresh(); celebrateDay(was);
+            node.close(); stopAlarm(); closeFocus(); refresh(); celebrateDay(was, rows);
         });
     }
     function manual(preset = {}) {

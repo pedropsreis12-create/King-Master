@@ -13,7 +13,7 @@
         return all.find(topic => String(topic.id) === String(item.topicId || '')) || all.find(topic => Core.key(topic.nome) === Core.key(item.assunto)) || null;
     };
     const nextId = () => appData.cadernoErrosItems.reduce((max, item) => Math.max(max, Number(item.id) || 0), Date.now()) + 1;
-    function redraw() { render(); renderizarRevisoes(); atualizarIndicadoresNavegacao(); }
+    function redraw() { window.KingFlashcards?.syncErrors?.(); render(); renderizarRevisoes(); atualizarIndicadoresNavegacao(); }
     function patch(id, changes) {
         const list = items(), index = list.findIndex(item => Number(item.id) === Number(id));
         if (index < 0) return null;

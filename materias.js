@@ -11,7 +11,7 @@
     const pill = status => `<span class="qg-pill ${status}">${Core.STATUS[status]}</span>`;
     const color = subject => `data-subject-color="${B.key(subject.subject) || 'outra'}" style="--c:${corSegura(subject.color)};${B.key(subject.subject) ? `--f:url(#qg-${B.key(subject.subject)})` : ''}"`;
     const topicIcon = (subject, topic, size) => Core.icon(topic) ? B.picture(Core.icon(topic), size) : B.icon(subject.subject, size);
-    const memory = topic => Memory.strength(topic, { reviews: appData.revisoesItems, history: appData.historyItems });
+    const memory = topic => Memory.strength(topic, { reviews: appData.revisoesItems, history: appData.historyItems, cards: window.KingFlashcardsCore?.contacts(appData) });
     const errorsOf = topic => (appData.cadernoErrosItems || []).filter(item => String(item.topicId || '') === String(topic.id));
     const time = seconds => seconds >= 60 ? hm(seconds).replace('min', ' min') : '';
     const totals = stat => `<div class="mt-totals">${[['Tempo total', stat.seconds], ['Teoria', stat.types.teoria], ['Questões', stat.types.questoes], ['Revisão', stat.types.revisao]].map(([label, value]) => `<div><span>${label}</span><b class="qg-n">${time(value) || '0 min'}</b></div>`).join('')}</div>`;

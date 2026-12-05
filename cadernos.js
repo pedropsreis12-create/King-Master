@@ -113,10 +113,10 @@
         </header>`;
     }
     function barra(a) {
-        return `<div class="cad-barra">${state.editando ? '' : corBotoes()}<div class="qg-row cad-botoes">${state.editando ? '' : `<button type="button" class="qg-btn light" data-cad="editar">${B.ph('pencil-simple')} Editar</button><button type="button" class="qg-btn" data-cad="revisei">${B.ph('check')} Revisei</button>`}
+        return `<div class="cad-barra">${state.editando ? '' : corBotoes()}${state.editando ? '' : contadorCartoes(a)}<div class="qg-row cad-botoes">${state.editando ? '' : `<button type="button" class="qg-btn light" data-cad="editar">${B.ph('pencil-simple')} Editar</button><button type="button" class="qg-btn" data-cad="revisei">${B.ph('check')} Revisei</button>`}
             <details class="cad-mais"><summary class="qg-btn light">Mais ${B.ph('caret-down')}</summary><div>
             <button type="button" class="qs-link" data-cad="questoes">${B.ph('lightning')} Gerar questões do meu caderno</button>
-            <button type="button" class="qs-link" data-cad="flash">${B.ph('cards')} Gerar flashcards do meu caderno</button>
+            <button type="button" class="qs-link" data-cad="flash">${B.ph('cards')} Criar cartões deste caderno</button>
             <button type="button" class="qs-link" data-cad="versoes"${a.nota ? '' : ' disabled'}>${B.ph('clock')} Versões</button>
             <button type="button" class="qs-link" data-cad="word">${B.ph('note-pencil')} Exportar para Word</button>
             ${a.nota ? `<button type="button" class="qs-link cad-perigo" data-cad="apagar">${B.ph('trash')} Apagar minhas notas</button>` : ''}</div></details></div></div>`;
@@ -200,6 +200,7 @@
             if (!guardar(antes)) return;
             try { localStorage.removeItem(chaveRascunho(rascunho)); } catch { /* fica o rascunho */ }
             state.editando = false; state.msg = 'Caderno salvo. A versão anterior ficou guardada em Versões.';
+            cartoesDosDestaques();
             render();
         } catch (erro) { aviso(erro.message, true); }
     }
@@ -320,16 +321,23 @@
         if (!quote.trim()) return false;
         const antes = structuredClone(dados());
         if (state.borracha) C.apagarDestaques(appData, el.dataset.alvo, el.textContent, de, ate);
-        else C.destacar(appData, { alvo: el.dataset.alvo, quote: quote.trim(), offset: de + quote.indexOf(quote.trim()), cor: state.cor });
+        else { const off = de + quote.indexOf(quote.trim()); C.destacar(appData, { alvo: el.dataset.alvo, quote: quote.trim(), offset: off, cor: state.cor, ctx: window.KingFlashcardsCore?.sentenceAround?.(el.textContent, quote.trim(), off) || '' }); }
         sel.removeAllRanges();
-        if (guardar(antes)) pintar(raiz);
+        if (guardar(antes)) { pintar(raiz); cartoesDosDestaques(); }
         return true;
     }
     function apagarNoToque(raiz, x, y) {
         const caret = caretEm(x, y), el = caret && (caret.startContainer.nodeType === 1 ? caret.startContainer : caret.startContainer.parentElement)?.closest('[data-alvo]');
         if (!el || !raiz.contains(el)) return;
         const pos = deslocamento(el, caret.startContainer, caret.startOffset), antes = structuredClone(dados());
-        if (C.apagarDestaques(appData, el.dataset.alvo, el.textContent, pos, pos + 1) && guardar(antes)) pintar(raiz);
+        if (C.apagarDestaques(appData, el.dataset.alvo, el.textContent, pos, pos + 1) && guardar(antes)) { pintar(raiz); cartoesDosDestaques(); }
+    }
+    /* Flashcards: cada destaque (nas cores ligadas) vira cartão de lacuna; apagar arquiva; editar atualiza. */
+    const cartoesDosDestaques = () => { try { window.KingFlashcards?.syncHighlights?.(); } catch (erro) { console.warn('Flashcards dos destaques:', erro); } };
+    const alvosDe = a => [a.nota ? `nota:${a.nota.id}` : '', `arq:${a.arquivo?.assunto || a.item?.id || a.topic.id}#`].filter(Boolean);
+    function contadorCartoes(a) {
+        const n = window.KingFlashcards?.fromNotebook?.({ alvos: alvosDe(a), notebook: chaveDe(a) }) || 0;
+        return n ? `<button type="button" class="qg-pill cad-fc-count" data-cad="ver-cartoes">${B.ph('cards')} ${n === 1 ? '1 cartão vindo' : `${n} cartões vindos`} deste caderno</button>` : '';
     }
     /* Caneta (tablet): arrastar pinta direto, sem rolar a página. */
     function ligarCaneta(raiz) {
@@ -493,23 +501,16 @@
         window.KingTreino?.start(entradas, { title: rotulo || 'Questões do meu caderno' });
     }
     async function gerarFlashcards(partes, qtd, a) {
-        const fonte = fonteOuErro(partes);
-        await window.kingGeminiReady;
-        if (!window.kingGemini?.generateFlashcards) throw new Error('A IA não está disponível agora. Entre na sua conta e tente de novo.');
-        const cards = await window.kingGemini.generateFlashcards({ subject: a.subject.subject, topic: a.topic.nome, source: fonte.texto, sourceLabel: `Meu caderno: ${tituloDe(a)}`.slice(0, 100), sourceType: 'text', count: qtd, level: 'enem', type: 'misto' });
-        const node = UI.modal('cadCartoes', 'Flashcards do meu caderno', `<p class="qg-muted">Confira e desmarque o que não quiser.</p><div class="cad-cartoes">${cards.map((c, i) => `<label><input type="checkbox" data-cartao="${i}" checked><span><b>${esc(c.front)}</b><small>${esc(c.back)}</small></span></label>`).join('')}</div>`, '<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn" data-add>Adicionar ao deck</button>', true);
-        node.querySelector('[data-add]').addEventListener('click', () => {
-            const escolhidos = [...node.querySelectorAll('[data-cartao]:checked')].map(x => cards[Number(x.dataset.cartao)]);
-            if (!escolhidos.length) return node.close();
-            const fc = window.KingFlashcardsCore.ensure(appData), agora = Date.now(), chave = UI.norm(a.topic.nome);
-            let deck = fc.decks.find(d => (d.subjectIds || [d.subjectId]).map(String).includes(String(a.subject.id)) && UI.norm(d.topic) === chave);
-            if (!deck) { deck = { id: UI.uid('deck'), name: `${a.subject.subject} · ${a.topic.nome}`.slice(0, 80), subjectId: String(a.subject.id), subjectIds: [String(a.subject.id)], topic: a.topic.nome.slice(0, 100), createdAt: agora, updatedAt: agora }; fc.decks.push(deck); }
-            const ja = new Set(fc.cards.filter(c => c.deckId === deck.id).map(c => UI.norm(c.front)));
-            const novos = escolhidos.filter(c => !ja.has(UI.norm(c.front))).map(c => ({ id: UI.uid('card'), deckId: deck.id, front: c.front, back: c.back, sourceLabel: `Meu caderno: ${tituloDe(a)}`.slice(0, 100), createdAt: agora, updatedAt: agora }));
-            fc.cards.push(...novos);
-            if (!guardar()) return;
-            node.close(); showToast(`${novos.length} flashcards no deck ${deck.name}.`);
-            window.KingFlashcards?.render?.();
+        const fonte = fonteOuErro(partes), F = window.KingFlashcards;
+        if (!F?.suggest) throw new Error('Os flashcards não estão disponíveis agora.');
+        const count = Math.min(10, Math.max(5, Number(qtd) || 8));
+        F.suggest({
+            deckId: `t:${a.topic.id}`, title: 'Criar cartões deste caderno', notebook: chaveDe(a), label: `Meu caderno: ${tituloDe(a)}`.slice(0, 100),
+            generate: async () => {
+                await window.kingGeminiReady;
+                if (!window.kingGemini?.generateFlashcards) throw new Error('A IA não está disponível agora. Entre na sua conta e tente de novo.');
+                return window.kingGemini.generateFlashcards({ subject: a.subject.subject, topic: a.topic.nome, source: fonte.texto, sourceLabel: `Meu caderno: ${tituloDe(a)}`.slice(0, 100), sourceType: 'text', count, level: 'enem', type: 'misto' });
+            }
         });
     }
     function revisaoPeriodo(modo) {
@@ -559,7 +560,8 @@
             cancelar() { const id = a && rascunhoDe(a); if (id && lerRascunho(id) && !confirm('Descartar o rascunho deste caderno?')) return; if (id) try { localStorage.removeItem(chaveRascunho(id)); } catch { /* nada */ } state.editando = false; state.msg = ''; render(); },
             revisei: () => a && revisei(a), versoes: () => a?.nota && versoes(a), word: () => a && word(a),
             questoes: () => a && escolherRecorte(a, 'Gerar questões do meu caderno', (partes, qtd) => gerarQuestoes(partes, qtd, `Questões: ${tituloDe(a)}`)),
-            flash: () => a && escolherRecorte(a, 'Gerar flashcards do meu caderno', (partes, qtd) => gerarFlashcards(partes, qtd, a)),
+            flash: () => a && escolherRecorte(a, 'Criar cartões deste caderno', (partes, qtd) => gerarFlashcards(partes, qtd, a)),
+            'ver-cartoes': () => a && window.KingFlashcards?.manage?.({ deckId: `t:${a.topic.id}` }),
             apagar() {
                 if (!a?.nota || !confirm('Apagar suas notas, versões e destaques deste caderno? O arquivo do caderno (se houver) continua.')) return;
                 const copia = C.apagar(appData, a.nota.id); saveAppData(); render();

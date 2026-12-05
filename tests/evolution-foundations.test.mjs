@@ -14,32 +14,18 @@ test('decks antigos migram para IDs múltiplos sem perder matéria nem cartões'
     assert.equal(data.flashcards.cards.length, 1);
 });
 
-test('duplicar deck copia conteúdo sem sobrescrever o original', () => {
-    const data = { flashcards: { decks: [{ id: 'a', name: 'Termodinâmica', subjectId: '1', subjectIds: ['1', '2'] }], cards: [{ id: 'c', deckId: 'a', front: 'Frente', back: 'Verso' }], states: { c: { repetitions: 3 } }, reviews: [] } };
-    const copy = flash.duplicateDeck(data, 'a', 'b', () => 'd');
-    assert.equal(copy.name, 'Termodinâmica — Cópia');
-    assert.deepEqual(copy.subjectIds, ['1', '2']);
-    assert.equal(data.flashcards.cards.find(card => card.id === 'd').deckId, 'b');
-    assert.equal(data.flashcards.cards.find(card => card.id === 'c').deckId, 'a');
-    assert.equal(data.flashcards.states.d, undefined);
-});
-
-test('excluir deck move para a lixeira e restaura histórico integral', () => {
-    const data = { flashcards: { decks: [{ id: 'a', name: 'Biologia', subjectIds: ['1'] }], cards: [{ id: 'c', deckId: 'a' }], states: { c: { repetitions: 3 } }, reviews: [{ id: 'r', cardId: 'c' }] } };
-    flash.archiveDeck(data, 'a', 100);
+test('cartões de deck antigo na lixeira ficam guardados e fora da revisão', () => {
+    const data = { cycleItems: [], flashcards: { version: 2, cards: [{ id: 'c', deckId: 'a', front: 'F?', back: 'V' }], states: { c: { repetitions: 3 } }, reviews: [{ id: 'r', cardId: 'c' }], trash: [{ deck: { id: 'a', name: 'Biologia' }, deletedAt: 100 }] } };
     assert.equal(flash.dueCards(data).length, 0);
-    assert.equal(data.flashcards.trash[0].deletedAt, 100);
-    flash.restoreDeck(data, 'a');
     assert.equal(data.flashcards.cards.length, 1);
-    assert.equal(data.flashcards.states.c.repetitions, 3);
     assert.equal(data.flashcards.reviews.length, 1);
 });
 
 test('a interface inclui seletor compartilhado, menu de deck e frequência do hábito', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     assert.match(html, /subject-picker\.js/);
-    assert.match(html, /flashDeckSubjectsPicker/);
-    assert.match(html, /flashDeckMenu/);
+    assert.match(html, /id="flashRoot"/);
+    assert.doesNotMatch(html, /flashDeckMenu/);
     assert.match(html, /quickNoteType/);
 });
 

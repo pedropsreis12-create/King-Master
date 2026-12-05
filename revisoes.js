@@ -3,7 +3,7 @@
     const Core = window.KingRevisoesCore, Err = window.KingErrosCore, Memory = window.KingMemoriaCore, Check = window.KingChecklistCore, Cards = window.KingFlashcardsCore, UI = window.KingUI, B = window.KingBase;
     const box = document.getElementById('revisoesRoot'), mapBox = document.getElementById('mapaRoot');
     if (!Core || !UI || !box) return;
-    const { esc } = UI, LABEL = { esqueci: 'Esqueci', esforco: 'Lembrei com esforço', facil: 'Lembrei fácil' }, RATE = { esqueci: 'again', esforco: 'hard', facil: 'easy' }, WORDS = ['item', 'itens'];
+    const { esc } = UI, LABEL = { esqueci: 'Esqueci', esforco: 'Lembrei com esforço', facil: 'Lembrei fácil' }, WORDS = ['item', 'itens'];
     const log = () => appData.studyLogging, today = () => dataLocalISO(), plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const key = text => normalizarRevisaoTexto(text);
     function budget() {
@@ -35,11 +35,15 @@
         const add = (kind, id, due, subject, name, topic) => list.push({ kind, id, key: `${kind}-${id}`, due, subject, topic, weight: weightOf(subject, name), performance: accuracy(topic), minutes: Core.MINUTES[kind] });
         for (const item of appData.revisoesItems) if (revisaoEstaAtiva(item) && item.dataAlvo) { const subject = subjectOf(item); add('review', item.id, dueOf(item), subject, item.materia, topicOf(item, subject)); }
         for (const item of obterItensCadernoErros()) if (!Err.won(item)) { const subject = subjectOf(item); add('error', item.id, item.proximaRevisao || now, subject, item.materia, topicOf(item, subject)); }
-        const decks = new Map((appData.flashcards?.decks || []).map(deck => [deck.id, deck]));
-        for (const card of appData.flashcards?.cards || []) {
-            const deck = decks.get(card.deckId), state = appData.flashcards.states?.[card.id];
-            if (!deck) continue;
-            add('card', card.id, state?.dueAt ? dataLocalISO(new Date(state.dueAt)) : now, appData.cycleItems.find(subject => String(subject.id) === String(deck.subjectId)) || null, deck.name, null);
+        // Flashcards: vencidos e os novos do dia (limite de novos), 1 min cada.
+        if (Cards && Cards.ensure(appData).version >= 2) {
+            const fc = Cards.ensure(appData), all = Cards.decks(appData), picked = new Set(Cards.queue(appData).items.map(row => row.card.id));
+            for (const card of fc.cards) {
+                const deck = Cards.deckOf(appData, card, all), state = fc.states[card.id];
+                if (!deck || (Cards.isNew(state) && !picked.has(card.id))) continue;
+                const subject = appData.cycleItems.find(item => String(item.id) === String(deck.subjectId || card.subjectId)) || null;
+                add('card', card.id, Cards.isNew(state) ? now : dataLocalISO(new Date(Number(state.dueAt))), subject, deck.name, (subject?.topicos || []).find(topic => String(topic.id) === deck.topicId) || null);
+            }
         }
         return list;
     }
@@ -90,12 +94,11 @@
         if (result.mastered) B.celebrate();
         return { ...result, date };
     }
-    function rateCard(id, answer) {
-        const fc = Cards.ensure(appData), now = Date.now(), before = fc.states[id];
-        const state = Cards.nextState(before, RATE[answer], now);
-        if (answer === 'esqueci') Object.assign(state, { intervalDays: Core.FORGOT_INTERVAL, dueAt: now + Core.FORGOT_INTERVAL * Cards.DAY });
+    function rateCard(id, rating) {
+        const fc = Cards.ensure(appData), now = Date.now(), before = fc.states[id], card = fc.cards.find(item => item.id === id), deck = card && Cards.deckOf(appData, card);
+        const state = Cards.review(before, rating, now, Cards.config(appData));
         fc.states[id] = state;
-        fc.reviews.push({ id: UI.uid('review'), cardId: id, rating: RATE[answer], at: now });
+        fc.reviews.push({ id: UI.uid('review'), cardId: id, rating, at: now, topicId: deck?.topicId || undefined });
         fc.reviews = fc.reviews.slice(-5000);
         if (!save()) { fc.states[id] = before; fc.reviews.pop(); return null; }
         return state;
@@ -149,7 +152,8 @@
     function titleOf(entry) {
         if (entry.kind === 'review') return entry.item?.assunto || appData.revisoesItems.find(item => item.id === entry.id)?.assunto || entry.topic?.nome || '';
         if (entry.kind === 'error') { const item = window.KingErros.find(entry.id); return !item || item.assunto === Err.NO_TOPIC ? 'Refazer' : item.assunto; }
-        return appData.flashcards.decks.find(deck => deck.id === appData.flashcards.cards.find(card => card.id === entry.id)?.deckId)?.name || 'Flashcard';
+        const card = appData.flashcards.cards.find(item => item.id === entry.id), deck = card && Cards.deckOf(appData, card);
+        return deck ? (deck.free ? 'Baralho livre' : deck.name) : 'Flashcard';
     }
     const grades = disabled => Core.ANSWERS.map(answer => `<button type="button" class="qg-btn rv-grade ${answer}" data-rv="rate" data-answer="${answer}"${disabled ? ' disabled' : ''}>${LABEL[answer]}</button>`).join('');
     function draw(enter = false) {
@@ -261,7 +265,8 @@
     function drawCard(entry, enter) {
         const c = run.card, card = appData.flashcards.cards.find(item => item.id === entry.id);
         if (!card) return next();
-        frame(entry, `<button type="button" class="rv-flip${c.flipped ? ' back' : ''}" data-rv="flip"><small>${c.flipped ? 'Verso' : 'Frente'}</small><span>${esc(c.flipped ? card.back : card.front)}</span></button>`, c.flipped ? grades() : '<button type="button" class="qg-btn" data-rv="flip">Virar</button>', enter);
+        const stubborn = Cards.stubborn(appData.flashcards.states[card.id]);
+        frame(entry, `${stubborn ? `<p class="rv-weak">${B.ph('warning')} Cartão teimoso: você já errou ${appData.flashcards.states[card.id].misses} vezes. Dá para reescrever em Flashcards › Gerenciar.</p>` : ''}<button type="button" class="rv-flip${c.flipped ? ' back' : ''}" data-rv="flip"><small>${c.flipped ? 'Verso' : 'Frente'}</small><span>${esc(c.flipped ? card.back : card.front)}</span></button>`, c.flipped ? [['again', 'Errei', 'esqueci'], ['good', 'Acertei', 'esforco'], ['easy', 'Fácil', 'facil']].map(([g, label, tone]) => `<button type="button" class="qg-btn rv-grade ${tone}" data-rv="card" data-g="${g}">${label}</button>`).join('') : '<button type="button" class="qg-btn" data-rv="flip">Virar</button>', enter);
     }
 
     function next() { run.index++; show(); }
@@ -276,14 +281,14 @@
             voice: toggleVoice, quick: () => quick(entry), caderno: () => window.KingCadernos?.abrirSobre(entry.subject?.id, entry.topic?.id), twin: () => twin(entry),
             quickNext() { c.quickAt++; if (c.quickAt >= c.quick.length) c.quick = null; draw(); },
             flip() { c.flipped = true; draw(); },
+            card() { const g = button.dataset.g; if (!rateCard(entry.id, g)) return; r.done++; if (g === 'again') r.weak++; next(); },
             self() { c.rated = true; settle(window.KingErros.find(entry.id), button.dataset.ok === '1'); draw(); },
             next() { keepRule(entry); next(); },
             later() { adiarRevisao(entry.id, 1); next(); },
             stop() { const snapshot = structuredClone({ revisoesItems: appData.revisoesItems, cycleItems: appData.cycleItems }); marcarRevisaoDominada(entry.id, true); mostrarDesfazer('Este conteúdo não volta mais.', () => { Object.assign(appData, snapshot); saveAppData(); refresh(); }); next(); },
             rate() {
                 const answer = button.dataset.answer;
-                if (entry.kind === 'card') { if (!rateCard(entry.id, answer)) return; }
-                else {
+                {
                     if (entry.item && !appData.revisoesItems.includes(entry.item)) appData.revisoesItems.push(entry.item);
                     const result = rate(entry.item?.id || entry.id, answer, { seconds: seconds(), forgot: [...c.forgot] });
                     if (!result) return;
@@ -386,7 +391,7 @@
 
     /* ---------- mapa da memória ---------- */
     const state = { filter: '' };
-    const strength = topic => Memory.strength(topic, { reviews: appData.revisoesItems, history: appData.historyItems });
+    const strength = topic => Memory.strength(topic, { reviews: appData.revisoesItems, history: appData.historyItems, cards: Cards?.contacts(appData) });
     /* Conteúdos com o mesmo nome na matéria viram um só: vale o de contato mais recente. */
     function mapRows() {
         return appData.cycleItems.map(subject => {
@@ -394,7 +399,7 @@
             for (const topic of subject.topicos || []) {
                 const value = strength(topic);
                 if (value === null) continue;
-                const moment = Memory.last(topic, appData.revisoesItems, appData.historyItems).moment, name = key(topic.nome);
+                const moment = Memory.last(topic, appData.revisoesItems, appData.historyItems, Cards?.contacts(appData)).moment, name = key(topic.nome);
                 if (!(byName.get(name)?.moment >= moment)) byName.set(name, { topic, value, moment });
             }
             return { subject, topics: [...byName.values()].sort((a, b) => a.value - b.value) };

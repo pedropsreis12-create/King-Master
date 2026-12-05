@@ -1,5 +1,5 @@
 /* Flashcards novos: tela principal, revisão em tela cheia, painel lateral. Animações só com transform e opacity. */
-.fc { display: grid; gap: 18px; }
+.fcards { display: grid; gap: 18px; }
 .fc-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
 .fc-head h1 { margin: 2px 0 0; font: 800 2rem/1.1 var(--qg-head); letter-spacing: -.02em; }
 .fc-head .qg-row { gap: 8px; }
@@ -98,11 +98,11 @@
 .fc-top { gap: 14px; }
 .fc-bar { flex: 1; height: 4px; border-radius: 4px; background: var(--hover-bg); overflow: hidden; }
 .fc-bar i { display: block; height: 100%; background: var(--accent-color); transform-origin: left; transition: transform .3s ease; }
-.fc-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 18px 20px 120px; overflow-y: auto; }
+.fc-screen .fc-stage { text-align: inherit; min-width: 0; justify-items: stretch; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 18px 20px 120px; overflow-y: auto; }
 .fc-drag { width: min(640px, 100%); touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform; }
-.fc-card { position: relative; display: grid; min-height: min(52vh, 420px); border-radius: 26px; transform-style: preserve-3d; transition: transform .32s cubic-bezier(.3, .7, .3, 1); cursor: pointer; outline: none; }
+.fc-screen .fc-card { gap: 0; min-width: 0; padding: 0; border: 0; background: none; text-align: inherit; position: relative; display: grid; min-height: min(52vh, 420px); border-radius: 26px; transform-style: preserve-3d; transition: transform .32s cubic-bezier(.3, .7, .3, 1); cursor: pointer; outline: none; }
 .fc-card:focus-visible { box-shadow: 0 0 0 3px var(--accent-color); }
-.fc-card.flipped { transform: rotateY(180deg); }
+.fc-screen .fc-card.flipped { transform: rotateY(180deg); }
 .fc-face { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 14px; padding: 26px 28px; border-radius: inherit; border: 1px solid var(--border-color); background: var(--qg-up); box-shadow: 0 10px 30px rgba(0, 0, 0, .08); backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow-wrap: anywhere; }
 .fc-front { border-top: 6px solid var(--c, var(--accent-color)); }
 .fc-back { transform: rotateY(180deg); background: var(--s, var(--qg-up)); }
@@ -118,7 +118,7 @@
 .fc-tint { position: absolute; inset: 0; border-radius: inherit; opacity: 0; pointer-events: none; transform: rotateY(180deg) translateZ(1px); backface-visibility: hidden; }
 .fc-tint.ok { background: color-mix(in srgb, var(--ok) 28%, transparent); box-shadow: inset 0 0 0 3px var(--ok); }
 .fc-tint.bad { background: color-mix(in srgb, var(--bad) 26%, transparent); box-shadow: inset 0 0 0 3px var(--bad); }
-.fc-rewrite { align-self: center; }
+.fc-stubacts { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; }
 .fc-ink { display: grid; gap: 6px; width: min(640px, 100%); }
 .fc-ink canvas { width: 100%; height: 190px; border: 2px dashed var(--border-color); border-radius: 16px; background: var(--qg-up); color: var(--text-main); touch-action: none; cursor: crosshair; }
 .fc-ink .qs-link { justify-self: end; }
@@ -161,7 +161,7 @@
 
 /* Movimento reduzido: sem virar nem voar. A troca de lado vira um esmaecer rápido. */
 @media (prefers-reduced-motion: reduce) {
-    .fc-card, .fc-card.flipped { transform: none; transition: none; }
+    .fc-screen .fc-card, .fc-screen .fc-card.flipped { transform: none; transition: none; }
     .fc-face { transition: opacity .15s linear; }
     .fc-back { transform: none; opacity: 0; }
     .fc-card.flipped .fc-front { opacity: 0; }
@@ -170,7 +170,7 @@
     .fc-go, .fc-drawer, .fc-bar i { transition: none; }
     .fc-yes.holding > i { transition: none; transform: scaleX(.5); }
 }
-html[data-a11y-motion="reduced"] .fc-card, html[data-a11y-motion="off"] .fc-card { transform: none !important; transition: none; }
+html[data-a11y-motion="reduced"] .fc-screen .fc-card, html[data-a11y-motion="off"] .fc-screen .fc-card { transform: none !important; transition: none; }
 html[data-a11y-motion="reduced"] .fc-back, html[data-a11y-motion="off"] .fc-back { transform: none; opacity: 0; }
 html[data-a11y-motion="reduced"] .fc-card.flipped .fc-front, html[data-a11y-motion="off"] .fc-card.flipped .fc-front { opacity: 0; }
 html[data-a11y-motion="reduced"] .fc-card.flipped .fc-back, html[data-a11y-motion="off"] .fc-card.flipped .fc-back { opacity: 1; }

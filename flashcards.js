@@ -436,7 +436,7 @@
                     <div class="fc-face fc-back"><small>Resposta</small><div class="fc-answer${r.ink ? ' with-ink' : ''}"><p>${esc(card.back)}</p>${r.ink ? `<figure><img src="${r.ink}" alt="O que você escreveu"><figcaption>Sua resposta</figcaption></figure>` : ''}</div></div>
                     <i class="fc-tint ok" aria-hidden="true"></i><i class="fc-tint bad" aria-hidden="true"></i>
                 </div></div>
-                ${stubborn ? `<button type="button" class="qs-link fc-rewrite" data-fc="rewrite">${B.ph('pencil-simple')} Reescrever este cartão</button>` : ''}
+                ${stubborn ? `<div class="fc-stubacts"><button type="button" class="qs-link fc-rewrite" data-fc="rewrite">${B.ph('pencil-simple')} Reescrever este cartão</button>${deck.topicId && window.KingCadernos ? `<button type="button" class="qs-link" data-fc="caderno">${B.ph('books')} Abrir o caderno do assunto</button>` : ''}</div>` : ''}
                 ${r.writing && !r.flipped ? `<div class="fc-ink"><canvas data-ink aria-label="Área para escrever a resposta com a caneta ou o dedo"></canvas><button type="button" class="qs-link" data-fc="ink-clear">Apagar</button></div>` : ''}
             </div>
             <footer class="qs-foot fc-foot">${r.flipped
@@ -577,6 +577,7 @@
         if (action === 'write') { r.writing = true; draw(); }
         if (action === 'ink-clear') { r.ink = ''; draw(); }
         if (action === 'rewrite') openDrawer({ cardId: r.ids[r.index] });
+        if (action === 'caderno') { const d = deckOfCard(findCard(r.ids[r.index])); if (d?.topicId) window.KingCadernos.abrirSobre(d.subjectId, d.topicId); }
         if (action === 'again-missed') { const ids = [...r.missed.keys()]; close(); study({ ids, title: 'Revisar os errados' }); }
     }
     function onKey(event) {

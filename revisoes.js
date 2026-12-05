@@ -152,7 +152,8 @@
     function titleOf(entry) {
         if (entry.kind === 'review') return entry.item?.assunto || appData.revisoesItems.find(item => item.id === entry.id)?.assunto || entry.topic?.nome || '';
         if (entry.kind === 'error') { const item = window.KingErros.find(entry.id); return !item || item.assunto === Err.NO_TOPIC ? 'Refazer' : item.assunto; }
-        return appData.flashcards.decks.find(deck => deck.id === appData.flashcards.cards.find(card => card.id === entry.id)?.deckId)?.name || 'Flashcard';
+        const card = appData.flashcards.cards.find(item => item.id === entry.id), deck = card && Cards.deckOf(appData, card);
+        return deck ? (deck.free ? 'Baralho livre' : deck.name) : 'Flashcard';
     }
     const grades = disabled => Core.ANSWERS.map(answer => `<button type="button" class="qg-btn rv-grade ${answer}" data-rv="rate" data-answer="${answer}"${disabled ? ' disabled' : ''}>${LABEL[answer]}</button>`).join('');
     function draw(enter = false) {

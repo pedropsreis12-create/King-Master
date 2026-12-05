@@ -49,7 +49,9 @@
         const sobra = new Set(minhas.slice(MAX_VERSOES).map(v => v.id));
         if (sobra.size) box.versoes = box.versoes.filter(v => !sobra.has(v.id));
     }
-    function salvar(data, id, campos, now = Date.now()) {
+    /* Salvamento automático: na mesma sessão de escrita (sessao) e dentro da janela (ms), atualiza a última versão
+       em vez de criar outra. Assim as 10 versões guardam sessões diferentes, não cada pausa. */
+    function salvar(data, id, campos, now = Date.now(), { sessao = '', janela = 0 } = {}) {
         const box = ensure(data), item = nota(data, id);
         if (!item) throw new Error('Caderno não encontrado.');
         const novo = limpar(campos);
@@ -57,7 +59,13 @@
         const mudou = Object.keys(novo).some(k => JSON.stringify(item[k]) !== JSON.stringify(novo[k]));
         if (!mudou) return { item, versao: false };
         Object.assign(item, novo, { atualizadoEm: now });
+        const ultima = sessao && janela ? versoes(data, id)[0] : null;
+        if (ultima && ultima.sessao === sessao && now - (ultima.inicio || ultima.em) < janela) {
+            Object.assign(ultima, { em: now, titulo: item.titulo, texto: item.texto, fonte: item.fonte, status: item.status });
+            return { item, versao: false };
+        }
         guardarVersao(box, item, now);
+        if (sessao) Object.assign(versoes(data, id)[0], { sessao, inicio: now });
         return { item, versao: true };
     }
     const versoes = (data, id) => ensure(data).versoes.filter(v => v.notaId === id).sort((a, b) => b.em - a.em);
@@ -115,6 +123,21 @@
     }
     const anotacao = (data, alvo) => ensure(data).anotacoes.find(a => a.alvo === alvo)?.texto || '';
 
+    /* ---------- blocos especiais (guardados como "> [!tipo] Título") ----------
+       [nome, ícone Phosphor]. chave + notas lado a lado formam a página Cornell. */
+    const BLOCOS = {
+        enem: ['Atenção ENEM', 'target'], exemplo: ['Exemplo resolvido', 'check-circle'], pegadinha: ['Pegadinha', 'warning'],
+        formula: ['Fórmula-chave', 'star'], resumo: ['Resumo', 'bookmark-simple'], chave: ['Perguntas-chave', 'question'],
+        notas: ['Anotações', 'pencil-line'], revisao: ['Perguntas de revisão', 'arrows-clockwise'], ia: ['Feito pela IA', 'sparkle']
+    };
+    const MODELO = ['> [!chave] Perguntas-chave', '> - ', '', '> [!notas] Anotações', '> ', '', '> [!resumo] Resumo em até 5 linhas', '> ', '', '> [!revisao] Perguntas de revisão', '> 1. '].join('\n');
+    function blocoHtml(tipo, titulo = '', corpo = '<p><br></p>') {
+        const t = BLOCOS[tipo] ? tipo : 'resumo', [nome, icone] = BLOCOS[t], rotulo = String(titulo || '').trim() || nome;
+        // O título e o "×" são desenhados pelo CSS (attr): não entram no texto do caderno, nos destaques nem nas frases dos flashcards.
+        return `<aside class="cad-bloco b-${t}" data-bloco="${t}" data-titulo="${esc(rotulo)}"><header contenteditable="false"><span data-ph="${icone}" aria-hidden="true"></span><b data-rotulo="${esc(rotulo)}"></b>${t === 'ia' ? '<small data-rotulo="confira antes de usar"></small>' : ''}<button type="button" class="cad-bloco-x" data-bloco-x aria-label="Tirar este bloco" title="Tirar este bloco"></button></header><div class="cad-bloco-corpo">${corpo || '<p><br></p>'}</div></aside>`;
+    }
+    const papel = valor => ['liso', 'pautado', 'quadriculado'].includes(valor) ? valor : 'liso';
+
     /* ---------- Markdown -> HTML (sempre escapado) ---------- */
     // Imagens aceitas: as do repositório (cadernos/img), as do aluno guardadas na nuvem (nimg:<id>) e data: de imagem.
     const urlImagem = u => /^cadernos\/img\/[\w\-./]+\.(webp|png|jpe?g|svg)$/i.test(u) && !u.includes('..') ? u : /^nimg:[\w-]{4,90}$/.test(u) ? u : /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : '';
@@ -140,13 +163,13 @@
         const lista = (ordenada, nivel) => {
             const itens = [];
             while (i < linhas.length) {
-                const m = linhas[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+                const m = linhas[i].match(/^(\s*)([-*+]|\d+[.)])(?:\s+(.*))?$/);
                 if (!m) break;
                 const recuo = Math.floor(m[1].replace(/\t/g, '  ').length / 2);
                 if (recuo < nivel) break;
                 if (recuo > nivel) { const sub = lista(/\d/.test(m[2]), recuo); itens[itens.length - 1] = (itens[itens.length - 1] || '<li>') .replace(/<\/li>$/, `${sub}</li>`); continue; }
-                const marca = m[3].match(/^\[( |x)\]\s+(.*)$/i);
-                itens.push(`<li>${marca ? `<input type="checkbox" disabled${marca[1] !== ' ' ? ' checked' : ''}> ${inline(marca[2])}` : inline(m[3])}</li>`);
+                const marca = (m[3] || '').match(/^\[( |x)\]\s+(.*)$/i);
+                itens.push(`<li>${marca ? `<input type="checkbox" disabled${marca[1] !== ' ' ? ' checked' : ''}> ${inline(marca[2])}` : inline(m[3] || '') || '<br>'}</li>`);
                 i++;
             }
             return `<${ordenada ? 'ol' : 'ul'}>${itens.join('')}</${ordenada ? 'ol' : 'ul'}>`;
@@ -178,6 +201,16 @@
             if (/^\s*>/.test(linha)) {
                 const bloco = [];
                 while (i < linhas.length && /^\s*>/.test(linhas[i])) bloco.push(linhas[i++].replace(/^\s*>\s?/, ''));
+                const especial = bloco[0].match(/^\[!(\w+)\]\s*(.*)$/);
+                if (especial && BLOCOS[especial[1].toLowerCase()]) {
+                    const tipo = especial[1].toLowerCase(), dentro = render(bloco.slice(1).join('\n'), { prefixo });
+                    titulos.push(...dentro.titulos);
+                    const aside = blocoHtml(tipo, especial[2], dentro.html);
+                    // Perguntas-chave logo antes das Anotações: as duas colunas do Cornell.
+                    if (tipo === 'notas' && /^<aside class="cad-bloco b-chave"/.test(html[html.length - 1] || '')) html.push(`<div class="cad-cornell">${html.pop()}${aside}</div>`);
+                    else html.push(aside);
+                    continue;
+                }
                 html.push(`<blockquote>${render(bloco.join('\n'), { prefixo }).html}</blockquote>`); continue;
             }
             if (/^\s*\|/.test(linha) && /^\s*\|?\s*:?-{2,}/.test(linhas[i + 1] || '')) {
@@ -187,10 +220,10 @@
                 html.push(`<div class="cad-tabela"><table><thead><tr>${cab.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${corpo.map(l => `<tr>${cab.map((_, k) => `<td>${inline(l[k] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
                 continue;
             }
-            const item = linha.match(/^(\s*)([-*+]|\d+[.)])\s+/);
+            const item = linha.match(/^(\s*)([-*+]|\d+[.)])(\s+|$)/);
             if (item) { html.push(lista(/\d/.test(item[2]), Math.floor(item[1].length / 2))); continue; }
             const paragrafo = [];
-            while (i < linhas.length && linhas[i].trim() && !/^(#{1,4}\s|\s*>|```|\s*\|.*\|\s*$|\s*([-*+]|\d+[.)])\s+|\s*\$\$\s*$|\s*(---|\*\*\*)\s*$)/.test(linhas[i])) paragrafo.push(linhas[i++]);
+            while (i < linhas.length && linhas[i].trim() && !/^(#{1,4}\s|\s*>|```|\s*\|.*\|\s*$|\s*([-*+]|\d+[.)])(\s+|$)|\s*\$\$\s*$|\s*(---|\*\*\*)\s*$)/.test(linhas[i])) paragrafo.push(linhas[i++]);
             if (!paragrafo.length) { paragrafo.push(linhas[i++]); }
             const so = paragrafo.join('\n').trim();
             html.push(/^!\[[^\]]*\]\([^)]+\)$/.test(so) ? `<figure>${inline(so)}</figure>` : `<p>${paragrafo.map(inline).join('<br>')}</p>`);
@@ -238,7 +271,17 @@
             const tag = n.tagName;
             if (['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'FORM', 'INPUT', 'BUTTON', 'TEMPLATE'].includes(tag)) return '';
             // Fórmula já desenhada pelo KaTeX: volta para o código LaTeX original.
-            if (n.getAttribute?.('data-tex')) return n.getAttribute('data-tex');
+            if (n.getAttribute?.('data-tex')) return tag === 'DIV' ? `\n\n${n.getAttribute('data-tex')}\n\n` : n.getAttribute('data-tex');
+            // Peças da tela que não são texto (barras, menus, desenhos da caneta).
+            if (n.hasAttribute?.('data-skip')) return '';
+            // Bloco especial: "> [!tipo] Título" + o corpo citado; o cabeçalho (ícone, botão) não é texto.
+            if (tag === 'ASIDE' && n.getAttribute?.('data-bloco')) {
+                const tipo = BLOCOS[n.getAttribute('data-bloco')] ? n.getAttribute('data-bloco') : 'resumo', titulo = String(n.getAttribute('data-titulo') || '').replace(/\s+/g, ' ').trim() || BLOCOS[tipo][0];
+                const corpo = filhos(n).find(f => f.nodeType === 1 && /cad-bloco-corpo/.test(f.getAttribute?.('class') || ''));
+                const md = corpo ? paraMarkdown(corpo) : '';
+                return `\n\n> [!${tipo}] ${titulo}\n${md ? md.split('\n').map(l => `> ${l}`.trimEnd()).join('\n') : '>'}\n\n`;
+            }
+            if (tag === 'HEADER' && n.getAttribute?.('contenteditable') === 'false') return '';
             if (/^H[1-6]$/.test(tag)) return `\n\n${'#'.repeat(Math.min(4, Number(tag[1])))} ${emLinha(n).trim()}\n\n`;
             if (tag === 'P' || tag === 'DIV' || tag === 'SECTION' || tag === 'ARTICLE' || tag === 'FIGURE') { const t = filhos(n).map(no).join('').trim(); return t ? `\n\n${t}\n\n` : ''; }
             if (tag === 'BR') return '\n';
@@ -408,5 +451,5 @@
     return { STATUS, CORES, MAX_VERSOES, MAX_IMAGEM, key, slug, ensure, nota, chave, doAssunto, criar, salvar, versoes, restaurar, apagar, revisei,
         destaques, destacar, apagarDestaques, faixas, inicio, anotar, anotacao, urlImagem, inline, render, sumario, lerArquivo, paraMarkdown,
         temTexto, fonteIa, periodo, estudados, word, backup, tamanho, arvore, porChave, trecho, buscar, abriu, recentes,
-        FORMATO, DIAS_DESFAZER, migrar, podeDesfazer, desfazerMigracao, limparMigracao };
+        FORMATO, DIAS_DESFAZER, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, blocoHtml, papel };
 });

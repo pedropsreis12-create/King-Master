@@ -103,3 +103,105 @@ test('atalho "Abrir caderno" no Hoje, cronômetro, Sessão do dia, Matérias e M
     assert.match(tela, /Continuar de onde parei/);
     assert.match(tela, /async function abrirConteudo\(subjectId, topicId, itemId = ''\)/);
 });
+
+/* Mini leitor de HTML para testar o caminho editor -> Markdown sem navegador. */
+const VAZIAS = new Set(['BR', 'HR', 'IMG', 'INPUT']);
+function lerHtml(html) {
+    const raiz = no('DIV', {}), pilha = [raiz];
+    const des = t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    for (const m of html.matchAll(/<\/?([a-zA-Z0-9]+)((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>|([^<]+)/g)) {
+        const topo = pilha[pilha.length - 1];
+        if (m[3] !== undefined) { topo.childNodes.push({ nodeType: 3, textContent: des(m[3]), parentNode: topo }); continue; }
+        const tag = m[1].toUpperCase();
+        if (m[0].startsWith('</')) { while (pilha.length > 1 && pilha.pop().tagName !== tag); continue; }
+        const attrs = {}; for (const a of m[2].matchAll(/([\w-]+)(?:="([^"]*)")?/g)) attrs[a[1]] = des(a[2] ?? '');
+        const filho = no(tag, attrs); filho.parentNode = topo; topo.childNodes.push(filho);
+        if (!VAZIAS.has(tag)) pilha.push(filho);
+    }
+    return raiz;
+}
+function no(tagName, attrs) {
+    const n = { nodeType: 1, tagName, childNodes: [], getAttribute: k => k in attrs ? attrs[k] : null, hasAttribute: k => k in attrs };
+    Object.defineProperty(n, 'textContent', { get: () => n.childNodes.map(c => c.textContent).join('') });
+    return n;
+}
+const ida = md => C.paraMarkdown(lerHtml(C.render(md).html));
+
+test('blocos especiais: viram "> [!tipo]", desenham com ícone e cor e voltam iguais do editor', () => {
+    const md = '## Leis\n\n> [!enem] Atenção ENEM\n> Cai muito **inércia**.\n\n> [!pegadinha] Pegadinha\n> - massa não é peso\n\n> [!exemplo] Exemplo resolvido\n> Um carro de 1000 kg...\n\n> [!formula] Fórmula-chave\n> $F = m a$\n\n> [!resumo] Resumo\n> Tudo junto.';
+    const html = C.render(md).html;
+    for (const tipo of ['enem', 'pegadinha', 'exemplo', 'formula', 'resumo']) assert.match(html, new RegExp(`class="cad-bloco b-${tipo}" data-bloco="${tipo}"`));
+    assert.match(html, /data-ph="target"/);
+    assert.equal(ida(md), md);
+    // Bloco desconhecido continua citação comum.
+    assert.match(C.render('> [!xyz] Algo\n> texto').html, /^<blockquote>/);
+});
+
+test('modelo Cornell: Perguntas-chave ao lado das Anotações, Resumo e Perguntas de revisão', () => {
+    const html = C.render(C.MODELO).html;
+    assert.match(html, /^<div class="cad-cornell"><aside class="cad-bloco b-chave"[\s\S]*<aside class="cad-bloco b-notas"[\s\S]*<\/div>/);
+    assert.match(html, /b-resumo[\s\S]*b-revisao/);
+    // Abrir, não mexer e "salvar" devolve o mesmo modelo (não cria caderno à toa).
+    assert.equal(ida(C.MODELO), ida(ida(C.MODELO)));
+    const preenchido = C.MODELO.replace('> - ', '> - O que é inércia?').replace('[!notas] Anotações\n> ', '[!notas] Anotações\n> Corpo parado continua parado.');
+    assert.match(ida(preenchido), /> - O que é inércia\?/);
+    assert.match(ida(preenchido), /> Corpo parado continua parado\./);
+});
+
+test('salvamento automático: uma versão por sessão de escrita, não por pausa', () => {
+    const data = base();
+    const nota = C.criar(data, { subjectId: 's1', topicId: 't1', itemId: 'fis-1' }, { makeId, now: 0 });
+    C.salvar(data, nota.id, { texto: 'sessão 1' }, 100);
+    const antes = C.versoes(data, nota.id).length;
+    const o = { sessao: 'A', janela: 10 * 60e3 };
+    C.salvar(data, nota.id, { texto: 'A1' }, 1000, o);
+    C.salvar(data, nota.id, { texto: 'A2' }, 2000, o);
+    C.salvar(data, nota.id, { texto: 'A3' }, 3000, o);
+    assert.equal(C.versoes(data, nota.id).length, antes + 1);
+    assert.equal(C.versoes(data, nota.id)[0].texto, 'A3');
+    // A versão de antes da sessão continua lá.
+    assert.ok(C.versoes(data, nota.id).some(v => v.texto === 'sessão 1'));
+    // Outra sessão, ou passados 10 minutos, abre versão nova.
+    C.salvar(data, nota.id, { texto: 'B1' }, 4000, { sessao: 'B', janela: 10 * 60e3 });
+    C.salvar(data, nota.id, { texto: 'B2' }, 4000 + 11 * 60e3, { sessao: 'B', janela: 10 * 60e3 });
+    assert.equal(C.versoes(data, nota.id).length, antes + 3);
+    assert.equal(C.nota(data, nota.id).texto, 'B2');
+});
+
+test('peças da tela marcadas data-skip e cabeçalhos dos blocos não entram no texto salvo', () => {
+    const raiz = lerHtml(`<p>Texto</p><div data-skip>menu</div>${C.blocoHtml('enem', '', '<p>Dica</p>')}`);
+    assert.equal(C.paraMarkdown(raiz), 'Texto\n\n> [!enem] Atenção ENEM\n> Dica');
+    assert.equal(C.papel('pautado'), 'pautado');
+    assert.equal(C.papel('xadrez'), 'liso');
+    // O título do bloco e o "×" não viram texto: não entram em destaques nem nas frases dos flashcards.
+    const so = lerHtml(C.blocoHtml('ia', '', '<p>Corpo</p>'));
+    assert.equal(so.textContent.trim(), 'Corpo');
+    assert.match(C.blocoHtml('resumo', '', ''), /data-rotulo="Resumo"/);
+    assert.match(ler('cadernos.css'), /\[data-rotulo\]::before \{ content:attr\(data-rotulo\)/);
+    assert.match(ler('cadernos.js'), /function fraseDe\(s, t\)/);
+});
+
+test('editor direto na página: sem modo Editar, salva sozinho, menu "/" com os blocos e barra da seleção completa', () => {
+    const tela = ler('cadernos.js');
+    assert.doesNotMatch(tela, /data-cad-form|salvarEditor|state\.editando/);
+    assert.match(tela, /contenteditable="true" spellcheck="true" data-editor/);
+    assert.match(tela, /function agendarSalvar\(\)[\s\S]*setTimeout\(salvarAgora/);
+    assert.match(tela, /sessao: state\.sessao, janela: JANELA_VERSAO/);
+    for (const item of ["'titulo'", "'lista'", "'tabela'", "'formula'", "'imagem'", "'divisor'"]) assert.ok(tela.includes(`[${item}`), item);
+    assert.match(tela, /\['enem', 'exemplo', 'pegadinha', 'formula', 'resumo'\]/);
+    for (const f of ['data-f="bold"', 'data-f="italic"', 'data-f="cor:', 'data-f="borracha"', 'data-f="flash"', 'data-f="explicar"']) assert.ok(tela.includes(f), f);
+    assert.match(tela, /C\.render\(C\.MODELO\)/);
+    assert.match(tela, /data-papel=/);
+    // Nosso próprio salvamento não redesenha a página embaixo do cursor.
+    assert.match(tela, /if \(!salvandoAqui && !timerSalvar/);
+});
+
+test('IA do caderno usa só o texto do caderno e o Gemini que já existe', () => {
+    const nuvem = ler('cloud-sync.js');
+    const ia = nuvem.slice(nuvem.indexOf('async cadernoIa('), nuvem.indexOf('async analyzeSyllabus('));
+    assert.match(ia, /<caderno>/);
+    assert.match(ia, /A IA não vai inventar|não vai inventar/);
+    assert.match(nuvem, /const modeloCadernoIa = aiSdk\.getGenerativeModel\(firebaseAI/);
+    assert.match(nuvem, /Use SOMENTE o conteúdo do caderno/);
+    assert.doesNotMatch(ia, /anthropic|claude/i);
+});

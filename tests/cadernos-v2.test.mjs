@@ -336,3 +336,35 @@ test('nunca salva uma folha no caderno errado: a folha diz de quem é, e trocar 
     assert.match(tela, /async function abrirConteudo[\s\S]{0,700}if \(timerSalvar\) salvarAgora\(\);\s*if \(box\.contains\(document\.activeElement\)\) document\.activeElement\.blur\?\.\(\);/);
     assert.match(tela, /function abrir\(chave\)[\s\S]{0,200}document\.activeElement\.blur\?\.\(\)/);
 });
+
+/* ---------- Etapa 5: IA e exportações ---------- */
+test('IA do caderno: Explicar, Exemplo resolvido, Resumir, Perguntas e Criar flashcards, sempre como bloco "IA" e só com o caderno', () => {
+    const tela = ler('cadernos.js'), nuvem = ler('cloud-sync.js');
+    for (const acao of ['exemplo', 'resumir', 'perguntas']) {
+        assert.ok(tela.includes(`data-cad="ia-${acao}"`), `menu Mais: ${acao}`);
+        assert.ok(tela.includes(`['ia:${acao}'`), `menu /: ${acao}`);
+        assert.ok(nuvem.includes(`${acao}: '`), `pedido do Gemini: ${acao}`);
+    }
+    assert.ok(tela.includes("['ia:flash', 'Criar flashcards (IA)'"));
+    assert.match(tela, /data-f="explicar"/);
+    // A resposta entra como bloco "IA" (editável, com o × para tirar) e a fonte é só o caderno.
+    assert.match(tela, /tmp\.innerHTML = C\.blocoHtml\('ia', NOMES\[acao\], htmlSeguro\(C\.render\(resposta\)\.html\)\)/);
+    assert.match(tela, /const fonte = C\.fonteIa\(\[parte\]\);/);
+    assert.match(C.blocoHtml('ia', 'Resumo em 5 linhas (IA)', '<p>x</p>'), /data-bloco="ia"[\s\S]*confira antes de usar[\s\S]*data-bloco-x/);
+    assert.equal(C.paraMarkdown(lerHtml(C.blocoHtml('ia', 'Resumo em 5 linhas (IA)', '<p>Uma linha.</p>'))), '> [!ia] Resumo em 5 linhas (IA)\n> Uma linha.');
+});
+
+test('PDF e impressão: cópia limpa, papel opcional, marcações e anotações; Word e JSON continuam', () => {
+    const tela = ler('cadernos.js'), css = ler('cadernos.css');
+    assert.match(tela, /pdf: \(\) => a && imprimir\(a\)/);
+    assert.match(tela, /name="papel"[\s\S]*name="marcas"[\s\S]*name="anot"/);
+    assert.match(tela, /function montarImpressao\(a, \{ papel = 'liso', marcas = true, anot = true \} = \{\}\)/);
+    assert.match(tela, /\.cad-bloco-x, \[data-skip\], \.cad-dica, \.cad-citado, \.cad-tinta, \.cad-rev-mostrar, script/);
+    assert.match(tela, /addEventListener\('afterprint', limpar, \{ once: true \}\)/);
+    assert.match(tela, /setTimeout\(\(\) => window\.print\(\), 60\)/);
+    assert.match(css, /html\.cad-imprimindo body > \*:not\(#cad-impressao\) \{ display:none !important; \}/);
+    assert.match(css, /#cad-impressao\.papel-pautado \.cad-imp-corpo, #cad-impressao\.papel-quadriculado \.cad-imp-corpo \{ -webkit-print-color-adjust:exact; print-color-adjust:exact; \}/);
+    assert.match(css, /@page \{ size:A4;/);
+    assert.match(tela, /data-cad="word"/); assert.match(tela, /data-cad="backup"/);
+    assert.match(C.backup(base()), /"tipo": "king-master-cadernos"/);
+});

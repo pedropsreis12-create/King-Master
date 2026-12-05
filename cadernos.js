@@ -121,6 +121,12 @@
             <button type="button" class="qs-link" data-cad="questoes">${B.ph('lightning')} Gerar questões do meu caderno</button>
             <button type="button" class="qs-link" data-cad="flash">${B.ph('cards')} Criar cartões deste caderno</button>
             <button type="button" class="qs-link" data-cad="versoes"${a.nota ? '' : ' disabled'}>${B.ph('clock')} Versões</button>
+            <p class="cad-mais-titulo">${B.ph('sparkle')} IA só com este caderno</p>
+            <button type="button" class="qs-link" data-cad="ia-exemplo">${B.ph('check-circle')} Exemplo resolvido</button>
+            <button type="button" class="qs-link" data-cad="ia-resumir">${B.ph('bookmark-simple')} Resumir em 5 linhas</button>
+            <button type="button" class="qs-link" data-cad="ia-perguntas">${B.ph('arrows-clockwise')} Perguntas de revisão</button>
+            <p class="cad-mais-titulo">${B.ph('upload-simple')} Exportar</p>
+            <button type="button" class="qs-link" data-cad="pdf">${B.ph('note-pencil')} PDF ou imprimir</button>
             <button type="button" class="qs-link" data-cad="word">${B.ph('note-pencil')} Exportar para Word</button>
             ${a.nota ? `<button type="button" class="qs-link cad-perigo" data-cad="apagar">${B.ph('trash')} Apagar minhas notas</button>` : ''}</div></details></div></div>`;
     }
@@ -229,7 +235,9 @@
     const ITENS = [
         ['titulo', 'Título', 'g:H1', 'h2'], ['subtitulo', 'Subtítulo', 'g:H2', 'h3'], ['lista', 'Lista', 'g:•', 'ul'], ['numerada', 'Lista numerada', 'g:1.', 'ol'],
         ['tabela', 'Tabela', 'g:▦', ''], ['formula', 'Fórmula', 'g:∑', ''], ['imagem', 'Imagem', 'image', ''], ['divisor', 'Divisor', 'minus', ''],
-        ...['enem', 'exemplo', 'pegadinha', 'formula', 'resumo'].map(t => [`b:${t}`, C.BLOCOS[t][0], C.BLOCOS[t][1], t])
+        ...['enem', 'exemplo', 'pegadinha', 'formula', 'resumo'].map(t => [`b:${t}`, C.BLOCOS[t][0], C.BLOCOS[t][1], t]),
+        // IA só com o texto deste caderno: entra como bloco "IA" (editável e removível).
+        ['ia:exemplo', 'Exemplo resolvido (IA)', 'sparkle', ''], ['ia:resumir', 'Resumir em 5 linhas (IA)', 'sparkle', ''], ['ia:perguntas', 'Perguntas de revisão (IA)', 'sparkle', ''], ['ia:flash', 'Criar flashcards (IA)', 'cards', '']
     ];
     let menu = null;
     function blocoDoCursor(area) {
@@ -272,6 +280,7 @@
         if (bloco.nodeType === 3) bloco.replaceWith(vazio); else bloco.replaceWith(vazio);
         const r = document.createRange(); r.setStart(vazio, 0); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r);
         area.focus();
+        if (String(id).startsWith('ia:')) { const acao = id.slice(3); if (acao === 'flash') { const a = atual(); return a && criarCartoes(a); } return pedirIa(acao, { depoisDe: vazio }); }
         const item = ITENS.find(x => x[0] === id);
         if (!item) return;
         if (id === 'titulo' || id === 'subtitulo') document.execCommand('formatBlock', false, item[3].toUpperCase());
@@ -1064,6 +1073,65 @@
         });
     }
 
+    /* ---------- Etapa 5: IA pelo menu Mais e PDF/impressão ---------- */
+    const criarCartoes = a => escolherRecorte(a, 'Criar cartões deste caderno', (partes, qtd) => gerarFlashcards(partes, qtd, a));
+    async function iaDoMenu(acao) {
+        box.querySelector('details.cad-mais')?.removeAttribute('open');
+        if (state.revisao) { state.revisao = false; await render(); }
+        if (!editorAberto()) return showToast('Abra a folha do caderno para a IA escrever nela.', true);
+        pedirIa(acao);
+    }
+    const NOMES_PAPEL = { liso: 'liso', pautado: 'pautado', quadriculado: 'quadriculado' };
+    function imprimir(a) {
+        if (state.revisao) return showToast('Saia do modo revisão para exportar.', true);
+        box.querySelector('details.cad-mais')?.removeAttribute('open');
+        if (timerSalvar) salvarAgora();
+        const papel = papelAtual() === 'liso' ? 'pautado' : papelAtual();
+        const node = UI.modal('cadPdf', 'PDF ou imprimir', `<form class="cad-novo cad-pdf" data-pdf>
+            <label class="qg-row"><input type="checkbox" name="papel"${papelAtual() !== 'liso' ? ' checked' : ''}> Com o fundo de papel ${NOMES_PAPEL[papel]}</label>
+            <label class="qg-row"><input type="checkbox" name="marcas" checked> Com as marcações coloridas</label>
+            <label class="qg-row"><input type="checkbox" name="anot" checked> Com minhas anotações das partes do caderno</label>
+            <p class="qg-muted">Na janela que abrir, escolha <b>Salvar como PDF</b> para ter o arquivo, ou a sua impressora. Se o fundo de papel ou as cores não aparecerem, marque <b>Gráficos de fundo</b> nas opções.</p></form>`,
+            '<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn" data-ok>Abrir impressão</button>');
+        node.querySelector('[data-ok]').addEventListener('click', () => {
+            const f = node.querySelector('[data-pdf]').elements;
+            const pronto = montarImpressao(a, { papel: f.papel.checked ? papel : 'liso', marcas: f.marcas.checked, anot: f.anot.checked });
+            node.close();
+            if (pronto) setTimeout(() => window.print(), 60);
+        });
+    }
+    // Monta uma cópia limpa da página só para a impressão (some ao fechar a janela de impressão).
+    function montarImpressao(a, { papel = 'liso', marcas = true, anot = true } = {}) {
+        const vivo = box.querySelector('.cad-corpo');
+        if (!vivo) return false;
+        const corpo = vivo.cloneNode(true);
+        if (marcas) for (const area of corpo.querySelectorAll('[data-alvo]')) {
+            for (const f of C.faixas(appData, area.dataset.alvo, area.textContent).sort((p, q) => q.de - p.de)) {
+                const r = faixa(area, f.de, f.ate);
+                if (!r) continue;
+                const m = document.createElement('mark'); m.className = `cad-imp-marca cor-${f.cor}`;
+                try { m.append(r.extractContents()); r.insertNode(m); } catch { /* trecho que cruza blocos */ }
+            }
+        }
+        corpo.querySelectorAll('details.cad-anot').forEach(d => { const t = d.querySelector('textarea')?.value.trim(); if (anot && t) d.replaceWith(Object.assign(document.createElement('p'), { className: 'cad-imp-anot', textContent: `Minha anotação: ${t}` })); else d.remove(); });
+        corpo.querySelectorAll('.cad-bloco-x, [data-skip], .cad-dica, .cad-citado, .cad-tinta, .cad-rev-mostrar, script').forEach(m => m.remove());
+        corpo.querySelectorAll('[contenteditable], [data-editor], [data-ligado], [id]').forEach(m => { m.removeAttribute('contenteditable'); m.removeAttribute('data-editor'); m.removeAttribute('data-ligado'); m.removeAttribute('id'); });
+        corpo.querySelectorAll('.cad-folha').forEach(f => { f.className = 'cad-folha papel-liso'; });
+        document.getElementById('cad-impressao')?.remove();
+        const folha = document.createElement('div');
+        folha.id = 'cad-impressao';
+        folha.className = `cad-imp papel-${C.papel(papel)}`;
+        const info = [a.subject.subject, a.topic.nome, a.item?.nome].filter(Boolean).map(esc).join(' · ');
+        folha.innerHTML = `<header class="cad-imp-cab"><small>${info}</small><h1>${esc(tituloDe(a))}</h1><p>King Master · Caderno de Revisão · ${new Date().toLocaleDateString('pt-BR')}${a.nota?.fonte ? ` · Fonte: ${esc(a.nota.fonte)}` : ''}</p></header><div class="cad-imp-corpo markdown-cad">${corpo.innerHTML}</div>`;
+        document.body.append(folha);
+        document.documentElement.classList.add('cad-imprimindo');
+        const limpar = () => { folha.remove(); document.documentElement.classList.remove('cad-imprimindo'); };
+        addEventListener('afterprint', limpar, { once: true });
+        // Alguns celulares não avisam o fim da impressão: limpa quando a página volta a ter foco.
+        setTimeout(() => addEventListener('focus', limpar, { once: true }), 1500);
+        return true;
+    }
+
     /* ---------- exportar ---------- */
     function baixar(nome, tipo, conteudo) {
         const url = URL.createObjectURL(new Blob([conteudo], { type: tipo })), link = Object.assign(document.createElement('a'), { href: url, download: nome });
@@ -1194,7 +1262,9 @@
             painel() { state.painelAberto = !state.painelAberto; },
             revisei: () => a && revisei(a), versoes: () => a?.nota && versoes(a), word: () => a && word(a),
             questoes: () => a && escolherRecorte(a, 'Gerar questões do meu caderno', (partes, qtd) => gerarQuestoes(partes, qtd, `Questões: ${tituloDe(a)}`)),
-            flash: () => a && escolherRecorte(a, 'Criar cartões deste caderno', (partes, qtd) => gerarFlashcards(partes, qtd, a)),
+            flash: () => a && criarCartoes(a),
+            'ia-exemplo': () => iaDoMenu('exemplo'), 'ia-resumir': () => iaDoMenu('resumir'), 'ia-perguntas': () => iaDoMenu('perguntas'),
+            pdf: () => a && imprimir(a),
             'ver-cartoes': () => a && window.KingFlashcards?.manage?.({ deckId: `t:${a.topic.id}` }),
             apagar() {
                 if (!a?.nota || !confirm('Apagar suas notas, versões e destaques deste caderno? O arquivo do caderno (se houver) continua.')) return;

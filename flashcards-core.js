@@ -339,9 +339,78 @@
         return ensure(data).cards.filter(card => !card.archived && ((card.alvo && prefixes.some(p => card.alvo === p || card.alvo.startsWith(p))) || (notebook && card.notebook === notebook))).length;
     }
 
+    /* ---------- tipos de cartão ----------
+       Lacuna: {{resposta}} ou {{resposta::dica}}. Cada lacuna vira um cartão (mesmo grupo).
+       Fórmula: qualquer texto com $...$ (KaTeX). V/F: frase + verdade. Imagem: áreas escondidas (uma por cartão). */
+    const CLOZE_RE = /\{\{([^{}]+)\}\}/g, MAX_IMAGE = 200 * 1024;
+    const answerOf = inner => inner.split('::')[0].trim();
+    function parseCloze(raw) {
+        const t = String(raw ?? '').replace(/[ \t]+/g, ' ').trim().slice(0, 600), list = [];
+        t.replace(CLOZE_RE, (m, inner) => { const answer = answerOf(inner); if (answer) list.push({ answer, hint: (inner.split('::')[1] || '').trim() }); return m; });
+        return { text: t, list };
+    }
+    function clozeCards(raw) {
+        const { text: t, list } = parseCloze(raw);
+        const back = t.replace(CLOZE_RE, (m, inner) => answerOf(inner) || m);
+        return list.map((item, i) => {
+            let k = -1;
+            const front = t.replace(CLOZE_RE, (m, inner) => { const a = answerOf(inner); if (!a) return m; k++; return k === i ? '[' + (item.hint || '…') + ']' : a; });
+            return { front: text(front, 400), back: text(back, 800), answer: item.answer, index: i };
+        }).filter(card => card.front !== card.back);
+    }
+    /* Salva (ou reescreve) um grupo de lacunas. Lacuna que sumiu do texto: cartão arquivado, sem perder o histórico. */
+    function saveClozeGroup(data, { deckId = FREE, raw, group = '', makeId, now = Date.now(), ...extra }) {
+        const box = ensure(data), made = clozeCards(raw);
+        if (!made.length) return { ok: false, reason: 'no-cloze' };
+        const id = group || makeId('cloze'), old = box.cards.filter(card => card.cloze?.group === id), full = parseCloze(raw).text;
+        const out = { ok: true, group: id, created: [], updated: 0, archived: 0 };
+        made.forEach((item, i) => {
+            const card = old.find(c => c.cloze.index === i), cloze = { group: id, index: i, text: full, answer: item.answer };
+            if (card) { Object.assign(card, { deckId, front: item.front, back: item.back, cloze, updatedAt: now }); delete card.archived; out.updated++; }
+            else { const fresh = { id: makeId('card'), deckId, front: item.front, back: item.back, type: 'cloze', cloze, ...extra, createdAt: now, updatedAt: now }; box.cards.push(fresh); out.created.push(fresh); }
+        });
+        for (const card of old) if (card.cloze.index >= made.length && !card.archived) { card.archived = true; card.updatedAt = now; out.archived++; }
+        return out;
+    }
+    function tfCard({ statement, truth, why = '' } = {}) {
+        const front = text(statement, 400);
+        if (front.length < 5 || typeof truth !== 'boolean') return null;
+        return { front, back: text((truth ? 'Verdadeiro' : 'Falso') + (text(why, 700) ? ' — ' + text(why, 700) : ''), 800), type: 'tf', tf: truth };
+    }
+    const r4 = value => Math.round(value * 10000) / 10000;
+    function cleanRects(rects) {
+        return (Array.isArray(rects) ? rects : []).map(rect => {
+            const x = clamp(Number(rect?.x) || 0, 0, 1), y = clamp(Number(rect?.y) || 0, 0, 1);
+            return { x: r4(x), y: r4(y), w: r4(clamp(Number(rect?.w) || 0, 0, 1 - x)), h: r4(clamp(Number(rect?.h) || 0, 0, 1 - y)), label: text(rect?.label, 120) };
+        }).filter(rect => rect.w >= 0.01 && rect.h >= 0.01).slice(0, 30);
+    }
+    function occlusionCards({ imageId, title = '', rects } = {}) {
+        const list = cleanRects(rects), name = text(title, 80) || 'Imagem';
+        if (!imageId) return [];
+        return list.map((rect, i) => ({ front: name + ' · área ' + (i + 1) + ' de ' + list.length, back: rect.label || 'Área ' + (i + 1), type: 'occlusion', occlusion: { imageId: String(imageId), rects: list, target: i } }));
+    }
+    const imageBytes = dataUrl => { const s = String(dataUrl || ''), i = s.indexOf(','); return i < 0 ? 0 : Math.ceil((s.length - i - 1) * 3 / 4); };
+    /* Texto com fórmulas: separa $...$ (e $$...$$) do resto. "R$ 5" não é fórmula. */
+    function splitMath(raw) {
+        const src = String(raw ?? ''), out = [], re = /\$\$([^$]+)\$\$|\$([^$\n]+)\$/g;
+        let last = 0, m;
+        while ((m = re.exec(src))) {
+            const inner = m[1] ?? m[2];
+            if (m[2] != null && (/^\s|\s$/.test(inner) || /^\d+([.,]\d+)?$/.test(inner.trim()))) { re.lastIndex = m.index + 1; continue; }
+            if (m.index > last) out.push({ text: src.slice(last, m.index) });
+            out.push({ tex: inner.trim(), display: m[1] != null });
+            last = re.lastIndex;
+        }
+        if (last < src.length) out.push({ text: src.slice(last) });
+        return out;
+    }
+    const hasMath = raw => splitMath(raw).some(part => part.tex);
+    const typeOf = card => card?.type || (card?.cloze ? 'cloze' : card?.occlusion ? 'occlusion' : typeof card?.tf === 'boolean' ? 'tf' : hasMath(card?.front) || hasMath(card?.back) ? 'formula' : 'qa');
+
     return { DAY, W, DECAY, FACTOR, GRADE, STUBBORN, NEW_PER_DAY, CLEANUP, RETENTION, FREE, UNDO_DAYS, SECONDS_PER_CARD,
         retrievability, interval, initS, initD, nextD, recallS, forgetS, shortS, review, fromSM2, isNew, stubborn,
         ensure, config, decks, deckOf, topicDeck, findTopic, migrate, canUndo, newToday, interleave, queue, statsByDeck, deckStats, dueCards, contacts,
         normalizeCandidate, validateCandidates, addCard, cardFromError, syncErrors, key, text, iso,
-        HIGHLIGHT_COLORS, HIGHLIGHT_COLORS_ALL, BLANK, sentenceAround, keyword, clozeOf, syncHighlights, fromNotebook };
+        HIGHLIGHT_COLORS, HIGHLIGHT_COLORS_ALL, BLANK, sentenceAround, keyword, clozeOf, syncHighlights, fromNotebook,
+        MAX_IMAGE, parseCloze, clozeCards, saveClozeGroup, tfCard, cleanRects, occlusionCards, imageBytes, splitMath, hasMath, typeOf };
 });

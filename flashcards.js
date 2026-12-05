@@ -223,32 +223,157 @@
         const all = core.decks(appData);
         return appData.cycleItems.map(subject => `<optgroup label="${esc(subject.subject)}">${all.filter(deck => deck.subjectId === String(subject.id)).map(deck => `<option value="${esc(deck.id)}"${deck.id === selected ? ' selected' : ''}>${esc(deck.name)}</option>`).join('')}</optgroup>`).join('') + `<option value="${core.FREE}"${selected === core.FREE ? ' selected' : ''}>Baralho livre (fora do checklist)</option>`;
     }
-    function openDrawer({ deckId = '', cardId = '', front = '', back = '', label = '' } = {}) {
+    /* ---------- criar e editar: pergunta, lacuna, fórmula, V/F, imagem com áreas e foto (IA) ---------- */
+    const TYPES = [['qa', 'Pergunta'], ['cloze', 'Lacuna'], ['formula', 'Fórmula'], ['tf', 'V ou F'], ['occlusion', 'Imagem'], ['photo', 'Foto (IA)']];
+    const TIPS = {
+        qa: 'Enter salva e já abre o próximo. Shift+Enter quebra a linha.',
+        cloze: 'Ponha {{ }} em volta do que esconder. Cada {{ }} vira um cartão. Dica opcional: {{resposta::dica}}.',
+        formula: 'Escreva a fórmula entre $ $. Ex.: $v = \\frac{\\Delta s}{\\Delta t}$',
+        tf: 'Escreva uma frase e diga se ela é verdadeira ou falsa.',
+        occlusion: 'Escolha a imagem e arraste (dedo, caneta ou mouse) sobre o que quer esconder. Cada área vira um cartão.',
+        photo: 'Tire ou escolha uma foto do caderno (pode ser à mão). A IA lê e sugere cartões só com o que estiver nela. Nada é salvo sem você aceitar.'
+    };
+    function fieldsHtml(type, editing, { front = '', back = '' } = {}) {
+        const f = esc(editing?.front ?? front), b = esc(editing?.back ?? back);
+        if (type === 'cloze') return `<label>Texto com lacunas<textarea class="qg-input" data-cloze rows="4" maxlength="600" placeholder="A água ferve a {{100 °C}} ao nível do {{mar}}.">${esc(editing?.cloze?.text ?? front)}</textarea></label>`;
+        if (type === 'tf') return `<label>Frase<textarea class="qg-input" data-front rows="3" maxlength="400" placeholder="A Lua tem luz própria.">${f}</textarea></label>
+            <div class="fc-tfpick" role="radiogroup" aria-label="A frase é"><label><input type="radio" name="fcTruth" value="1"${editing?.tf === true ? ' checked' : ''}> Verdadeira</label><label><input type="radio" name="fcTruth" value="0"${editing?.tf === false ? ' checked' : ''}> Falsa</label></div>
+            <label>Por quê (opcional)<input class="qg-input" data-why maxlength="300" value="${esc(String(editing?.back || '').replace(/^(Verdadeiro|Falso)( — )?/, ''))}" placeholder="Ela reflete a luz do Sol."></label>`;
+        if (type === 'occlusion' && editing) return `<p class="qg-muted">Área ${editing.occlusion.target + 1} da imagem. Mude a resposta desta área:</p><label>Resposta<input class="qg-input" data-back maxlength="120" value="${b}"></label>`;
+        if (type === 'occlusion') return `<label>Nome da imagem<input class="qg-input" data-title maxlength="80" placeholder="Ex.: Célula animal"></label>
+            <label class="qg-btn light fc-file">${B.ph('image')} Escolher imagem<input type="file" accept="image/*" data-occ-file hidden></label>
+            <div class="fc-occ-edit" data-occ hidden><img alt="Imagem escolhida"><div data-occ-rects></div></div><ol class="fc-occ-list" data-occ-list></ol>`;
+        if (type === 'photo') return `<label class="qg-btn light fc-file">${B.ph('image')} Tirar ou escolher foto<input type="file" accept="image/*" capture="environment" data-photo hidden></label><figure class="fc-photo" data-photo-prev hidden><img alt="Foto escolhida"></figure>
+            <button type="button" class="qg-btn" data-read disabled>${B.ph('sparkle')} Ler com a IA</button>`;
+        const formula = type === 'formula';
+        return `<label>Frente<textarea class="qg-input" data-front rows="3" maxlength="400" placeholder="${formula ? 'Área do círculo' : 'Pergunta curta'}">${f}</textarea></label>
+            <label>Verso<textarea class="qg-input" data-back rows="3" maxlength="800" placeholder="${formula ? '$A = \\pi r^2$' : 'Resposta'}">${b}</textarea></label>`;
+    }
+    function openDrawer({ deckId = '', cardId = '', front = '', back = '', label = '', type = '' } = {}) {
         if (!migrated()) return showToast('Os flashcards ainda estão sendo preparados.', true);
         closeDrawer();
         const editing = cardId ? findCard(cardId) : null;
         const target = editing ? deckOfCard(editing)?.id || core.FREE : deckId || core.decks(appData)[0]?.id || core.FREE;
+        const kind = editing ? core.typeOf(editing) : TYPES.some(([id]) => id === type) ? type : 'qa';
         const node = document.createElement('aside');
         node.className = 'fc-drawer'; node.setAttribute('role', 'dialog'); node.setAttribute('aria-modal', 'false'); node.setAttribute('aria-labelledby', 'fcDrawerTitle');
         node.innerHTML = `<header><h2 id="fcDrawerTitle">${editing ? 'Editar cartão' : 'Novo cartão'}</h2><button type="button" class="qg-round" data-x aria-label="Fechar">${B.ph('x')}</button></header>
             ${label ? `<p class="fc-from">${esc(label)}</p>` : ''}
+            ${editing ? '' : `<div class="fc-types" role="tablist" aria-label="Tipo de cartão">${TYPES.map(([id, name]) => `<button type="button" role="tab" class="qg-pill" data-type="${id}" aria-selected="${id === kind}">${name}</button>`).join('')}</div>`}
             <label>Baralho<select class="qg-input" data-deck>${deckOptions(target)}</select></label>
-            <label>Frente<textarea class="qg-input" data-front rows="3" maxlength="400" placeholder="Pergunta curta">${esc(editing?.front ?? front)}</textarea></label>
-            <label>Verso<textarea class="qg-input" data-back rows="3" maxlength="800" placeholder="Resposta">${esc(editing?.back ?? back)}</textarea></label>
-            <p class="qg-muted qg-sm">Enter salva${editing ? '' : ' e já abre o próximo'}. Shift+Enter quebra a linha.</p>
-            <button type="button" class="qg-btn" data-save>${editing ? 'Salvar' : 'Salvar e próximo'}</button><p class="fc-made qg-muted" role="status"></p>`;
+            <div class="fc-fields" data-fields></div>
+            <div class="fc-preview" data-preview hidden></div>
+            <p class="qg-muted qg-sm" data-tip></p>
+            <button type="button" class="qg-btn" data-save></button><p class="fc-made qg-muted" role="status"></p>`;
         document.body.append(node);
-        B.hydrate(node);
-        drawer = { node, cardId, made: 0, focus: document.activeElement };
-        const front$ = node.querySelector('[data-front]'), back$ = node.querySelector('[data-back]');
-        node.addEventListener('click', event => { if (event.target.closest('[data-x]')) closeDrawer(); if (event.target.closest('[data-save]')) saveDrawer(); });
+        drawer = { node, cardId, made: 0, focus: document.activeElement, type: kind, image: null, rects: [], photo: '' };
+        setType(kind, { front, back });
+        node.addEventListener('click', event => {
+            if (event.target.closest('[data-x]')) closeDrawer();
+            if (event.target.closest('[data-save]')) saveDrawer();
+            const tab = event.target.closest('[data-type]'); if (tab) setType(tab.dataset.type);
+            const del = event.target.closest('[data-occ-del]'); if (del) { drawer.rects.splice(Number(del.dataset.occDel), 1); drawOcc(); }
+            if (event.target.closest('[data-read]')) readPhoto();
+        });
+        node.addEventListener('input', event => { if (event.target.matches('[data-front], [data-back], [data-cloze]')) drawPreview(); if (event.target.matches('[data-occ-label]')) drawer.rects[Number(event.target.dataset.occLabel)].label = event.target.value; });
+        node.addEventListener('change', event => { if (event.target.matches('[data-occ-file]')) pickOccImage(event.target.files[0]); if (event.target.matches('[data-photo]')) pickPhoto(event.target.files[0]); });
         node.addEventListener('keydown', event => {
             if (event.key === 'Escape') { event.stopPropagation(); closeDrawer(); return; }
             if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
-            if (event.target === front$) { event.preventDefault(); if (!back$.value.trim()) back$.focus(); else saveDrawer(); }
-            else if (event.target === back$) { event.preventDefault(); saveDrawer(); }
+            const front$ = node.querySelector('[data-front]'), back$ = node.querySelector('[data-back]');
+            if (event.target.matches('[data-cloze], [data-why]')) { event.preventDefault(); saveDrawer(); }
+            else if (event.target === front$ && back$) { event.preventDefault(); if (!back$.value.trim()) back$.focus(); else saveDrawer(); }
+            else if (event.target === back$ || (event.target === front$ && drawer.type === 'tf')) { event.preventDefault(); saveDrawer(); }
         });
-        requestAnimationFrame(() => { node.classList.add('open'); (editing || !front$.value ? front$ : back$).focus(); });
+        requestAnimationFrame(() => { node.classList.add('open'); focusFirst(editing); });
+    }
+    function focusFirst(editing) {
+        const node = drawer?.node; if (!node) return;
+        const front$ = node.querySelector('[data-front]'), back$ = node.querySelector('[data-back]');
+        (node.querySelector('[data-cloze]') || (!editing && front$?.value && back$ ? back$ : front$) || back$)?.focus();
+    }
+    function setType(type, preset = {}) {
+        const d = drawer; if (!d) return;
+        const editing = d.cardId ? findCard(d.cardId) : null;
+        d.type = type; d.image = null; d.rects = []; d.photo = '';
+        d.node.querySelectorAll('[data-type]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.type === type)));
+        d.node.querySelector('[data-fields]').innerHTML = fieldsHtml(type, editing, preset);
+        d.node.querySelector('[data-tip]').textContent = editing && type !== 'cloze' && type !== 'formula' ? 'Enter salva.' : TIPS[type];
+        const save = d.node.querySelector('[data-save]');
+        save.hidden = type === 'photo';
+        save.textContent = editing ? 'Salvar' : type === 'occlusion' ? 'Criar os cartões da imagem' : type === 'cloze' ? 'Salvar lacunas e próximo' : 'Salvar e próximo';
+        B.hydrate(d.node);
+        drawPreview();
+        if (preset !== undefined) requestAnimationFrame(() => focusFirst(editing));
+    }
+    function drawPreview() {
+        const d = drawer; if (!d) return;
+        const box$ = d.node.querySelector('[data-preview]'), cloze = d.node.querySelector('[data-cloze]');
+        let html = '';
+        if (cloze) {
+            const made = core.clozeCards(cloze.value);
+            html = made.length ? `<b>${plural(made.length, 'cartão', 'cartões')}:</b>${made.slice(0, 6).map(c => `<p>${rich(c.front)}</p>`).join('')}` : cloze.value.trim() ? '<p class="qg-muted">Nenhuma lacuna ainda. Use {{ }}.</p>' : '';
+        } else {
+            const f = d.node.querySelector('[data-front]')?.value || '', b = d.node.querySelector('[data-back]')?.value || '';
+            if (core.hasMath(f) || core.hasMath(b)) html = `<b>Prévia</b><p>${rich(f)}</p><p>${rich(b)}</p>`;
+        }
+        box$.innerHTML = html; box$.hidden = !html;
+    }
+    /* Imagem com áreas: arrastar desenha um retângulo (coordenadas de 0 a 1). */
+    async function pickOccImage(file) {
+        const d = drawer; if (!d || !file) return;
+        try {
+            d.node.querySelector('.fc-made').textContent = 'Preparando a imagem…';
+            d.image = await compress(file); d.rects = [];
+            const stage = d.node.querySelector('[data-occ]');
+            stage.querySelector('img').src = d.image.dataUrl; stage.hidden = false;
+            const title = d.node.querySelector('[data-title]'); if (!title.value) title.value = String(file.name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 80);
+            d.node.querySelector('.fc-made').textContent = 'Agora arraste sobre cada parte que quer esconder.';
+            bindOcc(stage); drawOcc();
+        } catch (error) { d.node.querySelector('.fc-made').textContent = error.message || 'Não deu para usar esta imagem.'; }
+    }
+    function bindOcc(stage) {
+        let start = null, live = null;
+        const at = event => { const r = stage.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (event.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (event.clientY - r.top) / r.height)) }; };
+        stage.onpointerdown = event => { if (event.button > 0) return; event.preventDefault(); stage.setPointerCapture(event.pointerId); start = at(event); live = document.createElement('i'); live.className = 'fc-occ-r draft'; stage.querySelector('[data-occ-rects]').append(live); };
+        stage.onpointermove = event => { if (!start) return; const p = at(event); Object.assign(live.style, { left: `${Math.min(p.x, start.x) * 100}%`, top: `${Math.min(p.y, start.y) * 100}%`, width: `${Math.abs(p.x - start.x) * 100}%`, height: `${Math.abs(p.y - start.y) * 100}%` }); };
+        stage.onpointerup = stage.onpointercancel = event => {
+            if (!start) return;
+            const p = at(event), rect = { x: Math.min(p.x, start.x), y: Math.min(p.y, start.y), w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y), label: '' };
+            start = null; live?.remove(); live = null;
+            if (rect.w >= 0.01 && rect.h >= 0.01 && drawer.rects.length < 30) { drawer.rects.push(rect); drawOcc(true); }
+        };
+    }
+    function drawOcc(focusLast = false) {
+        const d = drawer; if (!d) return;
+        d.node.querySelector('[data-occ-rects]').innerHTML = d.rects.map((r, i) => `<i class="fc-occ-r target" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%">${i + 1}</i>`).join('');
+        d.node.querySelector('[data-occ-list]').innerHTML = d.rects.map((r, i) => `<li><input class="qg-input" data-occ-label="${i}" maxlength="120" placeholder="Resposta da área ${i + 1}" value="${esc(r.label)}"><button type="button" class="qg-round" data-occ-del="${i}" aria-label="Apagar a área ${i + 1}">${B.ph('x')}</button></li>`).join('');
+        B.hydrate(d.node);
+        if (focusLast) d.node.querySelector(`[data-occ-label="${d.rects.length - 1}"]`)?.focus();
+    }
+    /* Foto ou escrita à mão: a IA lê e sugere cartões para aprovar. */
+    async function pickPhoto(file) {
+        const d = drawer; if (!d || !file) return;
+        try {
+            d.node.querySelector('.fc-made').textContent = 'Preparando a foto…';
+            const img = await compress(file, 600 * 1024, 2000);
+            d.photo = img.dataUrl;
+            const fig = d.node.querySelector('[data-photo-prev]'); fig.querySelector('img').src = img.dataUrl; fig.hidden = false;
+            d.node.querySelector('[data-read]').disabled = false;
+            d.node.querySelector('.fc-made').textContent = '';
+        } catch (error) { d.node.querySelector('.fc-made').textContent = error.message || 'Não deu para usar esta foto.'; }
+    }
+    function readPhoto() {
+        const d = drawer; if (!d?.photo) return;
+        const deckId = d.node.querySelector('[data-deck]').value, deck = core.decks(appData).find(item => item.id === deckId), photo = d.photo;
+        if (!deck || deck.free) return showToast('Escolha o conteúdo do checklist para a IA saber o assunto.', true);
+        const subject = subjectById(deck.subjectId);
+        closeDrawer();
+        suggest({ deckId, title: 'Cartões da foto', label: 'Foto do caderno (IA)', generate: async () => {
+            await window.kingGeminiReady;
+            if (!window.kingGemini?.generateFlashcards) throw new Error('A IA não está disponível agora. Entre na sua conta e tente de novo.');
+            return window.kingGemini.generateFlashcards({ subject: subject?.subject || deck.subjectName, topic: deck.name, sourceType: 'image', images: [photo], sourceLabel: 'Foto do caderno', count: 8, level: 'enem', type: 'misto' });
+        } });
     }
     function closeDrawer() {
         if (!drawer) return;
@@ -260,30 +385,150 @@
     }
     function saveDrawer() {
         const d = drawer; if (!d) return;
-        const node = d.node, deckId = node.querySelector('[data-deck]').value, front = node.querySelector('[data-front]').value, back = node.querySelector('[data-back]').value;
-        const candidate = core.normalizeCandidate({ front, back });
-        if (!candidate) return showToast('Escreva a frente e o verso (diferentes).', true);
-        const before = structuredClone(box());
-        if (d.cardId) {
-            const card = findCard(d.cardId);
-            if (!card) return showToast('Este cartão não existe mais.', true);
-            const changed = core.key(card.front) !== core.key(candidate.front) || core.key(card.back) !== core.key(candidate.back);
-            Object.assign(card, candidate, { deckId, updatedAt: Date.now() });
-            // Reescrever um cartão teimoso dá a ele um recomeço.
-            const state = box().states[card.id];
-            if (changed && core.stubborn(state)) state.misses = 0;
-            if (!persist('Cartão salvo.')) { appData.flashcards = before; return; }
-            closeDrawer(); afterChange();
-            return;
+        const node = d.node, deckId = node.querySelector('[data-deck]').value, value = sel => node.querySelector(sel)?.value || '';
+        const editing = d.cardId ? findCard(d.cardId) : null;
+        if (d.cardId && !editing) return showToast('Este cartão não existe mais.', true);
+        const before = structuredClone(box()), now = Date.now();
+        const done = (message, count = 1) => {
+            if (!persist(editing ? 'Cartão salvo.' : undefined)) { appData.flashcards = before; return false; }
+            if (editing) { closeDrawer(); afterChange(); return true; }
+            d.made += count;
+            node.querySelectorAll('[data-front], [data-back], [data-cloze], [data-why]').forEach(input => { input.value = ''; });
+            node.querySelectorAll('[name="fcTruth"]').forEach(input => { input.checked = false; });
+            node.querySelector('.fc-made').textContent = message || `${plural(d.made, 'cartão criado', 'cartões criados')} agora.`;
+            drawPreview(); focusFirst(null); afterChange();
+            return true;
+        };
+        if (d.type === 'cloze') {
+            const result = core.saveClozeGroup(appData, { deckId, raw: value('[data-cloze]'), group: editing?.cloze?.group || '', makeId: UI.uid, now, sourceLabel: editing?.sourceLabel || 'Criado por você' });
+            if (!result.ok) return showToast('Ponha {{ }} em volta do que quer esconder.', true);
+            return done(`${plural(result.created.length + result.updated, 'lacuna salva', 'lacunas salvas')}${result.archived ? ` · ${plural(result.archived, 'arquivada', 'arquivadas')}` : ''}.`, result.created.length);
         }
-        const result = core.addCard(appData, { deckId, ...candidate, makeId: UI.uid, sourceLabel: 'Criado por você' });
+        if (d.type === 'occlusion' && !editing) {
+            if (!d.image) return showToast('Escolha uma imagem primeiro.', true);
+            const cards = core.occlusionCards({ imageId: 'pending', title: value('[data-title]'), rects: d.rects });
+            if (!cards.length) return showToast('Arraste sobre a imagem para esconder pelo menos uma parte.', true);
+            const image = d.image;
+            return storeImage(image, value('[data-title]')).then(id => {
+                if (drawer !== d) return;
+                const group = UI.uid('occ');
+                for (const card of core.occlusionCards({ imageId: id, title: value('[data-title]'), rects: d.rects })) core.addCard(appData, { deckId, ...card, group, makeId: UI.uid, now, sourceLabel: 'Imagem com áreas' });
+                d.image = null; d.rects = [];
+                if (done(`${plural(cards.length, 'cartão criado', 'cartões criados')} com a imagem.`, cards.length)) setType('occlusion');
+            }).catch(error => showToast(error.message || 'Não deu para guardar a imagem.', true));
+        }
+        let candidate;
+        if (d.type === 'tf') {
+            const pick = node.querySelector('[name="fcTruth"]:checked');
+            candidate = core.tfCard({ statement: value('[data-front]'), truth: pick ? pick.value === '1' : undefined, why: value('[data-why]') });
+            if (!candidate) return showToast(pick ? 'Escreva a frase.' : 'Diga se a frase é verdadeira ou falsa.', true);
+        } else if (d.type === 'occlusion') {
+            const label = core.text(value('[data-back]'), 120);
+            if (!label) return showToast('Escreva a resposta desta área.', true);
+            const rects = editing.occlusion.rects.map((r, i) => i === editing.occlusion.target ? { ...r, label } : r);
+            Object.assign(editing, { back: label, updatedAt: now });
+            for (const card of box().cards) if (card.occlusion?.imageId === editing.occlusion.imageId) card.occlusion = { ...card.occlusion, rects };
+            return done();
+        } else {
+            candidate = core.normalizeCandidate({ front: value('[data-front]'), back: value('[data-back]') });
+            if (!candidate) return showToast('Escreva a frente e o verso (diferentes).', true);
+        }
+        if (editing) {
+            const changed = core.key(editing.front) !== core.key(candidate.front) || core.key(editing.back) !== core.key(candidate.back);
+            Object.assign(editing, candidate, { deckId, updatedAt: now });
+            // Reescrever um cartão teimoso dá a ele um recomeço.
+            const state = box().states[editing.id];
+            if (changed && core.stubborn(state)) state.misses = 0;
+            return done();
+        }
+        const result = core.addCard(appData, { deckId, ...candidate, makeId: UI.uid, now, sourceLabel: 'Criado por você' });
         if (!result.created) return showToast(result.reason === 'duplicate' ? 'Essa pergunta já existe neste baralho.' : 'Confira a frente e o verso.', true);
-        if (!persist()) { appData.flashcards = before; return; }
-        d.made++;
-        node.querySelector('[data-front]').value = ''; node.querySelector('[data-back]').value = '';
-        node.querySelector('.fc-made').textContent = `${plural(d.made, 'cartão criado', 'cartões criados')} agora.`;
-        node.querySelector('[data-front]').focus();
-        afterChange();
+        done();
+    }
+
+    /* ---------- imagens: comprimidas (máx. 200 KB), no aparelho e na nuvem ---------- */
+    let flashDb = null;
+    const openDb = () => flashDb ||= new Promise((ok, fail) => { const r = indexedDB.open('king-flash', 1); r.onupgradeneeded = () => r.result.createObjectStore('img', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error); }).catch(error => { flashDb = null; throw error; });
+    async function localImage(id, value) {
+        const db = await openDb(), store = db.transaction('img', value ? 'readwrite' : 'readonly').objectStore('img');
+        return new Promise((ok, fail) => { const r = value ? store.put(value) : store.get(id); r.onsuccess = () => ok(value || r.result || null); r.onerror = () => fail(r.error); });
+    }
+    const imageCache = new Map();
+    async function imageUrl(id) {
+        if (imageCache.has(id)) return imageCache.get(id);
+        let img = await localImage(id).catch(() => null);
+        if (!img && window.kingCloud?.getReviewImage) {
+            try { img = await window.kingCloud.getReviewImage(id); localImage(id, { id, dataUrl: img.dataUrl, width: img.width, height: img.height, type: img.type }).catch(() => {}); } catch { /* sem internet agora */ }
+        }
+        const url = img?.dataUrl || '';
+        if (url) imageCache.set(id, url);
+        return url;
+    }
+    async function compress(file, max = core.MAX_IMAGE, side = 1400) {
+        if (!file || !/^image\//.test(file.type)) throw new Error('Escolha um arquivo de imagem.');
+        const bmp = await createImageBitmap(file);
+        let size = Math.min(side, Math.max(bmp.width, bmp.height)), quality = .82;
+        for (let i = 0; i < 10; i++) {
+            const scale = size / Math.max(bmp.width, bmp.height), canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bmp.width * scale)); canvas.height = Math.max(1, Math.round(bmp.height * scale));
+            const g = canvas.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height); g.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+            let url = canvas.toDataURL('image/webp', quality);
+            if (!url.startsWith('data:image/webp')) url = canvas.toDataURL('image/jpeg', quality);
+            if (core.imageBytes(url) <= max) return { dataUrl: url, width: canvas.width, height: canvas.height, type: url.slice(5, url.indexOf(';')) };
+            if (quality > .55) quality -= .12; else size = Math.round(size * .8);
+        }
+        throw new Error('A imagem continua grande demais. Tente uma menor.');
+    }
+    async function storeImage(img, name = '') {
+        const id = UI.uid('fcimg').slice(0, 60);
+        await localImage(id, { id, ...img });
+        imageCache.set(id, img.dataUrl);
+        window.kingCloud?.saveReviewImage?.({ id, reviewId: 'flashcards', name: String(name || 'Imagem do flashcard').slice(0, 100), ...img }).catch(() => {});
+        return id;
+    }
+
+    /* ---------- texto do cartão: fórmulas com KaTeX (carregado só quando precisa) ---------- */
+    const KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/';
+    let katexLoad = null;
+    function loadKatex() {
+        if (window.katex) return Promise.resolve();
+        return katexLoad ||= new Promise((ok, fail) => {
+            if (!document.querySelector('link[href*="katex.min.css"]')) { const css = document.createElement('link'); Object.assign(css, { rel: 'stylesheet', href: `${KATEX}katex.min.css`, integrity: 'sha384-5TcZemv2l/9On385z///+d7MSYlvIEw9FuZTIdZ14vJLqWphw7e7ZPuOiCHJcFCP', crossOrigin: 'anonymous' }); document.head.append(css); }
+            const s = document.createElement('script');
+            Object.assign(s, { src: `${KATEX}katex.min.js`, integrity: 'sha384-cMkvdD8LoxVzGF/RPUKAcvmm49FQ0oxwDF3BGKtDXcEc+T1b2N+teh/OJfpU0jr6', crossOrigin: 'anonymous', onload: ok, onerror: fail });
+            document.head.append(s);
+        }).catch(error => { katexLoad = null; throw error; });
+    }
+    function rich(value, mark = '') {
+        let waiting = false;
+        const html = core.splitMath(value).map(part => {
+            if (!part.tex) { const safe = esc(part.text), m = mark && esc(mark); return m && safe.includes(m) ? safe.replace(m, `<mark>${m}</mark>`) : safe; }
+            if (window.katex) { try { return window.katex.renderToString(part.tex, { displayMode: part.display, throwOnError: false, output: 'html' }); } catch { /* mostra o texto */ } }
+            waiting = true;
+            return `<code class="fc-tex">${esc(part.tex)}</code>`;
+        }).join('');
+        if (waiting && !window.katex) loadKatex().then(() => { if (run) draw(); if (drawer) drawPreview(); }).catch(() => {});
+        return html;
+    }
+    /* Corpo de cada lado do cartão, conforme o tipo. */
+    function occlusionHtml(card, side) {
+        const o = card.occlusion, url = imageCache.get(o.imageId);
+        if (!url) imageUrl(o.imageId).then(found => { if (found && run) draw(); });
+        return `<div class="fc-occ">${url ? `<img src="${url}" alt="">` : '<span class="fc-occ-wait">Carregando a imagem…</span>'}${o.rects.map((rect, i) => {
+            const target = i === o.target, cls = target ? (side === 'back' ? 'show' : 'target') : 'other';
+            return `<i class="fc-occ-r ${cls}" style="left:${rect.x * 100}%;top:${rect.y * 100}%;width:${rect.w * 100}%;height:${rect.h * 100}%">${target && side !== 'back' ? '?' : ''}</i>`;
+        }).join('')}</div>`;
+    }
+    function faceBody(card, side) {
+        const type = core.typeOf(card);
+        if (type === 'occlusion') return `${occlusionHtml(card, side)}<p class="fc-cap">${side === 'back' ? rich(card.back) : 'O que está na área marcada?'}</p>`;
+        if (type === 'tf' && side === 'front') return `<p>${rich(card.front)}</p><span class="fc-tfask">Verdadeiro ou falso?</span>`;
+        if (type === 'tf') {
+            const pick = run?.tfPick?.id === card.id ? run.tfPick.value : null, ok = pick === null ? null : pick === card.tf;
+            return `${ok === null ? '' : `<span class="fc-verdict ${ok ? 'ok' : 'bad'}">${B.ph(ok ? 'check-circle' : 'x')} ${ok ? 'Você acertou' : 'Você errou'}</span>`}<p>${rich(card.back)}</p>`;
+        }
+        if (type === 'cloze' && side === 'back') return `<p>${rich(card.back, card.cloze?.answer)}</p>`;
+        return `<p>${rich(side === 'back' ? card.back : card.front)}</p>`;
     }
     function afterChange() {
         if (isOpen()) render();
@@ -481,8 +726,8 @@
         r.node.innerHTML = `<header class="qs-top fc-top"><button type="button" class="qg-round" data-fc="quit" aria-label="Sair">${B.ph('x')}</button><div class="fc-bar" aria-hidden="true"><i style="transform:scaleX(${progress})"></i></div><b class="qg-n" aria-live="polite">${r.index + 1} de ${r.ids.length}</b><button type="button" class="qg-round" data-fc="undo-last" aria-label="Desfazer o último"${r.history.length ? '' : ' disabled'}>${B.ph('arrow-counter-clockwise')}</button></header>
             <div class="fc-stage" ${colorOf(subject)}>
                 <div class="fc-drag" data-drag><div class="fc-card${r.flipped ? ' flipped' : ''}" data-card-face tabindex="0" role="button" aria-label="${r.flipped ? 'Verso. Toque para ver a frente.' : 'Frente. Toque para virar.'}">
-                    <div class="fc-face fc-front"><small>${esc(deck.free ? 'Baralho livre' : `${deck.subjectName} · ${deck.name}`)}${core.isNew(state) ? ' · novo' : ''}</small>${stubborn ? `<span class="fc-stub">${B.ph('warning')} Teimoso · errou ${state.misses} vezes</span>` : ''}<p>${esc(card.front)}</p></div>
-                    <div class="fc-face fc-back"><small>Resposta</small><div class="fc-answer${r.ink ? ' with-ink' : ''}"><p>${esc(card.back)}</p>${r.ink ? `<figure><img src="${r.ink}" alt="O que você escreveu"><figcaption>Sua resposta</figcaption></figure>` : ''}</div></div>
+                    <div class="fc-face fc-front"><small>${esc(deck.free ? 'Baralho livre' : `${deck.subjectName} · ${deck.name}`)}${core.isNew(state) ? ' · novo' : ''}</small>${stubborn ? `<span class="fc-stub">${B.ph('warning')} Teimoso · errou ${state.misses} vezes</span>` : ''}${faceBody(card, 'front')}</div>
+                    <div class="fc-face fc-back"><small>Resposta</small><div class="fc-answer${r.ink ? ' with-ink' : ''}">${faceBody(card, 'back')}${r.ink ? `<figure><img src="${r.ink}" alt="O que você escreveu"><figcaption>Sua resposta</figcaption></figure>` : ''}</div></div>
                     <i class="fc-tint ok" aria-hidden="true"></i><i class="fc-tint bad" aria-hidden="true"></i>
                 </div></div>
                 ${stubborn ? `<div class="fc-stubacts"><button type="button" class="qs-link fc-rewrite" data-fc="rewrite">${B.ph('pencil-simple')} Reescrever este cartão</button>${deck.topicId && window.KingCadernos ? `<button type="button" class="qs-link" data-fc="caderno">${B.ph('books')} Abrir o caderno do assunto</button>` : ''}</div>` : ''}
@@ -490,10 +735,17 @@
             </div>
             <footer class="qs-foot fc-foot">${r.flipped
                 ? `<button type="button" class="qg-btn fc-no" data-fc="again">Errei <kbd>1</kbd></button><button type="button" class="qg-btn fc-yes" data-hold>Acertei <kbd>2</kbd><small>segure para Fácil</small><i aria-hidden="true"></i></button>`
-                : `${r.writing ? '' : `<button type="button" class="qg-btn light" data-fc="write">${B.ph('pencil-line')} Responder escrevendo</button>`}<button type="button" class="qg-btn" data-fc="flip">Virar <kbd>espaço</kbd></button>`}</footer>`;
+                : core.typeOf(card) === 'tf' ? `<button type="button" class="qg-btn fc-no" data-fc="tf-no">Falso <kbd>F</kbd></button><button type="button" class="qg-btn fc-yes" data-fc="tf-yes">Verdadeiro <kbd>V</kbd></button>` : `${r.writing ? '' : `<button type="button" class="qg-btn light" data-fc="write">${B.ph('pencil-line')} Responder escrevendo</button>`}<button type="button" class="qg-btn" data-fc="flip">Virar <kbd>espaço</kbd></button>`}</footer>`;
         B.hydrate(r.node);
         bindDrag(); bindHold(); if (r.writing && !r.flipped) bindInk();
         r.node.querySelector('[data-card-face]')?.focus({ preventScroll: true });
+    }
+    /* V ou F: a escolha vira o cartão e mostra se acertou; a nota continua sua (Errei/Acertei). */
+    function answerTf(value) {
+        const r = run; if (!r || r.flipped) return;
+        r.tfPick = { id: r.ids[r.index], value };
+        flip();
+        requestAnimationFrame(() => r.node.querySelector(value === findCard(r.ids[r.index])?.tf ? '[data-hold]' : '[data-fc="again"]')?.classList.add('fc-suggest'));
     }
     function flip() {
         const r = run; if (!r || r.busy) return;
@@ -621,6 +873,7 @@
         const action = button.dataset.fc;
         if (action === 'quit') close();
         if (action === 'flip') flip();
+        if (action === 'tf-yes' || action === 'tf-no') answerTf(action === 'tf-yes');
         if (action === 'again') grade('again');
         if (action === 'undo-last') undoLast();
         if (action === 'write') { r.writing = true; draw(); }
@@ -637,6 +890,7 @@
         if (typing || !r.node.querySelector('[data-card-face]')) return;
         if ((event.key === 'z' && (event.ctrlKey || event.metaKey)) || event.key === 'u') { event.preventDefault(); undoLast(); return; }
         if (event.key === ' ' || (event.key === 'Enter' && event.target.matches('[data-card-face], body'))) { event.preventDefault(); flip(); return; }
+        if (!r.flipped && /^[vf]$/i.test(event.key) && core.typeOf(findCard(r.ids[r.index])) === 'tf') { event.preventDefault(); answerTf(event.key.toLowerCase() === 'v'); return; }
         if (!r.flipped) return;
         const rating = { 1: 'again', 2: 'good', 3: 'easy' }[event.key];
         if (rating) { event.preventDefault(); grade(rating); }

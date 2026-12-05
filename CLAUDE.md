@@ -1,0 +1,52 @@
+# King Master: regras para as próximas sessões do Claude
+
+O site é público (GitHub Pages). **Nunca coloque chave de API, senha ou e-mail real no código.**
+Não integre nenhuma IA nova; use o Gemini que o site já tem.
+
+## Cadernos de revisão (pasta `cadernos/`)
+
+Quando o Pedro mandar uma aula, um resumo, um texto ou uma foto para virar caderno:
+
+1. **Descubra o assunto no checklist.** Rode `node scripts/cadernos.mjs procurar <palavras>`.
+   O resultado mostra o id (ex.: `mat-02.4`) e o caminho do arquivo.
+   - Se houver mais de um assunto possível, ou nenhum, **pergunte ao Pedro** antes de salvar.
+   - Um caderno do conteúdo inteiro usa o id do conteúdo (ex.: `mat-02`) e o arquivo `_conteudo.md`.
+2. **Caminho do arquivo:** `cadernos/<materia>/<conteudo>/<assunto>.md`, tudo minúsculo, sem acento e com hífens.
+   O comando `node scripts/cadernos.mjs caminho <id>` mostra o caminho certo.
+3. **Cabeçalho obrigatório** no início do arquivo:
+   ```
+   ---
+   assunto: mat-02.4
+   titulo: Regra de Três Simples
+   ---
+   ```
+4. **Reescreva de forma didática**, em português simples:
+   - títulos (`##` para cada aula e `###` dentro dela) e explicação mais clara;
+   - exemplos resolvidos, passo a passo;
+   - fórmulas em LaTeX: `$...$` na linha e `$$...$$` em bloco (o site mostra com KaTeX);
+   - "Pegadinhas do ENEM";
+   - no fim, um **Resumo** e **3 a 5 perguntas de revisão**.
+   - **Mantenha tudo o que o Pedro escreveu.** Não invente nada fora do assunto.
+5. **Imagens** só quando o Pedro pedir ou mandar uma foto.
+   - Ficam em `cadernos/img/`, com no máximo 300 KB (webp ou jpg); esquemas, de preferência em SVG.
+   - No texto, use `![descrição](cadernos/img/nome.webp)`.
+6. **Sempre acrescente; nunca apague.** Cada aula nova entra no fim do arquivo como uma seção nova, com data e título:
+   `## 2026-12-04 · Nome da aula`.
+   Só apague ou reescreva o que já existe se o Pedro pedir com essas palavras.
+   (Os destaques e anotações do Pedro ficam presos a cada seção `##`. Por isso, não troque o título de uma seção que já existe.)
+7. **Atualize o índice e confira:**
+   ```
+   node scripts/cadernos.mjs indice
+   node --test tests/cadernos-arquivos.test.mjs
+   ```
+8. **Publique.** Se a mudança foi **só dentro de `cadernos/`** e o teste passou, pode ir direto para a `main`.
+   Qualquer mudança em código fica num ramo (branch) separado, passa por todos os testes (`node --test tests/*.test.mjs`) e então é publicada.
+9. **Termine com uma linha** dizendo onde o conteúdo foi salvo, por exemplo:
+   `Salvo em cadernos/matematica/razao-proporcao-e-regra-de-tres/regra-de-tres-simples.md (seção "2026-12-04 · Regra de três").`
+
+## Regras gerais do site
+
+- Trabalhe num ramo, não direto na `main` (exceto o caso dos cadernos acima).
+- Nunca perca dados salvos do Pedro (`appData`, nuvem). Mudanças de formato precisam manter o que já existe.
+- A cada mudança de código: aumente a versão do service worker (`sw.js`, `CACHE_VERSION`) e o `?v=` dos arquivos no `index.html`, e rode `node --test tests/*.test.mjs`.
+- Fale com o Pedro em português simples, sem código.

@@ -1,0 +1,316 @@
+/* Caderno de Revisão: dados, versões, destaques, Markdown e fontes para a IA. Sem tela.
+   Guardado em appData.cadernosRevisao (vai para a nuvem junto com o resto). Imagens ficam fora, como as fotos das revisões.
+   Um caderno por assunto do checklist (Matéria > Conteúdo > Assunto). Os cadernos escritos pelo Claude ficam em cadernos/*.md. */
+(function (root, factory) { const api = factory(); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingCadernosCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+    const STATUS = { rascunho: 'Rascunho', revisado: 'Revisado' };
+    const CORES = { amarelo: ['Amarelo', '#f6df9b'], verde: ['Verde', '#bce8cd'], azul: ['Azul', '#c6e1f5'], rosa: ['Rosa', '#f4cddd'] };
+    const MAX_VERSOES = 10, MAX_TEXTO = 60000, MAX_IMAGEM = 300 * 1024;
+    const key = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').trim();
+    const slug = text => key(text).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'sem-nome';
+    const esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const lista = value => Array.isArray(value) ? value : [];
+
+    /* ---------- dados ---------- */
+    function ensure(data) {
+        if (!data.cadernosRevisao || typeof data.cadernosRevisao !== 'object' || Array.isArray(data.cadernosRevisao)) data.cadernosRevisao = {};
+        const box = data.cadernosRevisao;
+        for (const campo of ['notas', 'versoes', 'destaques', 'anotacoes']) if (!Array.isArray(box[campo])) box[campo] = [];
+        return box;
+    }
+    const nota = (data, id) => ensure(data).notas.find(item => item.id === id) || null;
+    // Assunto do checklist: o id pronto (ex.: fis-03.2) vale em qualquer conta; assunto criado pelo aluno usa o conteúdo junto.
+    const chave = ({ topicId = '', itemId = '' }) => itemId ? String(itemId) : `conteudo:${topicId}`;
+    const doAssunto = (data, alvo) => ensure(data).notas.filter(item => String(item.topicId) === String(alvo.topicId) && (!alvo.itemId || String(item.itemId || '') === String(alvo.itemId)));
+    function limpar(campos) {
+        const saida = {};
+        if ('titulo' in campos) saida.titulo = String(campos.titulo || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+        if ('texto' in campos) saida.texto = String(campos.texto || '').replace(/\r\n/g, '\n').trim().slice(0, MAX_TEXTO);
+        if ('fonte' in campos) saida.fonte = String(campos.fonte || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+        if ('status' in campos) saida.status = STATUS[campos.status] ? campos.status : 'rascunho';
+        if ('relacionados' in campos) saida.relacionados = [...new Set(lista(campos.relacionados).map(String))].filter(Boolean).slice(0, 20);
+        return saida;
+    }
+    function criar(data, { subjectId, topicId, itemId = '', titulo = '', texto = '', fonte = '', status = 'rascunho' }, { now = Date.now(), makeId } = {}) {
+        if (subjectId === undefined || topicId === undefined || !String(topicId)) throw new Error('Escolha matéria, conteúdo e assunto.');
+        const box = ensure(data);
+        const existente = box.notas.find(item => String(item.topicId) === String(topicId) && String(item.itemId || '') === String(itemId || ''));
+        if (existente) return existente;
+        const item = { id: makeId ? makeId('caderno') : `caderno-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`, subjectId: String(subjectId), topicId: String(topicId), itemId: String(itemId || ''),
+            titulo: '', texto: '', fonte: '', status: 'rascunho', revisadoEm: [], relacionados: [], criadoEm: now, atualizadoEm: now, ...limpar({ titulo, texto, fonte, status }) };
+        if (!item.titulo) item.titulo = 'Caderno';
+        box.notas.push(item);
+        guardarVersao(box, item, now);
+        return item;
+    }
+    /* Cada salvamento guarda uma versão; ficam as 10 últimas de cada caderno. */
+    function guardarVersao(box, item, now) {
+        box.versoes.push({ id: `versao-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`, notaId: item.id, em: now, titulo: item.titulo, texto: item.texto, fonte: item.fonte, status: item.status });
+        const minhas = box.versoes.filter(v => v.notaId === item.id).sort((a, b) => b.em - a.em);
+        const sobra = new Set(minhas.slice(MAX_VERSOES).map(v => v.id));
+        if (sobra.size) box.versoes = box.versoes.filter(v => !sobra.has(v.id));
+    }
+    function salvar(data, id, campos, now = Date.now()) {
+        const box = ensure(data), item = nota(data, id);
+        if (!item) throw new Error('Caderno não encontrado.');
+        const novo = limpar(campos);
+        if ('titulo' in novo && !novo.titulo) delete novo.titulo;
+        const mudou = Object.keys(novo).some(k => JSON.stringify(item[k]) !== JSON.stringify(novo[k]));
+        if (!mudou) return { item, versao: false };
+        Object.assign(item, novo, { atualizadoEm: now });
+        guardarVersao(box, item, now);
+        return { item, versao: true };
+    }
+    const versoes = (data, id) => ensure(data).versoes.filter(v => v.notaId === id).sort((a, b) => b.em - a.em);
+    function restaurar(data, notaId, versaoId, now = Date.now()) {
+        const versao = ensure(data).versoes.find(v => v.id === versaoId && v.notaId === notaId);
+        if (!versao) throw new Error('Versão não encontrada.');
+        // Restaurar também vira uma versão nova: a atual nunca se perde.
+        return salvar(data, notaId, { titulo: versao.titulo, texto: versao.texto, fonte: versao.fonte, status: versao.status }, now).item;
+    }
+    function apagar(data, id) {
+        const box = ensure(data), item = nota(data, id);
+        if (!item) return null;
+        const copia = { nota: item, versoes: box.versoes.filter(v => v.notaId === id), destaques: box.destaques.filter(d => d.alvo === `nota:${id}`) };
+        box.notas = box.notas.filter(n => n.id !== id);
+        box.versoes = box.versoes.filter(v => v.notaId !== id);
+        box.destaques = box.destaques.filter(d => d.alvo !== `nota:${id}`);
+        for (const outro of box.notas) outro.relacionados = lista(outro.relacionados).filter(x => x !== id);
+        return copia;
+    }
+    function revisei(data, id, dia) {
+        const item = nota(data, id);
+        if (!item) return null;
+        item.revisadoEm = [...new Set([...lista(item.revisadoEm), String(dia).slice(0, 10)])].sort().slice(-60);
+        return item;
+    }
+
+    /* ---------- destaques (marca-texto) e anotações por seção ----------
+       alvo: "nota:<id>" para o texto do aluno, "arq:<assunto>#<seção>" para o arquivo do caderno. */
+    const corDe = cor => CORES[cor] ? cor : 'amarelo';
+    const inicio = (d, texto) => texto.slice(d.offset, d.offset + d.quote.length) === d.quote ? d.offset : texto.indexOf(d.quote);
+    const destaques = (data, alvo) => ensure(data).destaques.filter(d => d.alvo === alvo && !d.apagado);
+    function destacar(data, { alvo, quote, offset, cor }, now = Date.now()) {
+        const texto = String(quote || '').trim();
+        if (!alvo || !texto || texto.length > 1500) return null;
+        const item = { id: `destaque-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`, alvo: String(alvo), quote: texto, offset: Math.max(0, Number(offset) || 0), cor: corDe(cor), em: now };
+        ensure(data).destaques.push(item);
+        return item;
+    }
+    /* Borracha: apaga os destaques que tocam o trecho [de, ate) do texto do alvo. */
+    function apagarDestaques(data, alvo, texto, de, ate) {
+        const box = ensure(data), saem = new Set(destaques(data, alvo).filter(d => { const s = inicio(d, texto); return s >= 0 && s < ate && s + d.quote.length > de; }).map(d => d.id));
+        box.destaques = box.destaques.filter(d => !saem.has(d.id));
+        return saem.size;
+    }
+    /* Onde cada destaque está no texto, para pintar. */
+    const faixas = (data, alvo, texto) => destaques(data, alvo).map(d => ({ id: d.id, cor: d.cor, de: inicio(d, texto), ate: inicio(d, texto) + d.quote.length })).filter(f => f.de >= 0);
+    function anotar(data, alvo, texto, now = Date.now()) {
+        const box = ensure(data), limpo = String(texto || '').trim().slice(0, 4000);
+        box.anotacoes = box.anotacoes.filter(a => a.alvo !== alvo);
+        // O id fixo por alvo deixa a nuvem juntar a mesma anotação vinda de dois aparelhos.
+        if (limpo) box.anotacoes.push({ id: `anot:${alvo}`, alvo: String(alvo), texto: limpo, em: now });
+        return limpo;
+    }
+    const anotacao = (data, alvo) => ensure(data).anotacoes.find(a => a.alvo === alvo)?.texto || '';
+
+    /* ---------- Markdown -> HTML (sempre escapado) ---------- */
+    // Imagens aceitas: as do repositório (cadernos/img), as do aluno guardadas na nuvem (nimg:<id>) e data: de imagem.
+    const urlImagem = u => /^cadernos\/img\/[\w\-./]+\.(webp|png|jpe?g|svg)$/i.test(u) && !u.includes('..') ? u : /^nimg:[\w-]{4,90}$/.test(u) ? u : /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : '';
+    const urlLink = u => /^https:\/\/[^\s"'<>]+$/.test(u) ? u : '';
+    function inline(texto) {
+        // Fórmulas ficam como estão para o KaTeX ($...$, $$...$$, \(...\)); só o resto vira negrito, itálico e código.
+        const guardados = [];
+        let t = String(texto).replace(/(\$\$[^$]+\$\$|\$[^$\n]+\$|\\\([^]*?\\\))/g, m => { guardados.push(m); return `\u0000${guardados.length - 1}\u0000`; });
+        t = esc(t);
+        t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+        t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, u) => { const url = urlImagem(u.replace(/&amp;/g, '&')); if (!url) return ''; return url.startsWith('nimg:') ? `<img data-nimg="${esc(url.slice(5))}" alt="${alt}">` : `<img src="${esc(url)}" alt="${alt}" loading="lazy">`; });
+        t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, rotulo, u) => { const url = urlLink(u.replace(/&amp;/g, '&')); return url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${rotulo}</a>` : rotulo; });
+        t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/__([^_]+)__/g, '<strong>$1</strong>');
+        t = t.replace(/(^|[^*\w])\*([^*\n]+)\*/g, '$1<em>$2</em>').replace(/(^|[^_\w])_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>');
+        t = t.replace(/~~([^~]+)~~/g, '<s>$1</s>');
+        return t.replace(/\u0000(\d+)\u0000/g, (_, i) => esc(guardados[Number(i)]));
+    }
+    const celulas = linha => linha.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+    /* Títulos ganham id (para o sumário). Devolve { html, titulos }. */
+    function render(md, { prefixo = 'cad' } = {}) {
+        const linhas = String(md || '').replace(/\r\n/g, '\n').split('\n'), html = [], titulos = [], ids = {};
+        let i = 0;
+        const lista = (ordenada, nivel) => {
+            const itens = [];
+            while (i < linhas.length) {
+                const m = linhas[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+                if (!m) break;
+                const recuo = Math.floor(m[1].replace(/\t/g, '  ').length / 2);
+                if (recuo < nivel) break;
+                if (recuo > nivel) { const sub = lista(/\d/.test(m[2]), recuo); itens[itens.length - 1] = (itens[itens.length - 1] || '<li>') .replace(/<\/li>$/, `${sub}</li>`); continue; }
+                const marca = m[3].match(/^\[( |x)\]\s+(.*)$/i);
+                itens.push(`<li>${marca ? `<input type="checkbox" disabled${marca[1] !== ' ' ? ' checked' : ''}> ${inline(marca[2])}` : inline(m[3])}</li>`);
+                i++;
+            }
+            return `<${ordenada ? 'ol' : 'ul'}>${itens.join('')}</${ordenada ? 'ol' : 'ul'}>`;
+        };
+        while (i < linhas.length) {
+            const linha = linhas[i];
+            if (!linha.trim()) { i++; continue; }
+            const titulo = linha.match(/^(#{1,4})\s+(.+?)\s*#*\s*$/);
+            if (titulo) {
+                const nivel = titulo[1].length, texto = titulo[2], base = `${prefixo}-${slug(texto)}`;
+                ids[base] = (ids[base] || 0) + 1;
+                const id = ids[base] > 1 ? `${base}-${ids[base]}` : base;
+                titulos.push({ nivel, texto: texto.replace(/[*_`$\\]/g, ''), id });
+                html.push(`<h${nivel} id="${esc(id)}">${inline(texto)}</h${nivel}>`); i++; continue;
+            }
+            if (/^\s*(---|\*\*\*|___)\s*$/.test(linha)) { html.push('<hr>'); i++; continue; }
+            const umaLinha = linha.match(/^\s*\$\$([^$]+)\$\$\s*$/);
+            if (umaLinha) { html.push(`<div class="cad-formula">$$${esc(umaLinha[1].trim())}$$</div>`); i++; continue; }
+            if (/^\s*\$\$\s*$/.test(linha)) { // bloco de fórmula
+                const bloco = []; i++;
+                while (i < linhas.length && !/^\s*\$\$\s*$/.test(linhas[i])) bloco.push(linhas[i++]);
+                i++; html.push(`<div class="cad-formula">$$${esc(bloco.join('\n'))}$$</div>`); continue;
+            }
+            if (/^```/.test(linha)) {
+                const bloco = []; i++;
+                while (i < linhas.length && !/^```/.test(linhas[i])) bloco.push(linhas[i++]);
+                i++; html.push(`<pre><code>${esc(bloco.join('\n'))}</code></pre>`); continue;
+            }
+            if (/^\s*>/.test(linha)) {
+                const bloco = [];
+                while (i < linhas.length && /^\s*>/.test(linhas[i])) bloco.push(linhas[i++].replace(/^\s*>\s?/, ''));
+                html.push(`<blockquote>${render(bloco.join('\n'), { prefixo }).html}</blockquote>`); continue;
+            }
+            if (/^\s*\|/.test(linha) && /^\s*\|?\s*:?-{2,}/.test(linhas[i + 1] || '')) {
+                const cab = celulas(linha); i += 2;
+                const corpo = [];
+                while (i < linhas.length && /^\s*\|/.test(linhas[i])) corpo.push(celulas(linhas[i++]));
+                html.push(`<div class="cad-tabela"><table><thead><tr>${cab.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${corpo.map(l => `<tr>${cab.map((_, k) => `<td>${inline(l[k] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+                continue;
+            }
+            const item = linha.match(/^(\s*)([-*+]|\d+[.)])\s+/);
+            if (item) { html.push(lista(/\d/.test(item[2]), Math.floor(item[1].length / 2))); continue; }
+            const paragrafo = [];
+            while (i < linhas.length && linhas[i].trim() && !/^(#{1,4}\s|\s*>|```|\s*\|.*\|\s*$|\s*([-*+]|\d+[.)])\s+|\s*\$\$\s*$|\s*(---|\*\*\*)\s*$)/.test(linhas[i])) paragrafo.push(linhas[i++]);
+            if (!paragrafo.length) { paragrafo.push(linhas[i++]); }
+            const so = paragrafo.join('\n').trim();
+            html.push(/^!\[[^\]]*\]\([^)]+\)$/.test(so) ? `<figure>${inline(so)}</figure>` : `<p>${paragrafo.map(inline).join('<br>')}</p>`);
+        }
+        return { html: html.join('\n'), titulos };
+    }
+    /* Sumário: os títulos, na ordem. */
+    const sumario = md => render(md).titulos;
+    /* Arquivo do caderno: tira o cabeçalho (--- ... ---) e separa em seções pelos títulos "## ". */
+    function lerArquivo(texto) {
+        const bruto = String(texto || '').replace(/\r\n/g, '\n');
+        const cab = bruto.match(/^---\n([\s\S]*?)\n---\n?/);
+        const meta = {};
+        if (cab) for (const l of cab[1].split('\n')) { const m = l.match(/^(\w+):\s*(.*)$/); if (m) meta[m[1]] = m[2].trim(); }
+        const corpo = cab ? bruto.slice(cab[0].length) : bruto;
+        const secoes = [], vistos = {};
+        let atual = { titulo: '', linhas: [] };
+        for (const l of corpo.split('\n')) {
+            const m = l.match(/^##\s+(.+)$/);
+            if (m) { if (atual.titulo || atual.linhas.join('').trim()) secoes.push(atual); atual = { titulo: m[1].trim(), linhas: [l] }; }
+            else atual.linhas.push(l);
+        }
+        if (atual.titulo || atual.linhas.join('').trim()) secoes.push(atual);
+        return { meta, corpo, secoes: secoes.map(s => { const base = slug(s.titulo || 'inicio'); vistos[base] = (vistos[base] || 0) + 1; return { id: vistos[base] > 1 ? `${base}-${vistos[base]}` : base, titulo: s.titulo, texto: s.linhas.join('\n').trim() }; }) };
+    }
+
+    /* ---------- HTML do editor -> Markdown ----------
+       Recebe um nó do DOM (ou algo com nodeType, tagName, childNodes, textContent, getAttribute). */
+    function paraMarkdown(raiz) {
+        const filhos = n => Array.from(n.childNodes || []);
+        const txt = n => String(n.textContent || '').replace(/ /g, ' ');
+        const emLinha = n => filhos(n).map(no).join('');
+        function celula(n) { return emLinha(n).replace(/\|/g, '\\|').replace(/\n+/g, ' ').trim(); }
+        function lista(n, nivel) {
+            const ordenada = n.tagName === 'OL';
+            return filhos(n).filter(f => f.tagName === 'LI').map((li, k) => {
+                const sub = filhos(li).filter(f => ['UL', 'OL'].includes(f.tagName)).map(f => lista(f, nivel + 1)).join('');
+                const texto = filhos(li).filter(f => !['UL', 'OL'].includes(f.tagName)).map(no).join('').replace(/\n+/g, ' ').trim();
+                return `${'  '.repeat(nivel)}${ordenada ? `${k + 1}.` : '-'} ${texto}\n${sub}`;
+            }).join('');
+        }
+        function no(n) {
+            if (n.nodeType === 3) return txt(n).replace(/\s+/g, ' ');
+            if (n.nodeType !== 1) return '';
+            const tag = n.tagName;
+            if (['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'FORM', 'INPUT', 'BUTTON', 'TEMPLATE'].includes(tag)) return '';
+            // Fórmula já desenhada pelo KaTeX: volta para o código LaTeX original.
+            if (n.getAttribute?.('data-tex')) return n.getAttribute('data-tex');
+            if (/^H[1-6]$/.test(tag)) return `\n\n${'#'.repeat(Math.min(4, Number(tag[1])))} ${emLinha(n).trim()}\n\n`;
+            if (tag === 'P' || tag === 'DIV' || tag === 'SECTION' || tag === 'ARTICLE' || tag === 'FIGURE') { const t = filhos(n).map(no).join('').trim(); return t ? `\n\n${t}\n\n` : ''; }
+            if (tag === 'BR') return '\n';
+            if (tag === 'STRONG' || tag === 'B') { const t = emLinha(n).trim(); return t ? `**${t}**` : ''; }
+            if (tag === 'EM' || tag === 'I') { const t = emLinha(n).trim(); return t ? `*${t}*` : ''; }
+            if (tag === 'S' || tag === 'DEL' || tag === 'STRIKE') { const t = emLinha(n).trim(); return t ? `~~${t}~~` : ''; }
+            if (tag === 'CODE') return n.parentNode?.tagName === 'PRE' ? txt(n) : `\`${txt(n)}\``;
+            if (tag === 'PRE') return `\n\n\`\`\`\n${txt(n).replace(/\n$/, '')}\n\`\`\`\n\n`;
+            if (tag === 'BLOCKQUOTE') return `\n\n${paraMarkdown(n).split('\n').map(l => `> ${l}`).join('\n')}\n\n`;
+            if (tag === 'HR') return '\n\n---\n\n';
+            if (tag === 'UL' || tag === 'OL') return `\n\n${lista(n, 0)}\n`;
+            if (tag === 'LI') return `\n- ${emLinha(n).trim()}\n`;
+            if (tag === 'A') { const href = urlLink(n.getAttribute?.('href') || ''); const t = emLinha(n).trim(); return href && t ? `[${t}](${href})` : t; }
+            if (tag === 'IMG') {
+                const nimg = n.getAttribute?.('data-nimg'), src = nimg ? `nimg:${nimg}` : urlImagem(n.getAttribute?.('src') || '');
+                return src ? `![${String(n.getAttribute?.('alt') || 'imagem').replace(/[\[\]]/g, '').slice(0, 80)}](${src})` : '';
+            }
+            if (tag === 'TABLE') {
+                const linhas = [];
+                const coletar = x => filhos(x).forEach(f => { if (f.tagName === 'TR') linhas.push(filhos(f).filter(c => ['TD', 'TH'].includes(c.tagName)).map(celula)); else if (['THEAD', 'TBODY', 'TFOOT'].includes(f.tagName)) coletar(f); });
+                coletar(n);
+                if (!linhas.length) return '';
+                const largura = Math.max(...linhas.map(l => l.length));
+                const linha = l => `| ${Array.from({ length: largura }, (_, k) => l[k] || '').join(' | ')} |`;
+                return `\n\n${linha(linhas[0])}\n| ${Array(largura).fill('---').join(' | ')} |\n${linhas.slice(1).map(linha).join('\n')}\n\n`;
+            }
+            return emLinha(n);
+        }
+        return no({ nodeType: 1, tagName: 'DIV', childNodes: filhos(raiz) }).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    /* ---------- texto para a IA (só o dos cadernos) ---------- */
+    const semImagens = texto => String(texto || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/<[^>]+>/g, '');
+    const temTexto = texto => semImagens(texto).replace(/[#>*_`|\-\s]/g, '').length >= 30;
+    function fonteIa(partes, limite = 12000) {
+        const usadas = [], vazias = [];
+        let texto = '';
+        for (const parte of partes) {
+            const corpo = semImagens(parte.texto).trim();
+            if (!temTexto(parte.texto)) { vazias.push(parte.titulo); continue; }
+            const bloco = `### ${parte.titulo}\n${corpo}\n\n`;
+            if (texto.length + bloco.length > limite) { if (!usadas.length) { texto = bloco.slice(0, limite); usadas.push(parte.titulo); } break; }
+            texto += bloco; usadas.push(parte.titulo);
+        }
+        return { texto: texto.trim(), usadas, vazias };
+    }
+    /* Semana (segunda a domingo) ou mês do dia escolhido. */
+    function periodo(modo, dia) {
+        const [y, m, d] = String(dia).slice(0, 10).split('-').map(Number), iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+        if (modo === 'mes') return { de: iso(new Date(y, m - 1, 1, 12)), ate: iso(new Date(y, m, 0, 12)) };
+        const data = new Date(y, m - 1, d, 12), seg = new Date(data); seg.setDate(d - ((data.getDay() + 6) % 7));
+        const dom = new Date(seg); dom.setDate(seg.getDate() + 6);
+        return { de: iso(seg), ate: iso(dom) };
+    }
+    /* Conteúdos e assuntos estudados no período, pelo histórico. */
+    function estudados(historico, { de, ate }) {
+        const conteudos = new Set(), assuntos = new Set();
+        for (const h of lista(historico)) {
+            const dia = String(h.dataISO || '').slice(0, 10);
+            if (!dia || dia < de || dia > ate || !h.topicId) continue;
+            conteudos.add(String(h.topicId));
+            if (h.itemId) assuntos.add(String(h.itemId));
+        }
+        return { conteudos, assuntos };
+    }
+
+    /* ---------- exportar ---------- */
+    function word(titulo, corpoHtml, info = '') {
+        return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.45}h1{font-size:20pt}h2{font-size:15pt;margin-top:18pt}h3{font-size:13pt}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4pt 6pt}blockquote{border-left:3pt solid #999;margin-left:0;padding-left:8pt;color:#444}</style></head><body><h1>${esc(titulo)}</h1>${info ? `<p><i>${esc(info)}</i></p>` : ''}${corpoHtml}</body></html>`;
+    }
+    const backup = data => JSON.stringify({ tipo: 'king-master-cadernos', versao: 1, exportadoEm: new Date().toISOString(), ...ensure(data) }, null, 1);
+    const tamanho = data => JSON.stringify(ensure(data)).length;
+
+    return { STATUS, CORES, MAX_VERSOES, MAX_IMAGEM, key, slug, ensure, nota, chave, doAssunto, criar, salvar, versoes, restaurar, apagar, revisei,
+        destaques, destacar, apagarDestaques, faixas, inicio, anotar, anotacao, urlImagem, inline, render, sumario, lerArquivo, paraMarkdown,
+        temTexto, fonteIa, periodo, estudados, word, backup, tamanho };
+});

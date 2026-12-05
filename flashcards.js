@@ -152,6 +152,48 @@
             <div class="fc-deck-actions">${empty ? `<button type="button" class="qs-link" data-fc="add">${B.ph('plus')} Cartão</button><button type="button" class="qs-link" data-fc="ai">${B.ph('sparkle')} IA</button>` : `<button type="button" class="qg-btn light" data-fc="study-deck"${stats.due + stats.new ? '' : ' disabled'}>${B.ph('play')} Estudar</button><button type="button" class="qs-link" data-fc="manage">Gerenciar</button>`}</div>
         </article>`;
     }
+    /* Matéria como baralho fechado: vencidos, novos e a previsão de 7 dias. Tocar abre os conteúdos. */
+    let openSubject = '';
+    function subjectCardHtml(subject, st) {
+        const id = subject ? String(subject.id) : core.FREE, name = subject ? subject.subject : 'Baralho livre', empty = !st.total;
+        return `<article class="fc-deck fc-sdeck${empty ? ' empty' : ''}" ${subject ? colorOf(subject) : 'data-subject-color="outra" style="--c:var(--accent-color)"'}>
+            <button type="button" class="fc-sdeck-open" data-fc="open-subject" data-subject="${esc(id)}" aria-label="Abrir ${esc(name)}"></button>
+            <div class="fc-deck-top">${subject ? B.icon(subject.subject, 52) : `<span class="fc-free-icon">${B.ph('cards')}</span>`}${empty ? '' : `<span class="fc-due${st.due ? '' : ' zero'}"><b class="qg-n">${st.due}</b><small>${st.due === 1 ? 'vencido' : 'vencidos'}</small></span>`}</div>
+            <h3>${esc(name)}</h3>
+            <p class="fc-meta">${empty ? 'Nenhum cartão ainda' : `${plural(st.total, 'cartão', 'cartões')} · ${plural(st.new, 'novo', 'novos')}${st.stubborn ? ` · <span class="fc-bad">${plural(st.stubborn, 'teimoso', 'teimosos')}</span>` : ''}`}</p>
+            ${empty ? '' : weekHtml(st.week)}
+            <div class="fc-deck-actions">${empty ? `<span class="qg-muted qg-sm">Toque para ver os conteúdos</span>` : `<button type="button" class="qg-btn light" data-fc="study-subject" data-subject="${esc(id)}"${st.due + st.new ? '' : ' disabled'}>${B.ph('play')} Estudar</button>`}</div>
+        </article>`;
+    }
+    const subjectDeckIds = id => core.decks(appData).filter(deck => id === core.FREE ? deck.free : !deck.free && deck.subjectId === String(id)).map(deck => deck.id);
+    /* Mapa de erros: matéria > conteúdo; tamanho = cartões, cor = taxa de erro (90 dias). */
+    function heatHtml() {
+        const map = core.heatmap(appData);
+        if (!map.length) return '';
+        const rows = appData.cycleItems.map(subject => ({ subject, cells: map.filter(row => row.subjectId === String(subject.id)).sort((a, b) => b.cards - a.cards) })).filter(row => row.cells.length);
+        const widest = Math.max(1, ...rows.map(row => row.cells.reduce((n, cell) => n + cell.cards, 0)));
+        const label = { none: 'sem revisão', low: 'erra pouco', mid: 'erra às vezes', high: 'erra muito' };
+        return `<section class="fc-heat" aria-labelledby="fcHeatTitle"><header><h2 id="fcHeatTitle">Mapa de erros</h2><p class="qg-muted qg-sm">Tamanho: quantos cartões. Cor: quanto você erra nos últimos 90 dias. Toque num conteúdo.</p>
+            <div class="fc-heat-legend">${['low', 'mid', 'high', 'none'].map(level => `<span><i class="fc-heat-dot ${level}"></i>${label[level]}</span>`).join('')}</div></header>
+            ${rows.map(({ subject, cells }) => `<div class="fc-heat-row" ${colorOf(subject)}><b class="fc-heat-sub">${B.icon(subject.subject, 22)} ${esc(subject.subject)}</b><div class="fc-heat-cells">${cells.map(cell => {
+                const level = core.heatLevel(cell.rate), info = cell.rate == null ? 'sem revisão' : `${Math.round(cell.rate * 100)}% de erro`;
+                return `<button type="button" class="fc-heat-cell ${level}" style="flex:0 1 calc(${Math.max(16, cell.cards / widest * 100).toFixed(1)}% - 6px)" data-fc="heat" data-deck="${esc(cell.deckId)}" aria-label="${esc(cell.name)}: ${plural(cell.cards, 'cartão', 'cartões')}, ${info}"><span>${esc(cell.name)}</span><small>${info} · ${cell.cards}</small></button>`;
+            }).join('')}</div></div>`).join('')}</section>`;
+    }
+    function heatDetail(deckId) {
+        const deck = core.decks(appData).find(item => item.id === deckId); if (!deck) return;
+        const worst = core.mostMissed(appData, deckId, 6), row = core.heatmap(appData).find(item => item.deckId === deckId);
+        const node = UI.modal('fcHeat', DECK_LABEL(deck), `<div class="fc-heat-detail"><p class="qg-muted">${row ? `${plural(row.cards, 'cartão', 'cartões')} · ${row.rate == null ? 'ainda sem revisão nos últimos 90 dias' : `${Math.round(row.rate * 100)}% de erro em ${plural(row.reviews, 'revisão', 'revisões')}`}` : ''}</p>
+            ${worst.length ? `<h3>Cartões que você mais erra</h3><ol class="fc-worst">${worst.map(item => `<li><b>${rich(item.card.front)}</b><span>${rich(item.card.back)}</span><small class="fc-bad">${plural(item.misses, 'erro', 'erros')}</small></li>`).join('')}</ol>` : '<p>Nenhum erro registrado neste conteúdo. Bom sinal!</p>'}</div>`,
+            `${deck.topicId && window.KingCadernos ? `<button type="button" class="qg-btn light" data-h="caderno">${B.ph('books')} Abrir caderno deste assunto</button>` : ''}<button type="button" class="qg-btn light" data-h="manage">Gerenciar</button><button type="button" class="qg-btn" data-h="study">${B.ph('play')} Estudar este conteúdo</button>`);
+        node.addEventListener('click', event => {
+            const action = event.target.closest('[data-h]')?.dataset.h; if (!action) return;
+            node.close();
+            if (action === 'caderno') window.KingCadernos.abrirSobre(deck.subjectId, deck.topicId);
+            if (action === 'manage') manage({ deckId });
+            if (action === 'study') study({ deckIds: [deckId] });
+        });
+    }
     let syncing = false;
     function render() {
         if (migrated() && !syncing) { syncing = true; try { syncHighlights({ quiet: true }); } finally { syncing = false; } }
@@ -174,18 +216,21 @@
             stubborn ? `<button type="button" class="qg-pill bad" data-fc="stubborn">${B.ph('warning')} ${plural(stubborn, 'cartão teimoso', 'cartões teimosos')}</button>` : '',
             q.newWaiting > q.fresh ? `<span class="qg-pill">${plural(q.newWaiting - q.fresh, 'novo espera', 'novos esperam')} (até ${core.config(appData).newPerDay} por dia)</span>` : ''
         ].join('');
-        const groups = appData.cycleItems.map(subject => {
+        const sstats = core.subjectStats(appData, now), sblank = { total: 0, due: 0, new: 0, stubborn: 0, week: Array(7).fill(0) };
+        const groups = appData.cycleItems.filter(subject => String(subject.id) === openSubject).map(subject => {
             const decks = all.filter(deck => deck.subjectId === String(subject.id)), used = decks.filter(deck => of(deck).total), open = expanded.has(String(subject.id));
             const shown = open ? decks : used, due = used.reduce((n, deck) => n + of(deck).due, 0), count = used.reduce((n, deck) => n + of(deck).total, 0);
             return `<section class="fc-subject" ${colorOf(subject)}><header>${B.icon(subject.subject, 34)}<h2>${esc(subject.subject)}</h2><span class="qg-muted qg-sm">${count ? `${plural(count, 'cartão', 'cartões')}${due ? ` · ${due} ${due === 1 ? 'vencido' : 'vencidos'}` : ''}` : 'sem cartões'}</span><button type="button" class="qs-link" data-fc="expand" data-subject="${esc(subject.id)}" aria-expanded="${open}">${open ? 'Só os com cartões' : `Todos os conteúdos (${decks.length})`}</button></header>
                 ${shown.length ? `<div class="fc-decks">${shown.map(deck => tileHtml(deck, of(deck))).join('')}</div>` : ''}</section>`;
         }).join('');
         const free = all.find(deck => deck.free), trash = box().trash;
-        root.innerHTML = `<div class="fc-head"><div><span class="workspace-kicker">RECUPERAÇÃO ATIVA</span><h1>Flashcards</h1></div><div class="qg-row"><button type="button" class="qg-btn light" data-fc="settings" aria-label="Ajustes dos flashcards">${B.ph('sliders-horizontal')}</button><button type="button" class="qg-btn light" data-fc="ai-pick">${B.ph('sparkle')} Criar com IA</button><button type="button" class="qg-btn" data-fc="add">${B.ph('plus')} Cartão</button></div></div>
+        root.innerHTML = `<div class="fc-head"><div><span class="workspace-kicker">RECUPERAÇÃO ATIVA</span><h1>Flashcards</h1></div><div class="qg-row"><button type="button" class="qg-btn light" data-fc="settings" aria-label="Ajustes dos flashcards">${B.ph('sliders-horizontal')}</button><button type="button" class="qg-btn light" data-fc="manage-all">${B.ph('pencil-simple')} Gerenciar</button><button type="button" class="qg-btn light" data-fc="ai-pick">${B.ph('sparkle')} Criar com IA</button><button type="button" class="qg-btn" data-fc="add">${B.ph('plus')} Cartão</button></div></div>
             ${until ? `<p class="fc-note">${B.ph('arrows-clockwise')}<span>Seus cartões passaram para os Flashcards novos. Se algo ficou estranho, dá para voltar até ${day(until)}.</span><button type="button" class="qs-link" data-fc="undo">Desfazer migração</button></p>` : ''}
-            ${hero}${pills ? `<div class="qg-row fc-pills">${pills}</div>` : ''}
-            <div class="fc-groups">${groups}
-            <section class="fc-subject" data-subject-color="outra" style="--c:var(--accent-color)"><header><span class="fc-free-icon">${B.ph('cards')}</span><h2>Fora do checklist</h2></header><div class="fc-decks">${tileHtml(free, of(free))}</div></section></div>
+            ${hero}<div class="fc-modes"><button type="button" class="qg-btn light" data-fc="audio">${B.ph('microphone')} Ouvir</button><button type="button" class="qg-btn light" data-fc="audio-free">${B.ph('hand-palm')} Mãos livres</button><button type="button" class="qg-btn light" data-fc="challenge">${B.ph('lightning')} Desafio relâmpago</button></div>${pills ? `<div class="qg-row fc-pills">${pills}</div>` : ''}
+            ${openSubject ? `<div class="fc-groups"><button type="button" class="qs-link fc-back" data-fc="close-subject">${B.ph('caret-left')} Todas as matérias</button>${openSubject === core.FREE
+                ? `<section class="fc-subject" data-subject-color="outra" style="--c:var(--accent-color)"><header><span class="fc-free-icon">${B.ph('cards')}</span><h2>Baralho livre</h2><span class="qg-muted qg-sm">fora do checklist</span></header><div class="fc-decks">${tileHtml(free, of(free))}</div></section>`
+                : groups}</div>`
+            : `<section class="fc-shelf" aria-labelledby="fcShelf"><h2 id="fcShelf" class="fc-h2">Suas matérias</h2><div class="fc-decks fc-sgrid">${[...appData.cycleItems].sort((a, b) => !!(sstats.get(String(b.id))?.total) - !!(sstats.get(String(a.id))?.total)).map(subject => subjectCardHtml(subject, sstats.get(String(subject.id)) || sblank)).join('')}${subjectCardHtml(null, sstats.get(core.FREE) || sblank)}</div></section>${heatHtml()}`}
             ${trash.length ? `<details class="fc-trash"><summary>Baralhos antigos na lixeira (${trash.length})</summary>${trash.map(entry => `<div><span>${esc(entry.deck?.name || 'Baralho')} · ${plural(box().cards.filter(card => card.deckId === entry.deck?.id).length, 'cartão', 'cartões')}</span><button type="button" class="qs-link" data-fc="restore" data-id="${esc(entry.deck?.id)}">Recuperar</button></div>`).join('')}</details>` : ''}`;
         B.hydrate(root);
         updateDashboard(q);
@@ -259,7 +304,7 @@
         node.className = 'fc-drawer'; node.setAttribute('role', 'dialog'); node.setAttribute('aria-modal', 'false'); node.setAttribute('aria-labelledby', 'fcDrawerTitle');
         node.innerHTML = `<header><h2 id="fcDrawerTitle">${editing ? 'Editar cartão' : 'Novo cartão'}</h2><button type="button" class="qg-round" data-x aria-label="Fechar">${B.ph('x')}</button></header>
             ${label ? `<p class="fc-from">${esc(label)}</p>` : ''}
-            ${editing ? '' : `<div class="fc-types" role="tablist" aria-label="Tipo de cartão">${TYPES.map(([id, name]) => `<button type="button" role="tab" class="qg-pill" data-type="${id}" aria-selected="${id === kind}">${name}</button>`).join('')}</div>`}
+            ${editing ? '' : `<div class="fc-kinds" role="tablist" aria-label="Tipo de cartão">${TYPES.map(([id, name]) => `<button type="button" role="tab" class="qg-pill" data-type="${id}" aria-selected="${id === kind}">${name}</button>`).join('')}</div>`}
             <label>Baralho<select class="qg-input" data-deck>${deckOptions(target)}</select></label>
             <div class="fc-fields" data-fields></div>
             <div class="fc-preview" data-preview hidden></div>
@@ -541,14 +586,16 @@
     let manageState = null;
     function manage({ deckId = '', stubbornOnly = false } = {}) {
         const all = core.decks(appData), deck = all.find(item => item.id === deckId);
-        const node = UI.modal('fcManage', stubbornOnly ? 'Cartões teimosos' : deck ? DECK_LABEL(deck) : 'Cartões', `<div class="fc-manage">
-            <div class="fc-tools"><label class="fc-search">${B.ph('magnifying-glass')}<input class="qg-input" type="search" data-q placeholder="Buscar na frente ou no verso" aria-label="Buscar cartões"></label>
+        const global = !deck && !stubbornOnly;
+        const node = UI.modal('fcManage', stubbornOnly ? 'Cartões teimosos' : deck ? DECK_LABEL(deck) : 'Gerenciar cartões', `<div class="fc-manage">
+            <div class="fc-tools"><label class="fc-search">${B.ph('magnifying-glass')}<input class="qg-input" type="search" data-q placeholder="Buscar na frente ou no verso" aria-label="Buscar cartões"></label><label class="fc-archtoggle"><input type="checkbox" data-arch> Arquivados</label>
             ${stubbornOnly ? '' : `<button type="button" class="qg-btn light" data-m="add">${B.ph('plus')} Cartão</button>${deck && !deck.free ? `<button type="button" class="qg-btn light" data-m="ai">${B.ph('sparkle')} Criar com IA</button>` : ''}`}</div>
-            <div class="fc-bulk" hidden><b data-count></b><select class="qg-input" data-move aria-label="Mover para">${`<option value="">Mover para…</option>${deckOptions('')}`}</select><button type="button" class="qg-btn light" data-m="move">Mover</button><button type="button" class="qg-btn light fc-danger" data-m="delete">${B.ph('trash')} Excluir</button></div>
+            <div class="fc-bulk" hidden><b data-count></b><select class="qg-input" data-move aria-label="Mover para">${`<option value="">Mover para…</option>${deckOptions('')}`}</select><button type="button" class="qg-btn light" data-m="move">Mover</button><button type="button" class="qg-btn light" data-m="archive" data-arch-btn>Arquivar</button><button type="button" class="qg-btn light fc-danger" data-m="delete">${B.ph('trash')} Excluir</button></div>
             <div class="fc-rows" data-rows></div></div>`, '<button type="button" class="qg-btn" data-close>Fechar</button>', true);
-        manageState = { node, deckId, stubbornOnly, selected: new Set() };
+        manageState = { node, deckId, stubbornOnly, global, archived: false, selected: new Set() };
         node.addEventListener('king-close', () => { manageState = null; if (isOpen()) render(); });
         node.querySelector('[data-q]').addEventListener('input', drawManage);
+        node.querySelector('[data-arch]').addEventListener('change', event => { manageState.archived = event.target.checked; manageState.selected.clear(); node.querySelector('[data-arch-btn]').textContent = event.target.checked ? 'Desarquivar' : 'Arquivar'; drawManage(); });
         node.addEventListener('change', event => {
             const check = event.target.closest('[data-pick]');
             if (check) { check.checked ? manageState.selected.add(check.dataset.pick) : manageState.selected.delete(check.dataset.pick); bulkBar(); }
@@ -563,15 +610,17 @@
             if (action === 'remove') removeCards([id]);
             if (action === 'delete') removeCards([...manageState.selected]);
             if (action === 'move') moveCards([...manageState.selected], node.querySelector('[data-move]').value);
+            if (action === 'archive') archive([...manageState.selected], !manageState.archived);
         });
         drawManage();
     }
     function cardsFor(state) {
         const list = core.decks(appData), query = core.key(state.node.querySelector('[data-q]').value);
         return box().cards.filter(card => {
-            const deck = core.deckOf(appData, card, list);
+            if (state.archived !== !!card.archived) return false;
+            const deck = card.archived ? list.find(item => item.id === card.deckId) || list.at(-1) : core.deckOf(appData, card, list);
             if (!deck) return false;
-            if (state.stubbornOnly ? !core.stubborn(box().states[card.id]) : deck.id !== state.deckId) return false;
+            if (state.stubbornOnly ? !core.stubborn(box().states[card.id]) : !state.global && deck.id !== state.deckId) return false;
             return !query || core.key(`${card.front} ${card.back}`).includes(query);
         });
     }
@@ -585,7 +634,7 @@
         const state = manageState; if (!state) return;
         const cards = cardsFor(state);
         for (const id of [...state.selected]) if (!cards.some(card => card.id === id)) state.selected.delete(id);
-        state.node.querySelector('[data-rows]').innerHTML = cards.length ? `<label class="fc-all"><input type="checkbox" data-all> Selecionar todos (${cards.length})</label>${cards.map(card => `<div class="fc-row" data-card="${esc(card.id)}"><input type="checkbox" data-pick="${esc(card.id)}" aria-label="Selecionar cartão"${state.selected.has(card.id) ? ' checked' : ''}><div><b>${esc(card.front)}</b><p>${esc(card.back)}</p><small class="qg-muted">${esc(status(card))}${card.fromError ? ' · veio do erro' : card.sourceLabel && card.sourceLabel !== 'Criado por você' ? ` · ${esc(card.sourceLabel)}` : ''}${card.oldDeck ? ` · antes em “${esc(card.oldDeck)}”` : ''}</small></div><div class="fc-row-actions"><button type="button" class="qs-link" data-m="edit">Editar</button><button type="button" class="qs-link fc-danger" data-m="remove">Excluir</button></div></div>`).join('')}` : '<p class="qg-muted">Nenhum cartão aqui.</p>';
+        state.node.querySelector('[data-rows]').innerHTML = cards.length ? `<label class="fc-all"><input type="checkbox" data-all> Selecionar todos (${cards.length})</label>${cards.map(card => `<div class="fc-row" data-card="${esc(card.id)}"><input type="checkbox" data-pick="${esc(card.id)}" aria-label="Selecionar cartão"${state.selected.has(card.id) ? ' checked' : ''}><div><b>${esc(card.front)}</b><p>${esc(card.back)}</p><small class="qg-muted">${state.global || state.archived ? `${esc(DECK_LABEL(deckOfCard(card) || core.decks(appData).find(item => item.id === card.deckId) || core.decks(appData).at(-1)))} · ` : ''}${card.archived ? 'Arquivado' : esc(status(card))}${card.fromError ? ' · veio do erro' : card.sourceLabel && card.sourceLabel !== 'Criado por você' ? ` · ${esc(card.sourceLabel)}` : ''}${card.oldDeck ? ` · antes em “${esc(card.oldDeck)}”` : ''}</small></div><div class="fc-row-actions"><button type="button" class="qs-link" data-m="edit">Editar</button><button type="button" class="qs-link fc-danger" data-m="remove">Excluir</button></div></div>`).join('')}` : '<p class="qg-muted">Nenhum cartão aqui.</p>';
         B.hydrate(state.node);
         bulkBar();
     }
@@ -602,6 +651,14 @@
         if (!persist()) { appData.flashcards = before; return; }
         mostrarDesfazer(ids.length === 1 ? 'Cartão excluído.' : `${ids.length} cartões excluídos.`, () => { appData.flashcards = before; persist(); afterChange(); });
         afterChange();
+    }
+    function archive(ids, flag) {
+        if (!ids.length) return;
+        const before = structuredClone(box()), n = core.archiveCards(appData, ids, flag);
+        if (!n) return;
+        if (!persist()) { appData.flashcards = before; return; }
+        mostrarDesfazer(flag ? `${plural(n, 'cartão arquivado', 'cartões arquivados')}. Ficam guardados em Gerenciar › Arquivados.` : `${plural(n, 'cartão voltou', 'cartões voltaram')} para a revisão.`, () => { appData.flashcards = before; persist(); afterChange(); });
+        manageState?.selected.clear(); afterChange();
     }
     function moveCards(ids, deckId) {
         if (!ids.length || !deckId) return showToast('Escolha para onde mover.', true);
@@ -692,7 +749,161 @@
 
     /* ---------- revisão em tela cheia ---------- */
     let run = null;
-    function study({ deckIds = null, ids = null, title = 'Flashcards' } = {}) {
+    /* ---------- modo áudio: lê o cartão em pt-BR; "mãos livres" vira sozinho (5 s) e não dá nota ---------- */
+    const ptVoice = () => { const all = window.speechSynthesis?.getVoices?.() || []; return all.find(v => /^pt[-_]br/i.test(v.lang)) || all.find(v => /^pt/i.test(v.lang)) || null; };
+    try { window.speechSynthesis?.addEventListener?.('voiceschanged', ptVoice); } catch { /* sem voz */ }
+    function say(text, done) {
+        const synth = window.speechSynthesis;
+        let called = false;
+        const once = () => { if (called) return; called = true; clearTimeout(guard); done?.(); };
+        // Alguns aparelhos não avisam o fim da fala: um tempo-limite garante que a revisão continue.
+        const guard = setTimeout(once, Math.max(2500, String(text).split(/\s+/).length * 520) + 2500);
+        if (!synth || !window.SpeechSynthesisUtterance || !text) return once();
+        synth.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'pt-BR'; const voice = ptVoice(); if (voice) u.voice = voice;
+        u.rate = 1; u.onend = once; u.onerror = once;
+        synth.speak(u);
+    }
+    function sideText(card, back) {
+        if (back) return core.speakable(card.back);
+        return core.speakable(card.front) + (core.typeOf(card) === 'tf' ? '. Verdadeiro ou falso?' : '');
+    }
+    function stopAudio(r = run) {
+        if (!r) return;
+        clearTimeout(r.audioTimer); r.audioTimer = 0; r.spoken = '';
+        try { window.speechSynthesis?.cancel(); } catch { /* nada */ }
+    }
+    function speakStep() {
+        const r = run; if (!r?.audio || r.paused || r.index >= r.ids.length) return;
+        const card = findCard(r.ids[r.index]); if (!card) return;
+        const step = `${r.index}:${r.flipped}`;
+        if (r.spoken === step) return;
+        r.spoken = step;
+        say(sideText(card, r.flipped), () => {
+            if (run !== r || r.paused || r.spoken !== step || r.audio !== 'free') return;
+            r.audioTimer = setTimeout(() => {
+                if (run !== r || r.paused || r.spoken !== step) return;
+                if (!r.flipped) flip();
+                else { r.results.push({ id: card.id, rating: 'listen' }); r.index++; r.flipped = false; draw(); }
+            }, r.flipped ? 1500 : 5000);
+        });
+    }
+    function audio({ handsFree = false } = {}) {
+        if (!migrated()) return;
+        if (!window.speechSynthesis) return showToast('Este navegador não consegue ler em voz alta.', true);
+        syncHighlights({ quiet: true });
+        const ids = core.queue(appData).items.map(row => row.card).filter(core.audible).map(card => card.id);
+        if (!ids.length) return showToast('Nenhum cartão para ouvir agora (cartões de imagem ficam de fora).');
+        study({ ids, title: handsFree ? 'Áudio · mãos livres' : 'Áudio', audio: handsFree ? 'free' : 'graded' });
+    }
+    const audioBar = r => r.audio === 'free'
+        ? `<button type="button" class="qg-btn light" data-fc="audio-pause">${B.ph(r.paused ? 'play' : 'pause')} ${r.paused ? 'Continuar' : 'Pausar'}</button><button type="button" class="qg-btn light" data-fc="audio-repeat">${B.ph('arrows-clockwise')} Repetir</button>`
+        : '';
+
+    /* ---------- Desafio relâmpago: 60 s, só cartões já vistos, V/F e lacunas curtas. Não mexe no FSRS. ---------- */
+    let game = null;
+    function challenge({ subjectId = '' } = {}) {
+        if (!migrated()) return;
+        closeGame();
+        const node = document.createElement('div');
+        node.className = 'qs-screen fc-screen fc-game'; node.setAttribute('role', 'dialog'); node.setAttribute('aria-modal', 'true'); node.setAttribute('aria-label', 'Desafio relâmpago');
+        document.body.append(node);
+        document.documentElement.classList.add('tr-open');
+        game = { node, subjectId: String(subjectId || ''), focus: document.activeElement, phase: 'start', items: [], i: 0, right: 0, wrong: 0, endAt: 0, timer: 0, lock: false };
+        node.addEventListener('click', onGameClick);
+        document.addEventListener('keydown', onGameKey);
+        drawGame();
+    }
+    function closeGame() {
+        if (!game) return;
+        clearTimeout(game.timer);
+        document.removeEventListener('keydown', onGameKey);
+        game.node.remove();
+        const focus = game.focus; game = null;
+        if (!run) document.documentElement.classList.remove('tr-open');
+        focus?.focus?.();
+        if (isOpen()) render();
+    }
+    function gameSubjects() {
+        const rows = core.challengeItems(appData);
+        return appData.cycleItems.map(subject => ({ subject, n: rows.filter(item => String(item.subjectId) === String(subject.id)).length })).filter(row => row.n);
+    }
+    function drawGame() {
+        const g = game; if (!g) return;
+        const head = `<header class="qs-top fc-top"><button type="button" class="qg-round" data-g="quit" aria-label="Sair">${B.ph('x')}</button>`;
+        if (g.phase === 'start') {
+            const all = core.challengeItems(appData), subs = gameSubjects(), pool = g.subjectId ? all.filter(item => String(item.subjectId) === g.subjectId) : all;
+            g.node.innerHTML = `${head}<b class="fc-game-title">${B.ph('lightning')} Desafio relâmpago</b><span></span></header>
+                <div class="fc-end fc-game-start"><h1>60 segundos</h1><p class="qg-muted">Responda o máximo que conseguir: verdadeiro ou falso e lacunas curtas, só de cartões que você já revisou. Não muda a agenda dos seus cartões.</p>
+                <div class="fc-kinds" role="radiogroup" aria-label="Matéria"><button type="button" class="qg-pill" data-g="pick" data-s="" aria-pressed="${!g.subjectId}">Todas (${all.length})</button>${subs.map(row => `<button type="button" class="qg-pill" data-g="pick" data-s="${esc(row.subject.id)}" aria-pressed="${g.subjectId === String(row.subject.id)}">${esc(row.subject.subject)} (${row.n})</button>`).join('')}</div>
+                <p class="fc-record">${B.ph('trophy')} Recorde ${g.subjectId ? 'nesta matéria' : 'geral'}: <b class="qg-n">${core.challengeBest(appData, g.subjectId)}</b></p>
+                ${pool.length >= 3 ? `<button type="button" class="qg-btn fc-big" data-g="go">${B.ph('play')} Começar</button>` : `<p class="fc-warn">Faltam cartões: são precisos pelo menos 3 já revisados de V ou F ou lacunas curtas${g.subjectId ? ' nesta matéria' : ''}. Revise alguns e volte.</p>`}</div>`;
+        } else if (g.phase === 'play') {
+            const item = g.items[g.i % g.items.length], card = findCard(item.cardId), deck = card && deckOfCard(card), subject = subjectById(deck?.subjectId);
+            g.node.innerHTML = `${head}<div class="fc-bar fc-clock" aria-hidden="true"><i data-clock></i></div><b class="qg-n" aria-live="polite">${g.right} ${B.ph('check')}</b></header>
+                <div class="fc-stage" ${colorOf(subject)}><div class="fc-qcard" data-q><small>${esc(subject?.subject || 'Baralho livre')}</small><p>${rich(item.prompt)}</p></div></div>
+                <footer class="qs-foot fc-foot fc-answers">${item.kind === 'tf'
+                    ? `<button type="button" class="qg-btn fc-no" data-g="tf" data-v="0">Falso <kbd>F</kbd></button><button type="button" class="qg-btn fc-yes" data-g="tf" data-v="1">Verdadeiro <kbd>V</kbd></button>`
+                    : item.options.map((option, i) => `<button type="button" class="qg-btn light" data-g="opt" data-v="${esc(option)}">${rich(option)} <kbd>${i + 1}</kbd></button>`).join('')}</footer>`;
+            const clock = g.node.querySelector('[data-clock]'), left = Math.max(0, g.endAt - Date.now());
+            clock.style.transform = `scaleX(${left / (core.CHALLENGE_SECONDS * 1000)})`;
+            if (!reduced()) { void clock.offsetWidth; clock.style.transition = `transform ${left}ms linear`; clock.style.transform = 'scaleX(0)'; }
+        } else {
+            const r = g.result;
+            g.node.innerHTML = `${head}<span></span><span></span></header>
+                <div class="fc-end"><h1>${r.record ? 'Novo recorde!' : 'Tempo!'}</h1>
+                <div class="fc-facts"><div>${B.ph('check-circle')}<b class="qg-n">${g.right}</b><span>acertos</span></div><div>${B.ph('x-circle')}<b class="qg-n">${g.wrong}</b><span>erros</span></div><div>${B.ph('trophy')}<b class="qg-n">${r.best}</b><span>recorde</span></div></div>
+                <p class="fc-xp">+${r.xp} XP · conta para o Foguinho</p>
+                <div class="qg-row fc-end-actions"><button type="button" class="qg-btn light" data-g="again">${B.ph('arrows-clockwise')} Jogar de novo</button><button type="button" class="qg-btn" data-g="quit">Concluir</button></div></div>`;
+            if (r.record && g.right) B.celebrate?.();
+        }
+        B.hydrate(g.node);
+    }
+    function startGame() {
+        const g = game; if (!g) return;
+        const all = core.challengeItems(appData);
+        g.items = g.subjectId ? all.filter(item => String(item.subjectId) === g.subjectId) : all;
+        if (g.items.length < 3) return drawGame();
+        Object.assign(g, { phase: 'play', i: 0, right: 0, wrong: 0, endAt: Date.now() + core.CHALLENGE_SECONDS * 1000, lock: false });
+        clearTimeout(g.timer); g.timer = setTimeout(endGame, core.CHALLENGE_SECONDS * 1000);
+        drawGame();
+    }
+    function answerGame(ok) {
+        const g = game; if (!g || g.phase !== 'play' || g.lock) return;
+        g.lock = true;
+        if (ok) g.right++; else g.wrong++;
+        g.node.querySelector('[data-q]')?.classList.add(ok ? 'ok' : 'bad');
+        setTimeout(() => { if (game !== g || g.phase !== 'play') return; g.i++; if (g.i % g.items.length === 0) g.items = core.challengeItems(appData).filter(item => !g.subjectId || String(item.subjectId) === g.subjectId); g.lock = false; drawGame(); }, reduced() ? 120 : 320);
+    }
+    function endGame() {
+        const g = game; if (!g || g.phase !== 'play') return;
+        const before = structuredClone(box());
+        g.result = core.saveChallenge(appData, { subjectId: g.subjectId, right: g.right, wrong: g.wrong });
+        if (!persist()) { appData.flashcards = before; g.result = { record: false, best: core.challengeBest(appData, g.subjectId), xp: 0 }; }
+        g.phase = 'end';
+        drawGame();
+        refreshOthers();
+        try { window.atualizarIndicadoresNavegacao?.(); window.KingProgress?.refresh?.(); } catch { /* indicadores voltam depois */ }
+    }
+    function onGameClick(event) {
+        const b = event.target.closest('[data-g]'), g = game; if (!b || !g) return;
+        const a = b.dataset.g, item = g.items[g.i % (g.items.length || 1)];
+        if (a === 'quit') { if (g.phase === 'play' && !confirm('Sair do desafio? Esta rodada não vai contar.')) return; closeGame(); }
+        if (a === 'pick') { g.subjectId = b.dataset.s; drawGame(); }
+        if (a === 'go' || a === 'again') startGame();
+        if (a === 'tf') answerGame((b.dataset.v === '1') === item.truth);
+        if (a === 'opt') answerGame(core.key(b.dataset.v) === core.key(item.answer));
+    }
+    function onGameKey(event) {
+        const g = game; if (!g) return;
+        if (event.key === 'Escape') { event.preventDefault(); g.phase === 'play' ? onGameClick({ target: g.node.querySelector('[data-g="quit"]') }) : closeGame(); return; }
+        if (g.phase !== 'play') return;
+        const item = g.items[g.i % g.items.length];
+        if (item.kind === 'tf' && /^[vf]$/i.test(event.key)) { event.preventDefault(); answerGame((event.key.toLowerCase() === 'v') === item.truth); }
+        if (item.kind === 'cloze' && /^[1-3]$/.test(event.key)) { event.preventDefault(); answerGame(core.key(item.options[Number(event.key) - 1]) === core.key(item.answer)); }
+    }
+    function study({ deckIds = null, ids = null, title = 'Flashcards', audio = '' } = {}) {
         if (!migrated()) return showToast('Os flashcards ainda estão sendo preparados.', true);
         if (!ids) syncHighlights({ quiet: true });
         const list = ids || core.queue(appData, { deckIds }).items.map(row => row.card.id);
@@ -702,13 +913,14 @@
         node.className = 'qs-screen fc-screen'; node.setAttribute('role', 'dialog'); node.setAttribute('aria-modal', 'true'); node.setAttribute('aria-label', title);
         document.body.append(node);
         document.documentElement.classList.add('tr-open');
-        run = { node, ids: [...list], index: 0, title, startedAt: Date.now(), focus: document.activeElement, history: [], results: [], missed: new Map(), flipped: false, writing: false, ink: '', busy: false };
+        run = { node, ids: [...list], index: 0, title, startedAt: Date.now(), focus: document.activeElement, history: [], results: [], missed: new Map(), flipped: false, writing: false, ink: '', busy: false, audio, paused: false, spoken: '', audioTimer: 0 };
         node.addEventListener('click', onClick);
         document.addEventListener('keydown', onKey);
         draw();
     }
     function close() {
         if (!run) return;
+        stopAudio(run);
         const { node, focus } = run;
         document.removeEventListener('keydown', onKey);
         node.remove(); run = null;
@@ -730,14 +942,16 @@
                     <div class="fc-face fc-back"><small>Resposta</small><div class="fc-answer${r.ink ? ' with-ink' : ''}">${faceBody(card, 'back')}${r.ink ? `<figure><img src="${r.ink}" alt="O que você escreveu"><figcaption>Sua resposta</figcaption></figure>` : ''}</div></div>
                     <i class="fc-tint ok" aria-hidden="true"></i><i class="fc-tint bad" aria-hidden="true"></i>
                 </div></div>
+                ${r.flipped && !stubborn && deck.topicId && window.KingCadernos ? `<button type="button" class="qs-link fc-opencad" data-fc="caderno">${B.ph('books')} Abrir no caderno</button>` : ''}
                 ${stubborn ? `<div class="fc-stubacts"><button type="button" class="qs-link fc-rewrite" data-fc="rewrite">${B.ph('pencil-simple')} Reescrever este cartão</button>${deck.topicId && window.KingCadernos ? `<button type="button" class="qs-link" data-fc="caderno">${B.ph('books')} Abrir o caderno do assunto</button>` : ''}</div>` : ''}
                 ${r.writing && !r.flipped ? `<div class="fc-ink"><canvas data-ink aria-label="Área para escrever a resposta com a caneta ou o dedo"></canvas><button type="button" class="qs-link" data-fc="ink-clear">Apagar</button></div>` : ''}
             </div>
-            <footer class="qs-foot fc-foot">${r.flipped
+            <footer class="qs-foot fc-foot">${r.audio === 'free' ? audioBar(r) : r.flipped
                 ? `<button type="button" class="qg-btn fc-no" data-fc="again">Errei <kbd>1</kbd></button><button type="button" class="qg-btn fc-yes" data-hold>Acertei <kbd>2</kbd><small>segure para Fácil</small><i aria-hidden="true"></i></button>`
                 : core.typeOf(card) === 'tf' ? `<button type="button" class="qg-btn fc-no" data-fc="tf-no">Falso <kbd>F</kbd></button><button type="button" class="qg-btn fc-yes" data-fc="tf-yes">Verdadeiro <kbd>V</kbd></button>` : `${r.writing ? '' : `<button type="button" class="qg-btn light" data-fc="write">${B.ph('pencil-line')} Responder escrevendo</button>`}<button type="button" class="qg-btn" data-fc="flip">Virar <kbd>espaço</kbd></button>`}</footer>`;
         B.hydrate(r.node);
         bindDrag(); bindHold(); if (r.writing && !r.flipped) bindInk();
+        if (r.audio) speakStep();
         r.node.querySelector('[data-card-face]')?.focus({ preventScroll: true });
     }
     /* V ou F: a escolha vira o cartão e mostra se acertou; a nota continua sua (Errei/Acertei). */
@@ -857,10 +1071,11 @@
         canvas.addEventListener('pointerup', stop); canvas.addEventListener('pointercancel', stop);
     }
     function finish() {
-        const r = run, seconds = Math.round((Date.now() - r.startedAt) / 1000), right = r.results.filter(item => item.rating !== 'again').length, total = r.results.length;
+        const r = run, seconds = Math.round((Date.now() - r.startedAt) / 1000), graded = r.results.filter(item => item.rating !== 'listen'), right = graded.filter(item => item.rating !== 'again').length, total = graded.length, listened = r.results.length - total;
+        stopAudio(r);
         const worst = [...r.missed].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => ({ card: findCard(id), n })).filter(item => item.card);
         r.node.innerHTML = `<header class="qs-top fc-top"><button type="button" class="qg-round" data-fc="quit" aria-label="Fechar">${B.ph('x')}</button><div class="fc-bar" aria-hidden="true"><i style="transform:scaleX(1)"></i></div></header>
-            <div class="fc-end"><h1>${total ? 'Sessão feita' : 'Nada revisado desta vez'}</h1>
+            <div class="fc-end"><h1>${listened && !total ? `${plural(listened, 'cartão ouvido', 'cartões ouvidos')}` : total ? 'Sessão feita' : 'Nada revisado desta vez'}</h1>${listened && !total ? '<p class="qg-muted">No modo mãos livres nada muda na agenda dos cartões.</p>' : ''}
             <div class="fc-facts"><div>${B.ph('clock')}<b class="qg-n">${UI.hm(seconds)}</b><span>de revisão</span></div><div>${B.ph('check-circle')}<b class="qg-n">${right}/${total}</b><span>acertos</span></div><div>${B.ph('warning')}<b class="qg-n">${r.missed.size}</b><span>${r.missed.size === 1 ? 'cartão errado' : 'cartões errados'}</span></div></div>
             ${worst.length ? `<h2>Mais errados</h2><ol class="fc-worst">${worst.map(item => `<li><b>${esc(item.card.front)}</b><span>${esc(item.card.back)}</span></li>`).join('')}</ol>` : ''}
             <div class="qg-row fc-end-actions">${r.missed.size ? `<button type="button" class="qg-btn light" data-fc="again-missed">${B.ph('arrows-clockwise')} Revisar os errados de novo</button>` : ''}<button type="button" class="qg-btn" data-fc="quit">Concluir</button></div></div>`;
@@ -873,6 +1088,8 @@
         const action = button.dataset.fc;
         if (action === 'quit') close();
         if (action === 'flip') flip();
+        if (action === 'audio-pause') { r.paused = !r.paused; if (r.paused) stopAudio(r); else r.spoken = ''; draw(); }
+        if (action === 'audio-repeat') { stopAudio(r); r.paused = false; draw(); }
         if (action === 'tf-yes' || action === 'tf-no') answerTf(action === 'tf-yes');
         if (action === 'again') grade('again');
         if (action === 'undo-last') undoLast();
@@ -888,6 +1105,7 @@
         const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
         if (event.key === 'Escape') { event.preventDefault(); close(); return; }
         if (typing || !r.node.querySelector('[data-card-face]')) return;
+        if (r.audio === 'free') { if (event.key === ' ') { event.preventDefault(); onClick({ target: r.node.querySelector('[data-fc="audio-pause"]') }); } return; }
         if ((event.key === 'z' && (event.ctrlKey || event.metaKey)) || event.key === 'u') { event.preventDefault(); undoLast(); return; }
         if (event.key === ' ' || (event.key === 'Enter' && event.target.matches('[data-card-face], body'))) { event.preventDefault(); flip(); return; }
         if (!r.flipped && /^[vf]$/i.test(event.key) && core.typeOf(findCard(r.ids[r.index])) === 'tf') { event.preventDefault(); answerTf(event.key.toLowerCase() === 'v'); return; }
@@ -902,7 +1120,15 @@
         if (!button) return;
         const action = button.dataset.fc, deckId = button.closest('[data-deck]')?.dataset.deck;
         if (action === 'study') study();
+        if (action === 'audio') audio();
+        if (action === 'audio-free') audio({ handsFree: true });
+        if (action === 'challenge') challenge();
         if (action === 'study-deck') study({ deckIds: [deckId] });
+        if (action === 'study-subject') study({ deckIds: subjectDeckIds(button.dataset.subject), title: 'Flashcards' });
+        if (action === 'open-subject') { openSubject = button.dataset.subject; if (openSubject !== core.FREE) expanded.add(openSubject); render(); root.scrollIntoView?.({ block: 'start' }); }
+        if (action === 'close-subject') { openSubject = ''; render(); }
+        if (action === 'heat') heatDetail(deckId);
+        if (action === 'manage-all') manage({});
         if (action === 'manage') manage({ deckId });
         if (action === 'stubborn') manage({ stubbornOnly: true });
         if (action === 'add') openDrawer({ deckId: deckId || '' });
@@ -915,6 +1141,6 @@
         if (action === 'expand') { const id = button.dataset.subject; expanded.has(id) ? expanded.delete(id) : expanded.add(id); render(); }
     });
     window.addEventListener('king-master-auth-ready', () => setTimeout(migrateNow, 4000));
-    window.KingFlashcards = { render, updateDashboard, syncHighlights, fromNotebook, study, create: openDrawer, manage, fromError, fromStudy, suggest, syncErrors, migrate: migrateNow, undo: undoMigration, settings };
+    window.KingFlashcards = { render, updateDashboard, syncHighlights, fromNotebook, study, audio, challenge, create: openDrawer, manage, fromError, fromStudy, suggest, syncErrors, migrate: migrateNow, undo: undoMigration, settings };
     if (isOpen()) render(); else updateDashboard();
 })();

@@ -1091,7 +1091,10 @@ reconciliarHistoricoComMateriasAtuais();
 recalcularTotaisEstudo();
 
 function obterDiasDeEstudo() {
-    return new Set(appData.historyItems.filter(item => (item.tempoSegundos || 0) > 0).map(dataHistoricoISO).filter(Boolean));
+    const dias = new Set(appData.historyItems.filter(item => (item.tempoSegundos || 0) > 0).map(dataHistoricoISO).filter(Boolean));
+    // Desafio relâmpago dos Flashcards também acende o Foguinho.
+    for (const dia of globalThis.KingFlashcardsCore?.challengeDays?.(appData) || []) dias.add(dia);
+    return dias;
 }
 
 function calcularSequenciaAtual() {

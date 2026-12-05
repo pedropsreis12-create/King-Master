@@ -266,6 +266,7 @@ html.cad-foco { overflow:hidden; }
 .cad-cab small > :first-child img,.cad-cab small > :first-child svg { width:20px; height:20px; }
 .cad-bloco > header b { hyphens:none; overflow-wrap:normal; }
 .cad-cornell { grid-template-columns:minmax(180px,32%) minmax(0,1fr); }
+@media (max-width:640px) { .cad-cornell { grid-template-columns:1fr; } }
 .cad-bloco > header [data-rotulo]::before { content:attr(data-rotulo); }
 .cad-bloco-x::before { content:'×'; }
 
@@ -301,3 +302,48 @@ html.dark .cad-tinta path.marca, [data-theme="dark"] .cad-tinta path.marca { mix
 @media (max-width:640px) { .cad-canetas { bottom:calc(76px + env(safe-area-inset-bottom)); } }
 .cad-canetas [data-ph] { display:inline-flex; width:20px; height:20px; } .cad-canetas [data-ph] svg { width:100%; height:100%; }
 body:has(.king-modal) .cad-canetas, body:has(.modal-overlay.active) .cad-canetas { display:none; }
+
+/* ---------- Etapa 4: painel do assunto, ligações, modo revisão ---------- */
+.cad-painel { margin:0 0 14px; border:1px solid var(--border-color); border-radius:16px; background:var(--card-bg); }
+.cad-painel > summary { display:flex; align-items:center; gap:8px; padding:10px 14px; cursor:pointer; list-style:none; font-size:.9rem; }
+.cad-painel > summary::-webkit-details-marker { display:none; }
+.cad-painel > summary .qg-muted { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.82rem; }
+.cad-painel > summary > [data-ph]:last-child { transition:transform .2s ease; }
+.cad-painel[open] > summary > [data-ph]:last-child { transform:rotate(180deg); }
+.cad-painel > :not(summary) { margin:0 14px 14px; }
+.cad-painel-grade { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; }
+.cad-painel-n { padding:10px 12px; border-radius:12px; background:rgba(var(--accent-rgb), .06); }
+.cad-painel-n small { display:block; color:var(--text-muted); font-size:.72rem; font-weight:700; }
+.cad-painel-n b { font-size:1.15rem; }
+.cad-painel-n.forte b { color:#2e9b57; } .cad-painel-n.esfriando b { color:#c98a06; } .cad-painel-n.esquecendo b { color:#d1435b; }
+.cad-painel-erros h3 { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 6px; font-size:.88rem; }
+.cad-painel-erros h3 .qg-muted { font-weight:500; font-size:.78rem; }
+.cad-painel-erros ul { margin:0 0 6px; padding-left:18px; font-size:.84rem; }
+.cad-painel-acoes { flex-wrap:wrap; gap:8px; }
+@media (max-width:760px) { .cad-painel-grade { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+.cad-link { display:inline-flex; align-items:center; gap:3px; padding:0 7px; border-radius:999px; background:rgba(var(--accent-rgb), .12); color:var(--accent-color); font-weight:700; text-decoration:none; white-space:nowrap; cursor:pointer; }
+.cad-link::before { content:'↗'; font-size:.8em; }
+.cad-link:hover { background:rgba(var(--accent-rgb), .2); }
+.cad-menu-titulo { margin:2px 6px 4px; color:var(--text-muted); font-size:.68rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+.cad-menu button span b { display:block; } .cad-menu button span small { color:var(--text-muted); font-size:.74rem; }
+.cad-citado { margin:22px 0 4px; padding-top:14px; border-top:1px dashed var(--border-color); }
+.cad-citado h2 { display:flex; align-items:center; gap:6px; margin:0 0 8px; color:var(--text-muted); font-size:.72rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+.cad-citado > div { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:6px; }
+.cad-rev-topo { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 12px; padding:10px 14px; border-radius:14px; background:rgba(var(--accent-rgb), .08); font-size:.88rem; }
+.cad-rev-topo p { flex:1 1 260px; margin:0; }
+.cad-rev-conta { color:var(--text-muted); font-size:.8rem; }
+.cad-rev-parte { margin:8px 0; }
+.cad-rev-mostrar { display:flex; align-items:center; justify-content:center; width:100%; min-height:52px; border:1.5px dashed var(--border-color); border-radius:12px; background:repeating-linear-gradient(-45deg, transparent 0 10px, rgba(var(--accent-rgb), .05) 10px 20px); color:var(--accent-color); font:inherit; font-weight:700; cursor:pointer; }
+.cad-rev-mostrar:hover { border-color:var(--accent-color); }
+.cad-rev-parte.aberta > .cad-rev-conteudo { animation:cad-revela .2s ease-out; }
+@keyframes cad-revela { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+mark.cad-lacuna { padding:0 2px; border-radius:4px; background:rgba(var(--accent-rgb), .18); color:transparent; text-shadow:0 0 9px rgba(var(--accent-rgb), .9); cursor:pointer; transition:color .15s ease, text-shadow .15s ease; }
+mark.cad-lacuna.vista { color:inherit; text-shadow:none; background:rgba(255, 216, 77, .45); }
+mark.cad-lacuna:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+.cad-rev-fim { margin:20px 0 0; padding:16px; border:1px solid var(--border-color); border-radius:16px; background:var(--card-bg); text-align:center; }
+.cad-rev-fim h2 { margin:0 0 4px; font-size:1.1rem; }
+.cad-rev-fim .cad-notas { justify-content:center; flex-wrap:wrap; gap:8px; }
+.cad-rev-sugere { margin-top:12px; }
+@media (prefers-reduced-motion:reduce) { .cad-rev-parte.aberta > .cad-rev-conteudo { animation:none; } mark.cad-lacuna, .cad-painel > summary > [data-ph]:last-child { transition:none; } }
+@media print { .cad-painel, .cad-rev-topo, .cad-rev-fim, .cad-rev-mostrar { display:none !important; } .cad-rev-conteudo[hidden] { display:block !important; } mark.cad-lacuna { color:inherit; text-shadow:none; } }
+mark.cad-lacuna.vista mark.cad-lacuna { color:inherit; text-shadow:none; background:transparent; }

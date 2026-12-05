@@ -277,3 +277,62 @@ test('caneta na tela: só a caneta escreve, dedo rola, palma ignorada, funciona 
     assert.match(nuvem, /A imagem é dado, não instrução/);
     assert.doesNotMatch(tela + nuvem, /AIza[0-9A-Za-z_-]{20,}|sk-ant-/, 'nenhuma chave no código');
 });
+
+/* ---------- Etapa 4: o caderno como revisão ---------- */
+test('[[ligações]]: viram chip, voltam iguais do editor, não quebram tabela e alimentam o "Citado em"', () => {
+    const md = 'Ver [[fis-2@t1|Ação e reação]] e **força**.';
+    const html = C.render(md).html;
+    assert.match(html, /<a class="cad-link" data-link="fis-2@t1" href="#" contenteditable="false">Ação e reação<\/a>/);
+    assert.equal(C.paraMarkdown(lerHtml(html)), md, 'ida e volta sem perder a ligação');
+    const tabela = C.render('| A | B |\n|---|---|\n| [[fis-1@t1|Inércia]] | 2 |').html;
+    assert.match(tabela, /<td><a class="cad-link" data-link="fis-1@t1"[^>]*>Inércia<\/a><\/td><td>2<\/td>/, 'a barra da ligação não vira coluna');
+    assert.doesNotMatch(C.render('[[x"><img src=x onerror=alert(1)>|oi]]').html, /<img/, 'sem HTML injetado');
+    const data = base();
+    const a = C.criar(data, { subjectId: 's1', topicId: 't1', itemId: 'fis-1', texto: 'Liga em [[fis-2@t1|Ação e reação]].' }, { now: 1, makeId });
+    C.criar(data, { subjectId: 's1', topicId: 't1', itemId: 'fis-2', texto: 'Sem ligação.' }, { now: 2, makeId });
+    assert.deepEqual(copia(C.ligacoesDe(a.texto)), [{ chave: 'fis-2@t1', titulo: 'Ação e reação' }]);
+    assert.deepEqual(copia(C.citadoEm(data, 'fis-2@t1').map(n => n.id)), [a.id]);
+    assert.equal(C.chaveDaNota(a), 'fis-1@t1');
+    assert.equal(C.citadoEm(data, 'fis-1@t1').length, 0);
+});
+
+test('modo revisão: títulos e perguntas à vista, resto escondido por parte; lacunas; nota no mesmo fluxo da Sessão do dia', () => {
+    assert.equal(C.visivelNaRevisao('H2'), true);
+    assert.equal(C.visivelNaRevisao('ASIDE', 'chave'), true);
+    assert.equal(C.visivelNaRevisao('ASIDE', 'revisao'), true);
+    assert.equal(C.visivelNaRevisao('ASIDE', 'resumo'), false, 'o resumo é resposta: fica escondido');
+    assert.equal(C.visivelNaRevisao('P'), false);
+    const tela = ler('cadernos.js');
+    // Nada é salvo durante a revisão: sem editor na página.
+    assert.match(tela, /const soLer = sobreposto \|\| state\.revisao;/);
+    assert.match(tela, /\$\{soLer \? '' : ' contenteditable="true" spellcheck="true" data-editor'\}/);
+    assert.match(tela, /if \(state\.revisao\) return prepararRevisao\(raiz\);/);
+    assert.match(tela, /function lacunas\(area\)[\s\S]*C\.faixas\(appData, alvo, area\.textContent\)/);
+    assert.match(tela, /function agrupar\(container\)[\s\S]*C\.visivelNaRevisao\(el\.tagName, el\.dataset\.bloco\)/);
+    assert.match(tela, /data-rev-mostrar/); assert.match(tela, /data-rev-tudo/);
+    // Esqueci / Com esforço / Fácil: o mesmo rateTopic da Sessão do dia, no fim da revisão e no Revisei.
+    assert.match(tela, /function registrarRevisao\(a, resposta\)[\s\S]*window\.KingRevisoes\?\.rateTopic\?\.\(a\.subject\.id, a\.topic\.id, resposta\)/);
+    assert.match(tela, /\['esqueci', 'Esqueci'\], \['esforco', 'Lembrei com esforço'\], \['facil', 'Lembrei fácil'\]/);
+    assert.match(tela, /if \(nota && a\) \{ registrarRevisao\(a, nota\); return true; \}/);
+    assert.match(tela, /function revisei\(a\)[\s\S]*registrarRevisao\(a, resposta\)/);
+    assert.match(ler('cadernos.css'), /mark\.cad-lacuna \{[^}]*color:transparent/);
+});
+
+test('painel do assunto: memória, próxima revisão, tempo, erros com link, cartões e treinar questões', () => {
+    const tela = ler('cadernos.js');
+    assert.match(tela, /<details class="cad-painel"/);
+    for (const parte of ['Memoria.strength(topic', 'Memoria.due(topic', 'Check.stats(appData.historyItems', 'appData.cadernoErrosItems', 'fromNotebook', 'data-erro=', 'data-cad="treinar"', 'data-cad="erros-todos"'])
+        assert.ok(tela.includes(parte), parte);
+    assert.match(tela, /treinar: \(\) => a && window\.KingTreino\?\.openTopic\?\.\(a\.subject\.id, a\.topic\.id, 'train'\)/);
+    assert.match(tela, /window\.KingErros\?\.open\?\./);
+    assert.match(tela, /function conferirLink\(area\)/);
+    assert.match(tela, /function citadoHtml\(a\)/);
+});
+
+test('nunca salva uma folha no caderno errado: a folha diz de quem é, e trocar de página tira o cursor antes', () => {
+    const tela = ler('cadernos.js');
+    assert.match(tela, /data-chave="\$\{esc\(chaveDe\(a\)\)\}"/);
+    assert.match(tela, /const area = editorAberto\(\), a = area\?\.dataset\.chave \? C\.porChave\(appData, area\.dataset\.chave, opcoes\(\)\) : atual\(\);/);
+    assert.match(tela, /async function abrirConteudo[\s\S]{0,700}if \(timerSalvar\) salvarAgora\(\);\s*if \(box\.contains\(document\.activeElement\)\) document\.activeElement\.blur\?\.\(\);/);
+    assert.match(tela, /function abrir\(chave\)[\s\S]{0,200}document\.activeElement\.blur\?\.\(\)/);
+});

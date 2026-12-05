@@ -143,10 +143,17 @@
     // Imagens aceitas: as do repositório (cadernos/img), as do aluno guardadas na nuvem (nimg:<id>) e data: de imagem.
     const urlImagem = u => /^cadernos\/img\/[\w\-./]+\.(webp|png|jpe?g|svg)$/i.test(u) && !u.includes('..') ? u : /^nimg:[\w-]{4,90}$/.test(u) ? u : /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : '';
     const urlLink = u => /^https:\/\/[^\s"'<>]+$/.test(u) ? u : '';
+    /* [[chave|Título]]: ligação entre cadernos (a chave é a do assunto: item@conteúdo). */
+    const LINK_CADERNO = /\[\[([^|\]\n]{1,120})\|([^\]\n]{1,160})\]\]/g;
+    const ligacoesDe = texto => [...String(texto || '').matchAll(LINK_CADERNO)].map(m => ({ chave: m[1].trim(), titulo: m[2].trim() }));
+    /* Cadernos que citam este (para o "Citado em" no fim da página). */
+    const citadoEm = (data, chaveAlvo) => ensure(data).notas.filter(n => ligacoesDe(n.texto).some(l => l.chave === String(chaveAlvo)));
+    const chaveDaNota = n => `${chave({ topicId: n.topicId, itemId: n.itemId })}@${n.topicId}`;
     function inline(texto) {
         // Fórmulas ficam como estão para o KaTeX ($...$, $$...$$, \(...\)); só o resto vira negrito, itálico e código.
-        const guardados = [];
-        let t = String(texto).replace(/(\$\$[^$]+\$\$|\$[^$\n]+\$|\\\([^]*?\\\))/g, m => { guardados.push(m); return `\u0000${guardados.length - 1}\u0000`; });
+        const guardados = [], ligacoes = [];
+        let t = String(texto).replace(LINK_CADERNO, (_, ch, rot) => { ligacoes.push([ch.trim(), rot.trim()]); return `\u0001${ligacoes.length - 1}\u0001`; });
+        t = t.replace(/(\$\$[^$]+\$\$|\$[^$\n]+\$|\\\([^]*?\\\))/g, m => { guardados.push(m); return `\u0000${guardados.length - 1}\u0000`; });
         t = esc(t);
         t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
         t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, u) => { const url = urlImagem(u.replace(/&amp;/g, '&')); if (!url) return ''; return url.startsWith('nimg:') ? `<img data-nimg="${esc(url.slice(5))}" alt="${alt}">` : `<img src="${esc(url)}" alt="${alt}" loading="lazy">`; });
@@ -154,9 +161,12 @@
         t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/__([^_]+)__/g, '<strong>$1</strong>');
         t = t.replace(/(^|[^*\w])\*([^*\n]+)\*/g, '$1<em>$2</em>').replace(/(^|[^_\w])_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>');
         t = t.replace(/~~([^~]+)~~/g, '<s>$1</s>');
-        return t.replace(/\u0000(\d+)\u0000/g, (_, i) => esc(guardados[Number(i)]));
+        t = t.replace(/\u0000(\d+)\u0000/g, (_, i) => esc(guardados[Number(i)]));
+        // Ligação para outro caderno: chip que não se edita por dentro (apaga inteiro).
+        return t.replace(/\u0001(\d+)\u0001/g, (_, i) => { const [ch, rot] = ligacoes[Number(i)]; return `<a class="cad-link" data-link="${esc(ch)}" href="#" contenteditable="false">${esc(rot)}</a>`; });
     }
-    const celulas = linha => linha.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+    // A barra dentro de [[chave|Título]] não separa célula.
+    const celulas = linha => linha.trim().replace(/^\||\|$/g, '').split(/\|(?![^[]*\]\])/).map(c => c.trim());
     /* Títulos ganham id (para o sumário). Devolve { html, titulos }. */
     function render(md, { prefixo = 'cad' } = {}) {
         const linhas = String(md || '').replace(/\r\n/g, '\n').split('\n'), html = [], titulos = [], ids = {};
@@ -295,6 +305,7 @@
             if (tag === 'HR') return '\n\n---\n\n';
             if (tag === 'UL' || tag === 'OL') return `\n\n${lista(n, 0)}\n`;
             if (tag === 'LI') return `\n- ${emLinha(n).trim()}\n`;
+            if (tag === 'A' && n.getAttribute?.('data-link')) { const t = (n.textContent || '').replace(/[\]|\n]/g, ' ').trim(); return `[[${n.getAttribute('data-link')}|${t || 'caderno'}]]`; }
             if (tag === 'A') { const href = urlLink(n.getAttribute?.('href') || ''); const t = emLinha(n).trim(); return href && t ? `[${t}](${href})` : t; }
             if (tag === 'IMG') {
                 const nimg = n.getAttribute?.('data-nimg'), src = nimg ? `nimg:${nimg}` : urlImagem(n.getAttribute?.('src') || '');
@@ -446,6 +457,9 @@
     function word(titulo, corpoHtml, info = '') {
         return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.45}h1{font-size:20pt}h2{font-size:15pt;margin-top:18pt}h3{font-size:13pt}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4pt 6pt}blockquote{border-left:3pt solid #999;margin-left:0;padding-left:8pt;color:#444}</style></head><body><h1>${esc(titulo)}</h1>${info ? `<p><i>${esc(info)}</i></p>` : ''}${corpoHtml}</body></html>`;
     }
+    /* Modo revisão: ficam à vista os títulos, as Perguntas-chave e as Perguntas de revisão; o resto se revela parte por parte. */
+    const visivelNaRevisao = (tag, bloco = '') => /^H[1-4]$/.test(String(tag).toUpperCase()) || (String(tag).toUpperCase() === 'ASIDE' && ['chave', 'revisao'].includes(bloco));
+
     /* ---------- caneta: traços vetoriais presos ao bloco onde foram desenhados ---------- */
     const CANETA = {
         caneta: ['#1f2937', '#1d5fd1', '#d1435b', '#2e9b57'],
@@ -529,5 +543,6 @@
         destaques, destacar, apagarDestaques, faixas, inicio, anotar, anotacao, urlImagem, inline, render, sumario, lerArquivo, paraMarkdown,
         temTexto, fonteIa, periodo, estudados, word, backup, tamanho, arvore, porChave, trecho, buscar, abriu, recentes,
         FORMATO, DIAS_DESFAZER, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, blocoHtml, papel,
+        LINK_CADERNO, ligacoesDe, citadoEm, chaveDaNota, visivelNaRevisao,
         CANETA, tracos, addTraco, apagarTraco, desfazerTraco, assinatura, blocoDoTraco, caminho, largura };
 });

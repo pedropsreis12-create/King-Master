@@ -10,7 +10,7 @@
     const LETRAS = 'ABCDE';
     const dados = () => C.ensure(appData);
     const hoje = () => dataLocalISO();
-    const state = { sel: '', busca: '', painel: 'lista', abertos: new Set(), msg: '', ocupado: false, sessao: '', foco: false };
+    const state = { sel: '', busca: '', painel: 'lista', abertos: new Set(), msg: '', ocupado: false, sessao: '', foco: false, revisao: false, painelAberto: false };
 
     /* ---------- cadernos em arquivo (cadernos/indice.json) ---------- */
     let indice = null, indiceEm = 0;
@@ -115,7 +115,7 @@
     function barra(a) {
         return `<div class="cad-barra">${contadorCartoes(a)}<div class="cad-papel" role="group" aria-label="Fundo do papel">${PAPEIS.map(([id, nome]) => `<button type="button" data-papel="${id}" aria-pressed="${papelAtual() === id}" title="Papel ${nome.toLowerCase()}"><i class="pp-${id}" aria-hidden="true"></i><span class="sr-only">Papel ${nome.toLowerCase()}</span></button>`).join('')}</div>
             <span class="cad-salvo" data-salvo aria-live="polite">${a.nota ? `${B.ph('check')} Salvo` : 'Escreva para criar'}</span>
-            <div class="qg-row cad-botoes"><button type="button" class="qg-btn light" data-caneta aria-pressed="${caneta.on}" title="Escrever com a caneta (S Pen). O dedo continua rolando.">${B.ph('pencil-simple')} Caneta</button><button type="button" class="qg-btn light cad-so-icone" data-cad="foco" aria-label="Tela cheia" title="Tela cheia">${B.ph(state.foco ? 'x' : 'arrows-out')}</button><button type="button" class="qg-btn" data-cad="revisei">${B.ph('check')} Revisei</button>
+            <div class="qg-row cad-botoes"><button type="button" class="qg-btn light" data-caneta aria-pressed="${caneta.on}" title="Escrever com a caneta (S Pen). O dedo continua rolando.">${B.ph('pencil-simple')} Caneta</button><button type="button" class="qg-btn light cad-so-icone" data-cad="foco" aria-label="Tela cheia" title="Tela cheia">${B.ph(state.foco ? 'x' : 'arrows-out')}</button>${state.revisao ? `<button type="button" class="qg-btn light" data-cad="revisar" aria-pressed="true">${B.ph('eye')} Sair da revisão</button>` : `<button type="button" class="qg-btn light" data-cad="revisar"${a.nota || a.arquivo ? '' : ' disabled title="Escreva o caderno primeiro"'}>${B.ph('eye-slash')} Modo revisão</button>`}<button type="button" class="qg-btn" data-cad="revisei">${B.ph('check')} Revisei</button>
             <details class="cad-mais"><summary class="qg-btn light">Mais ${B.ph('caret-down')}</summary><div>
             <button type="button" class="qs-link" data-cad="detalhes">${B.ph('pencil-simple')} Título, fonte e situação</button>
             <button type="button" class="qs-link" data-cad="questoes">${B.ph('lightning')} Gerar questões do meu caderno</button>
@@ -132,10 +132,11 @@
         const arquivoHtml = secoes.length ? `<section class="cad-arquivo" aria-label="Caderno">${secoes.map(s => { const alvo = alvoArq(s), nota2 = C.anotacao(appData, alvo); return `<div class="cad-sec"><div class="cad-texto markdown-cad" data-alvo="${esc(alvo)}">${C.render(s.texto, { prefixo: `cad-a-${s.id}` }).html}</div>${sobreposto ? (nota2 ? `<aside class="cad-anot"><b>Minha anotação</b><p>${esc(nota2)}</p></aside>` : '') : `<details class="cad-anot"${nota2 ? ' open' : ''}><summary>${B.ph('pencil-line')} ${nota2 ? 'Minha anotação' : 'Anotar nesta parte'}</summary><textarea class="qg-input" data-anot="${esc(alvo)}" rows="3" maxlength="4000" placeholder="Sua anotação fica só na sua conta, sem mudar o caderno.">${esc(nota2)}</textarea></details>`}</div>`; }).join('')}</section>` : (a.arquivo && !partesArquivo ? '<div class="qs-load"><i></i><i></i><i></i></div>' : '');
         // Página nova: modelo Cornell pronto (pode apagar). Assunto com caderno em arquivo: folha em branco para as minhas notas.
         const inicial = nota ? proprio.html : secoes.length ? '<p><br></p>' : C.render(C.MODELO).html;
-        const folha = sobreposto && !nota ? '' : `<section class="cad-nota">${secoes.length ? `<h2 id="cad-minhas" class="cad-rotulo">Minhas notas</h2>` : ''}<div class="cad-folha papel-${papelAtual()}"><div class="cad-texto markdown-cad cad-editor"${sobreposto ? '' : ' contenteditable="true" spellcheck="true" data-editor'}${nota ? ` data-alvo="nota:${esc(nota.id)}"` : ''} aria-label="Minhas notas" aria-multiline="true" role="textbox">${inicial}</div></div>${sobreposto ? '' : `<p class="cad-dica qg-muted">Digite <kbd>/</kbd> para inserir título, lista, tabela, fórmula, imagem ou um bloco especial. Selecione um trecho para marcar, virar flashcard ou pedir uma explicação.</p>`}</section>`;
+        const soLer = sobreposto || state.revisao;
+        const folha = soLer && !nota ? '' : `<section class="cad-nota">${secoes.length ? `<h2 id="cad-minhas" class="cad-rotulo">Minhas notas</h2>` : ''}<div class="cad-folha papel-${papelAtual()}"><div class="cad-texto markdown-cad ${state.revisao ? 'cad-rev-area' : 'cad-editor'}"${soLer ? '' : ' contenteditable="true" spellcheck="true" data-editor'}${nota ? ` data-alvo="nota:${esc(nota.id)}"` : ''} data-chave="${esc(chaveDe(a))}" aria-label="Minhas notas" aria-multiline="true" role="textbox">${inicial}</div></div>${soLer ? '' : `<p class="cad-dica qg-muted">Digite <kbd>/</kbd> para inserir título, lista, tabela, fórmula, imagem ou um bloco especial. Selecione um trecho para marcar, virar flashcard ou pedir uma explicação.</p>`}</section>`;
         const rascunho = !sobreposto && lerRascunho(rascunhoDe(a));
-        return `${cabecalho(a)}${sobreposto ? '' : barra(a)}${rascunho ? `<div class="cad-migra" role="status">${B.ph('clock')}<p>Há um rascunho deste aparelho, de ${new Date(rascunho.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}, que não chegou a ser salvo.</p><button type="button" class="qs-link" data-cad="rascunho-usar">Recuperar</button><button type="button" class="qs-link" data-cad="rascunho-fora">Descartar</button></div>` : ''}${titulos.length > 1 ? `<details class="cad-sumario"${titulos.length <= 12 ? ' open' : ''}><summary>Sumário</summary><ol>${titulos.map(t => `<li class="n${t.nivel}"><a href="#${esc(t.id)}" data-ir="${esc(t.id)}">${esc(t.texto)}</a></li>`).join('')}</ol></details>` : ''}
-            <article class="cad-corpo">${arquivoHtml}${folha}</article><input type="file" accept="image/*" data-cad-imagem hidden>${state.msg ? `<p class="cad-msg" role="status">${esc(state.msg)}</p>` : ''}`;
+        return `${cabecalho(a)}${sobreposto ? '' : barra(a)}${sobreposto ? '' : painelHtml(a)}${rascunho && !state.revisao ? `<div class="cad-migra" role="status">${B.ph('clock')}<p>Há um rascunho deste aparelho, de ${new Date(rascunho.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}, que não chegou a ser salvo.</p><button type="button" class="qs-link" data-cad="rascunho-usar">Recuperar</button><button type="button" class="qs-link" data-cad="rascunho-fora">Descartar</button></div>` : ''}${titulos.length > 1 ? `<details class="cad-sumario"${titulos.length <= 12 ? ' open' : ''}><summary>Sumário</summary><ol>${titulos.map(t => `<li class="n${t.nivel}"><a href="#${esc(t.id)}" data-ir="${esc(t.id)}">${esc(t.texto)}</a></li>`).join('')}</ol></details>` : ''}
+            ${state.revisao ? revisaoTopoHtml() : ''}<article class="cad-corpo">${arquivoHtml}${folha}${state.revisao ? '' : citadoHtml(a)}</article>${state.revisao ? revisaoFimHtml() : ''}<input type="file" accept="image/*" data-cad-imagem hidden>${state.msg ? `<p class="cad-msg" role="status">${esc(state.msg)}</p>` : ''}`;
     }
 
     /* ---------- salvamento automático a cada pausa (versão nova a cada sessão de escrita) ---------- */
@@ -150,7 +151,8 @@
     function agendarSalvar() { clearTimeout(timerSalvar); marcarSalvo('Salvando…'); timerSalvar = setTimeout(salvarAgora, 1100); }
     function salvarAgora() {
         clearTimeout(timerSalvar);
-        const area = editorAberto(), a = atual();
+        // Salva sempre no caderno desta folha (marcado nela), mesmo que a seleção já tenha mudado.
+        const area = editorAberto(), a = area?.dataset.chave ? C.porChave(appData, area.dataset.chave, opcoes()) : atual();
         if (!area || !a) return;
         const texto = C.paraMarkdown(area);
         if (!a.nota) {
@@ -191,7 +193,7 @@
         if (!area || area.dataset.ligado) return;
         area.dataset.ligado = '1';
         state.sessao ||= UI.uid('sessao');
-        area.addEventListener('input', () => { agendarSalvar(); conferirBarra(area); redesenharTinta(); });
+        area.addEventListener('input', () => { agendarSalvar(); conferirBarra(area); conferirLink(area); redesenharTinta(); });
         // Ao sair da página: salva e desenha as fórmulas digitadas como $...$.
         area.addEventListener('blur', () => { if (timerSalvar) salvarAgora(); setTimeout(() => { if (document.activeElement !== area && area.isConnected) formulasEditor(area); }, 0); });
         area.addEventListener('paste', event => {
@@ -261,6 +263,7 @@
         return false;
     }
     function escolher(id) {
+        if (String(id).startsWith('link:')) return escolherLink(id.slice(5));
         const area = editorAberto(), bloco = menu?._bloco;
         fecharMenu();
         if (!area || !bloco?.isConnected) return;
@@ -811,6 +814,140 @@
         showToast('Transcrição colocada no caderno.');
     }
 
+    /* ---------- painel do assunto (recolhível): memória, próxima revisão, tempo, erros, cartões e treino ---------- */
+    const Memoria = window.KingMemoriaCore;
+    function painelHtml(a) {
+        const topic = a.topic, rev = window.KingRevisoes;
+        const forca = Memoria?.strength ? Memoria.strength(topic, { reviews: appData.revisoesItems || [], history: appData.historyItems || [], cards: window.KingFlashcardsCore?.contacts?.(appData) }) : null;
+        const proxima = Memoria?.due ? Memoria.due(topic, (appData.revisoesItems || []).map(item => rev?.dueOf ? { ...item, dataAlvo: rev.dueOf(item) } : item)) : '';
+        const segundos = Check?.stats ? Check.stats(appData.historyItems || [], a.subject, topic).seconds : 0;
+        const erros = (appData.cadernoErrosItems || []).filter(e => String(e.topicId || '') === String(topic.id));
+        const abertos = erros.filter(e => e.status !== 'dominado');
+        const cartoes = window.KingFlashcards?.fromNotebook?.({ alvos: alvosDe(a), notebook: chaveDe(a) }) || 0;
+        const faixa2 = forca == null ? '' : Memoria.band?.(forca) || '';
+        const tempo = segundos >= 60 ? UI.hm(segundos) : 'menos de 1 min';
+        const resumo = `${forca == null ? 'Memória: depois do 1º estudo' : `Memória ${forca}%`}${proxima ? ` · próxima revisão ${UI.br(proxima)}` : ''}`;
+        return `<details class="cad-painel"${state.painelAberto ? ' open' : ''}><summary data-cad="painel">${B.ph('brain')} <b>Painel do assunto</b><span class="qg-muted">${esc(resumo)}</span>${B.ph('caret-down')}</summary>
+            <div class="cad-painel-grade">
+                <div class="cad-painel-n ${faixa2}"><small>Memória</small><b>${forca == null ? '–' : `${forca}%`}</b></div>
+                <div class="cad-painel-n"><small>Próxima revisão</small><b>${proxima ? UI.br(proxima) : '–'}</b></div>
+                <div class="cad-painel-n"><small>Tempo estudado</small><b>${esc(tempo)}</b></div>
+                <div class="cad-painel-n"><small>Cartões deste caderno</small><b>${cartoes}</b></div>
+            </div>
+            <section class="cad-painel-erros"><h3>${B.ph('x-circle')} Erros deste assunto <span class="qg-muted">${abertos.length} abertos · ${erros.length - abertos.length} superados</span></h3>
+                ${abertos.length ? `<ul>${abertos.slice(0, 5).map(e => `<li><button type="button" class="qs-link" data-erro="${esc(e.id)}">${esc(String(e.questao || e.origem || 'Erro registrado').replace(/\s+/g, ' ').slice(0, 90))}</button></li>`).join('')}</ul>` : '<p class="qg-muted">Nenhum erro aberto neste assunto.</p>'}
+                ${erros.length ? '<button type="button" class="qs-link" data-cad="erros-todos">Ver todos no Caderno de Erros</button>' : ''}</section>
+            <div class="qg-row cad-painel-acoes"><button type="button" class="qg-btn" data-cad="treinar">${B.ph('lightning')} Treinar questões deste assunto</button>${cartoes ? `<button type="button" class="qg-btn light" data-cad="ver-cartoes">${B.ph('cards')} Ver os cartões</button>` : ''}<button type="button" class="qg-btn light" data-cad="flash">${B.ph('cards')} Criar cartões</button></div>
+        </details>`;
+    }
+
+    /* ---------- [[ligações]] entre cadernos e "Citado em" ---------- */
+    function citadoHtml(a) {
+        const quem = C.citadoEm(appData, chaveDe(a)).filter(n => n.id !== a.nota?.id).map(n => C.porChave(appData, C.chaveDaNota(n), opcoes())).filter(Boolean);
+        if (!quem.length) return '';
+        return `<section class="cad-citado" aria-label="Citado em"><h2>${B.ph('arrow-left')} Citado em</h2><div>${quem.map(x => `<button type="button" class="cad-recente" data-abrir="${esc(x.chave)}" ${window.KingMaterias?.color(x.subject) || ''}>${B.icon(x.subject.subject, 22)}<span><b>${esc(tituloDe(x))}</b><small>${esc(x.subject.subject)} · ${esc(x.topic.nome)}</small></span></button>`).join('')}</div></section>`;
+    }
+    // Ao digitar "[[" abre a lista de assuntos (qualquer matéria); escolher vira um chip ligado ao caderno.
+    function conferirLink(area) {
+        const sel = getSelection();
+        if (!sel?.rangeCount || !sel.isCollapsed) return;
+        const no = sel.anchorNode;
+        if (!no || no.nodeType !== 3 || !area.contains(no)) return;
+        const antes = no.textContent.slice(0, sel.anchorOffset), m = antes.match(/\[\[([^\]\n[]{0,40})$/);
+        if (!m) { if (menu?.dataset.tipo === 'link') fecharMenu(); return; }
+        const termo = UI.norm(m[1]), atualChave = state.sel;
+        const linhas = arvore().flatMap(mt => mt.conteudos.flatMap(c => c.linhas)).filter(x => x.chave !== atualChave);
+        const lista = linhas.map(x => ({ x, nome: x.item ? x.item.nome : x.topic.nome })).filter(({ x, nome }) => !termo || UI.norm(`${nome} ${x.topic.nome} ${x.subject.subject}`).includes(termo))
+            .sort((p, q) => Number(UI.norm(q.nome).startsWith(termo)) - Number(UI.norm(p.nome).startsWith(termo)) || Number(q.x.tem) - Number(p.x.tem)).slice(0, 8);
+        if (!lista.length) { if (menu?.dataset.tipo === 'link') fecharMenu(); return; }
+        const r = sel.getRangeAt(0).getBoundingClientRect();
+        if (!menu) { menu = document.createElement('div'); menu.className = 'cad-menu'; menu.setAttribute('role', 'listbox'); menu.dataset.skip = ''; document.body.append(menu); menu.addEventListener('mousedown', e => e.preventDefault()); menu.addEventListener('click', e => { const b = e.target.closest('[data-item]'); if (b) escolher(b.dataset.item); }); }
+        menu.dataset.tipo = 'link'; menu.setAttribute('aria-label', 'Ligar a outro caderno');
+        menu._link = { no, fim: sel.anchorOffset, ini: sel.anchorOffset - m[0].length, lista: lista.map(({ x, nome }) => ({ chave: x.chave, nome })) };
+        menu.innerHTML = `<p class="cad-menu-titulo">Ligar a outro caderno</p>${lista.map(({ x, nome }, i) => `<button type="button" role="option" data-item="link:${i}" class="${i === 0 ? 'on' : ''}" aria-selected="${i === 0}">${B.icon(x.subject.subject, 20)}<span><b>${esc(nome)}</b><small>${esc(x.subject.subject)} · ${esc(x.topic.nome)}${x.tem ? ' · tem caderno' : ''}</small></span></button>`).join('')}`;
+        B.hydrate(menu);
+        const top = Math.min(innerHeight - 320, r.bottom + 6), left = Math.min(innerWidth - 270, Math.max(8, r.left));
+        menu.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(8, top))}px)`;
+    }
+    function escolherLink(i) {
+        const info = menu?._link, alvo = info?.lista[Number(i)], area = editorAberto();
+        fecharMenu();
+        if (!info || !alvo || !area || !info.no.isConnected) return;
+        const r = document.createRange();
+        r.setStart(info.no, Math.max(0, info.ini)); r.setEnd(info.no, Math.min(info.no.textContent.length, info.fim));
+        r.deleteContents();
+        const chip = document.createElement('a');
+        Object.assign(chip, { className: 'cad-link', href: '#', textContent: alvo.nome });
+        chip.dataset.link = alvo.chave; chip.contentEditable = 'false';
+        const depois = document.createTextNode(' ');
+        r.insertNode(depois); r.insertNode(chip);
+        const c = document.createRange(); c.setStartAfter(depois); c.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(c);
+        area.focus();
+        agendarSalvar();
+    }
+
+    /* ---------- modo revisão: só títulos e perguntas à vista; o resto abre parte por parte; marcações viram lacunas ---------- */
+    const revisaoTopoHtml = () => `<div class="cad-rev-topo" role="status">${B.ph('eye-slash')}<p><b>Modo revisão.</b> Tente responder às perguntas antes de abrir cada parte. As partes marcadas aparecem como lacunas: toque para ver.</p><span class="cad-rev-conta" data-rev-conta></span><button type="button" class="qs-link" data-rev-tudo>Mostrar tudo</button></div>`;
+    const revisaoFimHtml = () => `<section class="cad-rev-fim" aria-label="Como foi a revisão"><h2>Como foi?</h2><p class="qg-muted">Conta como revisão, igual à Sessão do dia: a Memória sobe e a próxima revisão é marcada.</p><div class="qg-row cad-notas">${botoesNota()}</div></section>`;
+    function lacunas(area) {
+        const alvo = area.dataset.alvo;
+        if (!alvo) return;
+        const faixas = C.faixas(appData, alvo, area.textContent).sort((p, q) => q.de - p.de);
+        for (const f of faixas) {
+            const r = faixa(area, f.de, f.ate);
+            if (!r) continue;
+            const m = document.createElement('mark');
+            m.className = 'cad-lacuna'; m.tabIndex = 0; m.setAttribute('role', 'button'); m.setAttribute('aria-label', 'Lacuna: toque para ver');
+            try { m.append(r.extractContents()); r.insertNode(m); } catch { /* trecho que cruza blocos: fica visível */ }
+        }
+    }
+    function agrupar(container) {
+        let parte = null;
+        for (const no of [...container.childNodes]) {
+            const el = no.nodeType === 1 ? no : null;
+            if (el?.matches('.cad-cornell')) { parte = null; agrupar(el); continue; }
+            if (el && C.visivelNaRevisao(el.tagName, el.dataset.bloco)) { parte = null; continue; }
+            if (!el && !no.textContent.trim()) { if (parte) parte.lastChild.append(no); continue; }
+            if (!parte) {
+                parte = document.createElement('div');
+                parte.className = 'cad-rev-parte';
+                parte.innerHTML = '<button type="button" class="cad-rev-mostrar" data-rev-mostrar aria-expanded="false">Mostrar esta parte</button><div class="cad-rev-conteudo" hidden></div>';
+                container.insertBefore(parte, no);
+            }
+            parte.lastChild.append(no);
+        }
+    }
+    function prepararRevisao(raiz) {
+        for (const area of raiz.querySelectorAll('.cad-corpo [data-alvo]')) { lacunas(area); agrupar(area); }
+        contarPartes();
+    }
+    function contarPartes() {
+        const todas = box.querySelectorAll('.cad-rev-parte'), abertas = box.querySelectorAll('.cad-rev-parte.aberta');
+        const conta = box.querySelector('[data-rev-conta]');
+        if (conta) conta.textContent = todas.length ? `${abertas.length} de ${todas.length} partes abertas` : 'Nada para esconder: só títulos e perguntas';
+    }
+    function abrirParte(parte) {
+        if (!parte || parte.classList.contains('aberta')) return;
+        parte.classList.add('aberta');
+        parte.querySelector('.cad-rev-conteudo').hidden = false;
+        parte.querySelector('[data-rev-mostrar]')?.remove();
+    }
+    function cliqueRevisao(e) {
+        if (!state.revisao) return false;
+        let lac = e.target.closest('mark.cad-lacuna');
+        while (lac?.parentElement?.closest('mark.cad-lacuna')) lac = lac.parentElement.closest('mark.cad-lacuna');
+        if (lac) { lac.classList.toggle('vista'); lac.setAttribute('aria-label', lac.classList.contains('vista') ? 'Lacuna aberta' : 'Lacuna: toque para ver'); return true; }
+        const mostrar = e.target.closest('[data-rev-mostrar]');
+        if (mostrar) { abrirParte(mostrar.closest('.cad-rev-parte')); contarPartes(); return true; }
+        if (e.target.closest('[data-rev-tudo]')) { box.querySelectorAll('.cad-rev-parte').forEach(abrirParte); contarPartes(); return true; }
+        const nota = e.target.closest('.cad-rev-fim [data-nota]')?.dataset.nota, a = atual();
+        if (nota && a) { registrarRevisao(a, nota); return true; }
+        return false;
+    }
+    box.addEventListener('keydown', e => {
+        if (state.revisao && (e.key === 'Enter' || e.key === ' ') && e.target.matches?.('mark.cad-lacuna')) { e.preventDefault(); e.target.click(); }
+    });
+
     /* ---------- tela ---------- */
     async function render() {
         if (!document.getElementById('caderno-revisao')?.classList.contains('active')) return;
@@ -829,7 +966,9 @@
     }
     async function depoisDeDesenhar(raiz) {
         ligarEditor(raiz.querySelector('[data-editor]'));
-        await imagensNuvem(raiz); await formulas(raiz); pintar(raiz);
+        await imagensNuvem(raiz); await formulas(raiz);
+        if (state.revisao) return prepararRevisao(raiz);
+        pintar(raiz);
         ligarTinta(raiz);
     }
     async function carregarPartes(a) {
@@ -852,7 +991,8 @@
     function abrir(chave) {
         if (timerSalvar) salvarAgora();
         const a = C.porChave(appData, chave, opcoes());
-        state.sel = chave; state.painel = 'leitura'; state.msg = ''; state.sessao = UI.uid('sessao'); partesArquivo = null;
+        if (box.contains(document.activeElement)) document.activeElement.blur?.();
+        state.sel = chave; state.painel = 'leitura'; state.revisao = false; state.msg = ''; state.sessao = UI.uid('sessao'); partesArquivo = null;
         if (a) { C.abriu(appData, chave); guardar(); }
         try { sessionStorage.setItem('qg_caderno_sel', chave); } catch { /* só nesta visita */ }
         render();
@@ -901,18 +1041,26 @@
     }
 
     /* ---------- revisei ---------- */
+    const NOTAS_REVISAO = [['esqueci', 'Esqueci'], ['esforco', 'Lembrei com esforço'], ['facil', 'Lembrei fácil']];
+    const botoesNota = () => NOTAS_REVISAO.map(([id, nome]) => `<button type="button" class="qg-btn rv-grade ${id}" data-nota="${id}">${nome}</button>`).join('');
+    /* Mesmo caminho da Sessão do dia: a Memória sobe e a próxima revisão é marcada (Revisei e o fim do modo revisão). */
+    function registrarRevisao(a, resposta) {
+        const antes = structuredClone(dados());
+        if (a.nota) C.revisei(appData, a.nota.id, hoje());
+        const resultado = window.KingRevisoes?.rateTopic?.(a.subject.id, a.topic.id, resposta);
+        if (!resultado && !guardar(antes)) return false;
+        state.msg = resultado?.date ? `Revisão registrada. Próxima: ${UI.br(resultado.date)}.` : resultado?.mastered ? 'Revisão registrada. Conteúdo dominado!' : 'Revisão registrada.';
+        state.revisao = false;
+        render();
+        return true;
+    }
     function revisei(a) {
-        const node = UI.modal('cadRevisei', 'Como foi a revisão?', `<p class="qg-muted">Conta como revisão de ${esc(a.topic.nome)}: a Memória sobe e a próxima revisão é marcada como nas outras.</p><div class="qg-row cad-notas">${[['esqueci', 'Esqueci'], ['esforco', 'Lembrei com esforço'], ['facil', 'Lembrei fácil']].map(([id, nome]) => `<button type="button" class="qg-btn rv-grade ${id}" data-nota="${id}">${nome}</button>`).join('')}</div>`);
+        const node = UI.modal('cadRevisei', 'Como foi a revisão?', `<p class="qg-muted">Conta como revisão de ${esc(a.topic.nome)}: a Memória sobe e a próxima revisão é marcada como na Sessão do dia.</p><div class="qg-row cad-notas">${botoesNota()}</div>${!state.revisao && (a.nota || a.arquivo) ? `<p class="qg-muted cad-rev-sugere">Quer se testar antes? <button type="button" class="qs-link" data-rev-antes>Fazer o modo revisão</button></p>` : ''}`);
         node.addEventListener('click', e => {
+            if (e.target.closest('[data-rev-antes]')) { node.close(); if (caneta.on) ligarCaneta(false); state.revisao = true; render(); return; }
             const resposta = e.target.closest('[data-nota]')?.dataset.nota;
             if (!resposta) return;
-            const antes = structuredClone(dados());
-            if (a.nota) C.revisei(appData, a.nota.id, hoje());
-            const resultado = window.KingRevisoes?.rateTopic?.(a.subject.id, a.topic.id, resposta);
-            if (!resultado && !guardar(antes)) return;
-            node.close();
-            state.msg = resultado?.date ? `Revisão registrada. Próxima: ${UI.br(resultado.date)}.` : resultado?.mastered ? 'Revisão registrada. Conteúdo dominado!' : 'Revisão registrada.';
-            render();
+            if (registrarRevisao(a, resposta)) node.close();
         });
     }
 
@@ -922,10 +1070,11 @@
         document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
     function word(a) {
+        if (state.revisao) return showToast('Saia do modo revisão para exportar.', true);
         const corpo = box.querySelector('.cad-corpo')?.cloneNode(true);
         if (!corpo) return;
         corpo.querySelectorAll('details.cad-anot').forEach(d => { const t = d.querySelector('textarea')?.value.trim(); d.replaceWith(Object.assign(document.createElement('p'), { innerHTML: t ? `<i>Minha anotação: ${esc(t)}</i>` : '' })); });
-        corpo.querySelectorAll('.katex-mathml, .cad-bloco-x, [data-skip], .cad-dica, [data-ph]').forEach(m => m.remove());
+        corpo.querySelectorAll('.katex-mathml, .cad-bloco-x, [data-skip], .cad-dica, [data-ph], .cad-citado, .cad-tinta').forEach(m => m.remove());
         corpo.querySelectorAll('[contenteditable]').forEach(m => m.removeAttribute('contenteditable'));
         const info = [a.subject.subject, a.topic.nome, a.item?.nome, a.nota?.fonte && `Fonte: ${a.nota.fonte}`].filter(Boolean).join(' · ');
         baixar(`${C.slug(tituloDe(a))}.doc`, 'application/msword', `﻿${C.word(tituloDe(a), corpo.innerHTML, info)}`);
@@ -1010,6 +1159,11 @@
     /* ---------- cliques ---------- */
     box.addEventListener('click', e => {
         if (cliqueCaneta(e)) return;
+        const link = e.target.closest('a[data-link]');
+        if (link) { e.preventDefault(); return C.porChave(appData, link.dataset.link, opcoes()) ? abrir(link.dataset.link) : showToast('Esse caderno não existe mais.', true); }
+        if (cliqueRevisao(e)) return;
+        const erro = e.target.closest('[data-erro]');
+        if (erro) return window.KingErros?.open?.(Number(erro.dataset.erro) || erro.dataset.erro);
         if (e.target.closest('[data-caneta]')) return ligarCaneta(!caneta.on);
         const abrirBtn = e.target.closest('[data-abrir]');
         if (abrirBtn) return abrir(abrirBtn.dataset.abrir);
@@ -1034,6 +1188,10 @@
             foco() { state.foco = !state.foco; document.documentElement.classList.toggle('cad-foco', state.foco); render(); },
             'rascunho-usar'() { const r = a && lerRascunho(rascunhoDe(a)), ed = editorAberto(); if (!r || !ed) return; ed.innerHTML = htmlSeguro(r.html); B.hydrate(ed); try { localStorage.removeItem(chaveRascunho(rascunhoDe(a))); } catch { /* nada */ } salvarAgora(); state.msg = 'Rascunho recuperado e salvo. O texto de antes ficou em Versões.'; render(); },
             'rascunho-fora'() { if (a) try { localStorage.removeItem(chaveRascunho(rascunhoDe(a))); } catch { /* nada */ } render(); },
+            revisar() { if (!a) return; if (box.contains(document.activeElement)) document.activeElement.blur?.(); if (timerSalvar) salvarAgora(); if (caneta.on) ligarCaneta(false); state.revisao = !state.revisao; state.msg = ''; render(); box.querySelector('.cad-leitura')?.scrollIntoView?.({ block: 'start' }); },
+            treinar: () => a && window.KingTreino?.openTopic?.(a.subject.id, a.topic.id, 'train'),
+            'erros-todos'() { if (!a) return; window.showSection?.('caderno-erros'); window.KingErros?.filter?.({ topicId: a.topic.id }); },
+            painel() { state.painelAberto = !state.painelAberto; },
             revisei: () => a && revisei(a), versoes: () => a?.nota && versoes(a), word: () => a && word(a),
             questoes: () => a && escolherRecorte(a, 'Gerar questões do meu caderno', (partes, qtd) => gerarQuestoes(partes, qtd, `Questões: ${tituloDe(a)}`)),
             flash: () => a && escolherRecorte(a, 'Criar cartões deste caderno', (partes, qtd) => gerarFlashcards(partes, qtd, a)),
@@ -1110,6 +1268,10 @@
         // O assunto pedido; senão o caderno mais recente do conteúdo; senão a visão geral do conteúdo.
         const a = (itemId && todas.find(x => String(x.item?.id || '') === String(itemId))) || todas.filter(x => x.nota || x.arquivo).sort((x, y) => (y.nota?.atualizadoEm || 0) - (x.nota?.atualizadoEm || 0))[0] || todas[0];
         if (a) {
+            // Antes de trocar de página: salva a de agora e tira o cursor dela (senão a tela antiga ficaria no lugar da nova).
+            if (timerSalvar) salvarAgora();
+            if (box.contains(document.activeElement)) document.activeElement.blur?.();
+            state.revisao = false;
             state.sel = chaveDe(a); state.painel = 'leitura'; state.sessao = UI.uid('sessao'); state.msg = ''; state.busca = ''; partesArquivo = null;
             state.abertos.add(`m${a.subject.id}`); state.abertos.add(`c${a.topic.id}`);
             C.abriu(appData, state.sel); guardar();

@@ -23,7 +23,7 @@ function staticSiteWorker() {
       await writeFile('dist/privacidade.html', privacyPage, 'utf8');
       files['/privacidade.html'] = { body: privacyPage, type: 'text/html; charset=utf-8' };
 
-      for (const name of ['script.js', 'modo-teste.js', 'king-theme.js', 'king-base.js', 'king-nav.js', 'king-settings.js', 'perfil.js', 'desempenho-core.js', 'desempenho.js', 'progress-core.js', 'exam-import.js', 'trainer-core.js', 'checklist-data.js', 'checklist-core.js', 'king-ui.js', 'enem-areas.js', 'subject-icons.js', 'enem-tools.js', 'temas-redacao.js', 'auto-backup.js', 'account-reset.js', 'timer-olho.js', 'topic-core.js', 'review-trail-core.js', 'study-totals-core.js', 'study-evolution-core.js', 'study-evolution.js', 'practice-core.js', 'practice.js', 'questoes-assuntos.js', 'questoes-banco.js', 'agenda-workspace.js', 'flashcards-core.js', 'flashcards.js', 'mock-exam-core.js', 'mock-exams.js', 'subject-picker.js', 'academic-context.js', 'subject-lab.js', 'timer-recovery.js', 'limpeza-conteudos-core.js', 'limpeza-conteudos.js', 'ai-assistant.js', 'productivity.js', 'accessibility-v2.js', 'data-portability.js', 'modal-accessibility.js', 'firebase-config.js', 'auth-warmup.js', 'cloud-state.js', 'cloud-sync.js', 'password-reset.js', 'sw.js', 'memoria-core.js', 'materias.js', 'estudo.js', 'questoes-core.js', 'erros-core.js', 'erros.js', 'questoes.js', 'revisoes-core.js', 'revisoes.js', 'hoje-core.js', 'hoje.js', 'king-dica.js', 'ia.js', 'cronograma-core.js', 'cronograma-flex-core.js', 'cronograma-ia.js', 'cronograma.js']) {
+      for (const name of ['script.js', 'modo-teste.js', 'king-theme.js', 'king-base.js', 'king-nav.js', 'king-settings.js', 'perfil.js', 'desempenho-core.js', 'desempenho.js', 'progress-core.js', 'exam-import.js', 'trainer-core.js', 'checklist-data.js', 'checklist-core.js', 'king-ui.js', 'enem-areas.js', 'subject-icons.js', 'enem-tools.js', 'temas-redacao.js', 'auto-backup.js', 'account-reset.js', 'timer-olho.js', 'topic-core.js', 'review-trail-core.js', 'study-totals-core.js', 'study-evolution-core.js', 'study-evolution.js', 'practice-core.js', 'practice.js', 'questoes-assuntos.js', 'questoes-banco.js', 'agenda-workspace.js', 'flashcards-core.js', 'flashcards.js', 'mock-exam-core.js', 'mock-exams.js', 'subject-picker.js', 'academic-context.js', 'subject-lab.js', 'timer-recovery.js', 'limpeza-conteudos-core.js', 'limpeza-conteudos.js', 'ai-assistant.js', 'productivity.js', 'accessibility-v2.js', 'data-portability.js', 'modal-accessibility.js', 'firebase-config.js', 'auth-warmup.js', 'cloud-state.js', 'cloud-sync.js', 'password-reset.js', 'sw.js', 'memoria-core.js', 'materias.js', 'estudo.js', 'questoes-core.js', 'erros-core.js', 'erros.js', 'questoes.js', 'revisoes-core.js', 'revisoes.js', 'cadernos-core.js', 'cadernos.js', 'hoje-core.js', 'hoje.js', 'king-dica.js', 'ia.js', 'cronograma-core.js', 'cronograma-ia.js', 'cronograma.js', 'cronograma-flex-core.js']) {
         const body = await readFile(name, 'utf8');
         await writeFile(`dist/${name}`, body, 'utf8');
         files[`/${name}`] = { body, type: 'application/javascript; charset=utf-8' };
@@ -36,6 +36,18 @@ function staticSiteWorker() {
         await writeFile(`dist/dados/questoes/${name}`, body, 'utf8');
         files[`/dados/questoes/${name}`] = { body, type: 'application/json; charset=utf-8' };
       }
+
+      // Cadernos de revisão (arquivos .md, índice e imagens).
+      const copiarCadernos = async pasta => {
+        await mkdir(`dist/${pasta}`, { recursive: true });
+        for (const item of await readdir(pasta, { withFileTypes: true })) {
+          const caminho = `${pasta}/${item.name}`;
+          if (item.isDirectory()) { await copiarCadernos(caminho); continue; }
+          const body = await readFile(caminho);
+          await writeFile(`dist/${caminho}`, body);
+        }
+      };
+      await copiarCadernos('cadernos');
 
       const manifest = await readFile('manifest.webmanifest', 'utf8');
       await writeFile('dist/manifest.webmanifest', manifest, 'utf8');

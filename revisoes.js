@@ -165,7 +165,8 @@
         if (c.quick) return drawQuick(entry);
         const question = points.length > 1 && points.length <= 8 ? `Sem olhar: quais são os ${points.length} pontos deste conteúdo e o que cada um diz?` : 'Sem olhar: o que você lembra deste conteúdo?';
         const notes = [item.observacao, item.questao, entry.topic?.contexto].map(text => String(text || '').trim()).filter(Boolean);
-        const body = `<p class="rv-ask">${question}</p>${weak.length ? `<p class="rv-weak">${B.ph('warning')} Da última vez você esqueceu: ${esc(weak.join(', '))}</p>` : ''}
+        const caderno = entry.topic && window.KingCadernos?.temCaderno(entry.subject, entry.topic) ? `<button type="button" class="qg-btn light rv-caderno" data-rv="caderno">${B.ph('note-pencil')} Abrir caderno</button>` : '';
+        const body = `<p class="rv-ask">${question}</p>${caderno}${weak.length ? `<p class="rv-weak">${B.ph('warning')} Da última vez você esqueceu: ${esc(weak.join(', '))}</p>` : ''}
             ${c.checked ? `${c.text ? `<div class="rv-said">${esc(c.text)}</div>` : ''}<h2>Confira</h2>${points.length ? `<p class="qg-muted">Toque no que você esqueceu.</p><div class="rv-points">${points.map(point => `<button type="button" data-rv="forgot" data-name="${esc(point.nome)}" aria-pressed="${c.forgot.has(point.nome)}">${esc(point.nome)}</button>`).join('')}</div>` : ''}${notes.map(text => `<p class="rv-note">${esc(text)}</p>`).join('')}${item.imagem ? `<img class="rv-photo" data-photo="${esc(item.imagem.id)}" alt="Foto da revisão">` : ''}${points.length || notes.length || item.imagem ? '' : '<p class="qg-muted">Sem anotações. Confira no seu caderno.</p>'}${entry.topic ? `<button type="button" class="qg-btn light" data-rv="quick"${c.loading ? ' disabled' : ''}>${B.ph('lightning')} ${c.loading ? 'Buscando…' : '3 questões rápidas'}</button>` : ''}${c.quickAt ? `<p class="qs-gate${c.right * 2 >= c.quickAt ? '' : ' no'}">${c.right} de ${c.quickAt} certas</p>` : ''}`
             : `<div class="rv-write"><textarea class="qg-input" data-recall rows="6" maxlength="3000" aria-label="O que você lembra" placeholder="Escreva ou fale">${esc(c.text)}</textarea>${voice ? `<button type="button" class="qg-round" data-rv="voice" aria-pressed="${Boolean(listening)}" aria-label="Falar">${B.ph('microphone')}</button>` : ''}</div>`}
             ${entry.item ? '' : `<details class="rv-more"><summary>Mais</summary><div class="qg-row"><button type="button" class="qs-link" data-rv="later">Adiar 1 dia</button><button type="button" class="qs-link" data-rv="stop">Não revisar mais</button></div></details>`}`;
@@ -272,7 +273,7 @@
             quit: close, close, skip: next,
             check() { stopVoice(); c.checked = true; draw(); r.node.scrollTop = 0; },
             forgot() { const name = button.dataset.name; c.forgot.has(name) ? c.forgot.delete(name) : c.forgot.add(name); button.setAttribute('aria-pressed', String(c.forgot.has(name))); },
-            voice: toggleVoice, quick: () => quick(entry), twin: () => twin(entry),
+            voice: toggleVoice, quick: () => quick(entry), caderno: () => window.KingCadernos?.abrirSobre(entry.subject?.id, entry.topic?.id), twin: () => twin(entry),
             quickNext() { c.quickAt++; if (c.quickAt >= c.quick.length) c.quick = null; draw(); },
             flip() { c.flipped = true; draw(); },
             self() { c.rated = true; settle(window.KingErros.find(entry.id), button.dataset.ok === '1'); draw(); },
@@ -404,7 +405,7 @@
         if (!mapBox || !document.getElementById('mapa-memoria').classList.contains('active')) return;
         const rows = mapRows(), all = rows.flatMap(row => row.topics), count = band => all.filter(row => Memory.band(row.value) === band).length;
         mapBox.innerHTML = `<h1>Mapa da memória</h1>${all.length ? `<p class="qg-muted rv-about">Quanto você ainda deve lembrar de cada conteúdo que já estudou. Cai com os dias e sobe quando você revisa. Toque para revisar agora.</p>` : ''}${all.length ? `<div class="qg-row rv-bands">${[['', 'Todos', all.length], ['esquecendo', 'Esquecendo', count('esquecendo')], ['esfriando', 'Esfriando', count('esfriando')], ['forte', 'Forte', count('forte')]].map(([id, label, n]) => `<button type="button" class="qg-pill${state.filter === id ? ' on' : ''}" data-band="${id}" aria-pressed="${state.filter === id}">${id ? `<i class="rv-dot ${id}"></i>` : ''}${label} ${n}</button>`).join('')}</div>
-            ${rows.map(({ subject, topics }) => { const list = topics.filter(row => !state.filter || Memory.band(row.value) === state.filter); return list.length ? `<section class="rv-group" ${window.KingMaterias.color(subject)}><h2>${B.icon(subject.subject, 34)} ${esc(subject.subject)}</h2><div class="rv-map">${list.map(({ topic, value, moment }) => `<div class="rv-item"><button type="button" data-topic="${esc(topic.id)}" data-subject="${esc(subject.id)}">${window.KingMaterias.topicIcon(subject, topic, 40)}<span><b>${esc(topic.nome)}</b><span class="rv-force ${Memory.band(value)}" data-tip="${esc(topic.nome)}|${value}% lembrado, último estudo ${ago(moment)}"><i style="width:${value}%"></i></span><small>Último estudo ${ago(moment)}</small></span><strong>${value}%</strong></button><button type="button" class="rv-out" data-out="${esc(topic.id)}" data-subject="${esc(subject.id)}" aria-label="Tirar ${esc(topic.nome)} do mapa" title="Tirar do mapa">${B.ph('x')}</button></div>`).join('')}</div></section>` : ''; }).join('')}` : '<p class="qg-muted">Nenhum conteúdo estudado ainda. Cada um aparece aqui depois da primeira sessão ou revisão.</p>'}${forecastHtml(view())}`;
+            ${rows.map(({ subject, topics }) => { const list = topics.filter(row => !state.filter || Memory.band(row.value) === state.filter); return list.length ? `<section class="rv-group" ${window.KingMaterias.color(subject)}><h2>${B.icon(subject.subject, 34)} ${esc(subject.subject)}</h2><div class="rv-map">${list.map(({ topic, value, moment }) => `<div class="rv-item"><button type="button" data-topic="${esc(topic.id)}" data-subject="${esc(subject.id)}">${window.KingMaterias.topicIcon(subject, topic, 40)}<span><b>${esc(topic.nome)}${window.KingCadernos?.temCaderno(subject, topic) ? `<i class="cad-tem" title="Tem caderno" aria-label="Tem caderno">${B.ph('note-pencil')}</i>` : ''}</b><span class="rv-force ${Memory.band(value)}" data-tip="${esc(topic.nome)}|${value}% lembrado, último estudo ${ago(moment)}"><i style="width:${value}%"></i></span><small>Último estudo ${ago(moment)}</small></span><strong>${value}%</strong></button><button type="button" class="rv-out" data-out="${esc(topic.id)}" data-subject="${esc(subject.id)}" aria-label="Tirar ${esc(topic.nome)} do mapa" title="Tirar do mapa">${B.ph('x')}</button></div>`).join('')}</div></section>` : ''; }).join('')}` : '<p class="qg-muted">Nenhum conteúdo estudado ainda. Cada um aparece aqui depois da primeira sessão ou revisão.</p>'}${forecastHtml(view())}`;
         B.hydrate(mapBox);
     }
     /* Minissessão de um conteúdo: usa a revisão marcada ou cria uma na hora. */
@@ -414,6 +415,18 @@
         const active = appData.revisoesItems.find(item => revisaoEstaAtiva(item) && String(item.topicId || '') === String(topic.id)) || appData.revisoesItems.find(item => revisaoEstaAtiva(item) && key(item.assunto) === key(topic.nome) && subjectOf(item) === subject);
         const item = active || normalizarItemRevisao({ id: Date.now(), materia: subject.subject, materiaIds: [subject.id], assunto: topic.nome, topicId: topic.id, motivos: ['reforcar'], origem: 'mapa', dataEstudo: today(), dataAlvo: today(), status: 'pendente', criadoEm: Date.now() });
         start({ list: [{ kind: 'review', id: item.id, key: `review-${item.id}`, due: today(), subject, topic, minutes: Core.MINUTES.review, ...(active ? {} : { item }) }], title: topic.nome });
+    }
+    /* "Revisei" no Caderno de Revisão: conta como revisão do conteúdo (usa a marcada ou cria uma). */
+    function rateTopic(subjectId, topicId, answer) {
+        const { subject, topic } = window.KingMaterias.find(subjectId, topicId);
+        if (!topic) return null;
+        let item = appData.revisoesItems.find(entry => revisaoEstaAtiva(entry) && String(entry.topicId || '') === String(topic.id)) || appData.revisoesItems.find(entry => revisaoEstaAtiva(entry) && key(entry.assunto) === key(topic.nome) && subjectOf(entry) === subject);
+        const created = !item;
+        if (created) { item = normalizarItemRevisao({ id: Date.now(), materia: subject.subject, materiaIds: [subject.id], assunto: topic.nome, topicId: topic.id, motivos: ['reforcar'], origem: 'caderno', dataEstudo: today(), dataAlvo: today(), status: 'pendente', criadoEm: Date.now() }); appData.revisoesItems.push(item); }
+        const result = rate(item.id, answer);
+        if (!result && created) appData.revisoesItems = appData.revisoesItems.filter(entry => entry !== item);
+        if (result) refresh();
+        return result;
     }
     function startError(id) {
         const item = window.KingErros.find(id);
@@ -441,6 +454,6 @@
     function refresh() { render(); renderMap(); window.KingErros?.render(); window.KingMaterias?.render(); window.KingHoje?.render?.(); atualizarIndicadoresNavegacao(); }
     window.addEventListener('king-master-section', event => { if (event.detail === 'revisoes') render(); if (event.detail === 'mapa-memoria') renderMap(); });
     window.addEventListener('king-master-data-changed', () => { if (!run) { render(); renderMap(); } });
-    window.KingRevisoes = { dueOf, render, renderMap, view, rate, start, startError, mini, strength, mapRows };
+    window.KingRevisoes = { dueOf, render, renderMap, view, rate, rateTopic, start, startError, mini, strength, mapRows };
     render(); renderMap();
 })();

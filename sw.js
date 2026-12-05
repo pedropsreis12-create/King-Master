@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261204-v27';
+const CACHE_VERSION = 'king-master-20261204-v28';
 const APP_SHELL = [
     './',
     './index.html',
@@ -9,6 +9,7 @@ const APP_SHELL = [
     './cronograma.css',
     './materias.css',
     './revisoes.css',
+    './cadernos.css',
     './questoes.css',
     './notas.css',
     './hoje.css',
@@ -30,6 +31,7 @@ const APP_SHELL = [
     './topic-core.js',
     './review-trail-core.js',
     './revisoes-core.js',
+    './cadernos-core.js',
     './erros-core.js',
     './checklist-core.js',
     './checklist-data.js',
@@ -70,6 +72,7 @@ const APP_SHELL = [
     './erros.js',
     './questoes.js',
     './revisoes.js',
+    './cadernos.js',
     './desempenho-core.js',
     './desempenho.js',
     './hoje.js',
@@ -137,6 +140,15 @@ self.addEventListener('fetch', event => {
     }
 
     const cacheKey = new Request(`${url.origin}${url.pathname}`);
+    // Cadernos de revisão (cadernos/*.md e indice.json): sempre o arquivo novo da rede;
+    // a cópia guardada só aparece quando não há internet.
+    if (url.pathname.includes('/cadernos/')) {
+        event.respondWith(fetch(request, { cache: 'no-store' }).then(response => {
+            if (response.ok) { const copy = response.clone(); caches.open('king-cadernos').then(cache => cache.put(cacheKey, copy)); }
+            return response;
+        }).catch(async () => (await (await caches.open('king-cadernos')).match(cacheKey)) || Response.error()));
+        return;
+    }
     // Índice do banco de questões: rede primeiro, cópia guardada quando faltar internet.
     if (url.pathname.includes('/dados/')) {
         event.respondWith(fetch(request).then(response => {

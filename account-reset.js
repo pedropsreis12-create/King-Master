@@ -27,6 +27,11 @@
         if (dados.studySchedule?.settings) novo.studySchedule = { ...novo.studySchedule, settings: copia(dados.studySchedule.settings) };
         // A semana-modelo do cronograma é configuração, não progresso: continua depois de zerar.
         if (dados.studySchedule?.template) novo.studySchedule = { ...novo.studySchedule, version: dados.studySchedule.version, template: copia(dados.studySchedule.template), weeks: {} };
+        // Modo (com horário/flexível), metas semanais e atividades criadas também são configuração.
+        const sc = dados.studySchedule || {};
+        if (sc.mode) novo.studySchedule = { ...novo.studySchedule, mode: sc.mode };
+        if (sc.flex?.metas) novo.studySchedule = { ...novo.studySchedule, flex: { metas: copia(sc.flex.metas), seeded: true, weeks: {} } };
+        if (Array.isArray(sc.atividades)) novo.studySchedule = { ...novo.studySchedule, atividades: copia(sc.atividades) };
         novo.metas = [];
         novo.temasRedacao = Array.isArray(dados.temasRedacao) ? copia(dados.temasRedacao) : [];
         novo.lastModifiedAt = agora;

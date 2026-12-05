@@ -2,13 +2,18 @@
    Mouse, toque e caneta pelo mesmo código (Pointer Events). As regras ficam em cronograma-core.js. */
 (() => {
     'use strict';
-    const C = window.KingCronogramaCore, B = window.KingBase, UI = window.KingUI, { esc } = UI;
+    const C = window.KingCronogramaCore, F = window.KingFlexCore, B = window.KingBase, UI = window.KingUI, { esc } = UI;
     const root = document.getElementById('cronogramaRoot');
-    if (!root || !C) return;
+    if (!root || !C || !F) return;
     const Check = () => window.KingChecklistCore;
     const SNAP = 15, DAY_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     const today = () => dataLocalISO();
-    const S = () => { if (!appData.studySchedule?.template) C.migrate(appData, today()); return appData.studySchedule; };
+    const S = () => { if (!appData.studySchedule?.template) C.migrate(appData, today()); return F.ensure(appData.studySchedule); };
+    const flexMode = () => S().mode === 'flexivel';
+    const atvOf = b => b?.atividade ? F.atividade(S(), b.atividade) : null;
+    // Cor e ícone de atividade (academia, escola…): cor própria e suave.
+    const atvColor = (a, extra = '') => `data-subject-color="atividade" style="${extra}--c:${a?.cor || '#9a8a78'}"`;
+    const atvIcon = (a, size) => B.picture(a?.icone || 'spiral-calendar', size);
     const state = { week: C.monday(today()), day: C.dayOf(today()), drag: null, swipe: null };
     const subjectOf = id => (appData.cycleItems || []).find(s => String(s.id) === String(id));
     const nextTopic = subject => (subject?.topicos || []).find(t => !(Check()?.done?.(t) ?? t.concluido));
@@ -17,7 +22,7 @@
     const hm = min => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m}min`; };
     const past = () => state.week < C.monday(today());
     const blocks = () => C.week(S(), state.week, today()).blocks;
-    const nameOf = b => subjectOf(b.subjectId)?.subject || b.label || 'Sem matéria';
+    const nameOf = b => b.atividade ? b.label || atvOf(b)?.nome || 'Atividade' : subjectOf(b.subjectId)?.subject || b.label || 'Sem matéria';
     const oneDay = () => matchMedia('(max-width: 899px), (orientation: portrait) and (max-width: 1100px)').matches;
 
     /* ---------- grade ---------- */
@@ -28,7 +33,13 @@
         return { from, to };
     }
     function blockHtml(b, from, { changed, still, old } = {}) {
-        const subject = subjectOf(b.subjectId), topic = subject && b.type !== 'redacao' ? nextTopic(subject) : null, stop = C.end(b);
+        const a = atvOf(b), subject = a ? null : subjectOf(b.subjectId), topic = subject && b.type !== 'redacao' ? nextTopic(subject) : null, stop = C.end(b);
+        if (a || b.atividade) {
+            const when = `${b.start}–${C.toClock(stop)}`, cls = ['cr-block', 'atv', b.status === 'completed' ? 'ok' : '', b.duration < 60 ? 'short' : '', changed?.has(String(b.id)) ? (old ? 'was' : 'hot') : ''].filter(Boolean).join(' ');
+            return `<div class="${cls}" data-id="${esc(b.id)}" ${atvColor(a, `--top:${C.toMinutes(b.start) - from};--dur:${b.duration};`)} ${still ? '' : 'tabindex="0" role="button"'} aria-label="${esc(`${nameOf(b)}, ${when}, atividade`)}">
+            <span class="cr-bi atv-ico">${atvIcon(a, 26)}</span><span class="cr-bt"><b>${esc(nameOf(b))}</b><small>${when}</small></span>
+            ${still ? '' : '<span class="cr-grip" data-grip aria-hidden="true"></span>'}${b.status === 'completed' ? `<span class="cr-done">${B.ph('check')}</span>` : ''}</div>`;
+        }
         const cls = ['cr-block', `t-${b.type}`, b.status === 'completed' ? 'ok' : '', b.duration < 60 ? 'short' : '', changed?.has(String(b.id)) ? (old ? 'was' : 'hot') : ''].filter(Boolean).join(' ');
         const when = `${b.start}–${C.toClock(stop)}`;
         return `<div class="${cls}" data-id="${esc(b.id)}" ${color(subject, `--top:${C.toMinutes(b.start) - from};--dur:${b.duration};`)} ${still ? '' : 'tabindex="0" role="button"'} aria-label="${esc(`${nameOf(b)}, ${when}`)}">
@@ -57,7 +68,8 @@
             v.sunday.length ? `<span class="qg-pill bad">${B.ph('warning')} Domingo ocupado</span>` : '',
             ...v.missing.slice(0, 3).map(s => `<span class="qg-pill">Sem bloco: ${esc(s.subject)}</span>`),
         ].filter(Boolean).join('');
-        return `<aside class="cr-side"><header><h2>Horas da semana</h2><p class="qg-muted">${hm(total)}${meta ? ` de ${hm(meta)}` : ''}</p></header>
+        const atv = list.filter(b => b.atividade && b.status !== 'skipped').reduce((n, b) => n + Number(b.duration || 0), 0);
+        return `<aside class="cr-side"><header><h2>Horas da semana</h2><p class="qg-muted">${hm(total)}${meta ? ` de ${hm(meta)}` : ''}</p>${atv ? `<p class="qg-muted cr-atvsum">+ ${hm(atv)} de atividades (não contam como estudo)</p>` : ''}</header>
             <div class="cr-metas">${subjects.map(s => {
                 const p = planned[s.id] || 0, goal = Number(s.schedule?.weeklyMinutes) || 0, pct = goal ? Math.min(100, p / goal * 100) : (p ? 100 : 0);
                 return `<button type="button" class="cr-meta${goal && p > goal ? ' over' : ''}" data-cr="meta" data-id="${esc(s.id)}" ${color(s)}>${B.icon(s.subject, 26)}<span class="qg-sp"><span class="cr-mrow"><b>${esc(s.subject)}</b><small>${hm(p)} / ${goal ? hm(goal) : '—'}</small></span><span class="qg-bar"><i style="width:${pct}%"></i></span></span></button>`;
@@ -68,15 +80,68 @@
         const now = C.monday(today()), diff = Math.round((a - C.fromIso(now)) / 864e5 / 7);
         return [`${f(a)} – ${f(b)}`, diff === 0 ? 'Esta semana' : diff === 1 ? 'Próxima semana' : diff === -1 ? 'Semana passada' : diff > 0 ? `Daqui a ${diff} semanas` : `Há ${-diff} semanas`];
     }
+    // Botão no topo: troca de modo a qualquer momento; cada modo guarda o seu (nada se perde).
+    const modeHtml = () => `<div class="cr-mode" role="radiogroup" aria-label="Modo do cronograma">${Object.entries(F.MODES).map(([m, label]) => `<button type="button" role="radio" data-cr="mode" data-mode="${m}" aria-checked="${S().mode === m}">${B.ph(m === 'flexivel' ? 'timer' : 'clock')} ${label}</button>`).join('')}</div>`;
+    function headHtml() {
+        const [range_, rel] = weekLabel();
+        return `<div class="qg-row mt-head cr-head"><h1 class="qg-sp">Cronograma</h1>${modeHtml()}
+            <div class="cr-week"><button type="button" class="qg-round" data-cr="prev" aria-label="Semana anterior">${B.ph('caret-left')}</button><button type="button" class="cr-wlabel" data-cr="today"><b>${range_}</b><small>${rel}</small></button><button type="button" class="qg-round" data-cr="next" aria-label="Próxima semana">${B.ph('caret-right')}</button></div>
+            ${past() ? '' : `${flexMode() ? `<button type="button" class="qg-btn light" data-cr="spread">${B.ph('sparkle')} Distribuir pela semana</button>` : ''}<button type="button" class="qg-btn" data-cr="new">${B.ph('plus')} Bloco</button>`}<button type="button" class="qg-round" data-cr="more" aria-label="Mais opções">${B.ph('sliders-horizontal')}</button></div>`;
+    }
+    const chipsHtml = () => `<div class="cr-chips" role="tablist" aria-label="Dia">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" role="tab" data-cr="day" data-day="${d}" aria-selected="${d === state.day}"${C.dateOf(state.week, d) === today() ? ' class="now"' : ''}>${DAY_SHORT[d - 1]}<b>${Number(C.dateOf(state.week, d).slice(8))}</b></button>`).join('')}</div>`;
     function render() {
         if (!root.isConnected) return;
-        const list = blocks(), [range_, rel] = weekLabel(), single = oneDay();
+        const single = oneDay();
         root.classList.toggle('one-day', single);
-        root.innerHTML = `<div class="qg-row mt-head cr-head"><h1 class="qg-sp">Cronograma</h1>
-            <div class="cr-week"><button type="button" class="qg-round" data-cr="prev" aria-label="Semana anterior">${B.ph('caret-left')}</button><button type="button" class="cr-wlabel" data-cr="today"><b>${range_}</b><small>${rel}</small></button><button type="button" class="qg-round" data-cr="next" aria-label="Próxima semana">${B.ph('caret-right')}</button></div>
-            ${past() ? '' : `<button type="button" class="qg-btn" data-cr="new">${B.ph('plus')} Bloco</button>`}<button type="button" class="qg-round" data-cr="more" aria-label="Mais opções">${B.ph('sliders-horizontal')}</button></div>
-            ${single ? `<div class="cr-chips" role="tablist" aria-label="Dia">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" role="tab" data-cr="day" data-day="${d}" aria-selected="${d === state.day}"${C.dateOf(state.week, d) === today() ? ' class="now"' : ''}>${DAY_SHORT[d - 1]}<b>${Number(C.dateOf(state.week, d).slice(8))}</b></button>`).join('')}</div>` : ''}
+        root.classList.toggle('flex', flexMode());
+        if (flexMode()) { renderFlex(single); return; }
+        const list = blocks();
+        root.innerHTML = `${headHtml()}${single ? chipsHtml() : ''}
             <div class="cr-layout"><div class="cr-board${past() ? ' past' : ''}">${gridHtml(list)}</div>${sideHtml(list)}</div>`;
+        B.hydrate?.(root);
+    }
+
+    /* ---------- modo Flexível: blocos com duração, sem horário ---------- */
+    const flexWeek = () => F.week(S(), state.week, today());
+    const studiedWeek = (key = state.week) => F.studiedFromHistory(appData.historyItems || [], appData.cycleItems || [], key, item => dataHistoricoISO(item));
+    const flexProgress = () => F.progress(flexWeek(), studiedWeek(), { today: today(), metas: S().flex.metas });
+    function cardHtml(item, day, p) {
+        const info = p.itens[item.id] || { feito: 0, falta: item.duration, estado: 'pendente' };
+        if (F.isAtividade(item)) {
+            const a = F.atividade(S(), item.atividade), done = info.estado === 'feito';
+            return `<li class="fx-card atv${done ? ' ok' : ''}" data-id="${esc(item.id)}" data-day="${day}" ${atvColor(a)} tabindex="0" role="button" aria-label="${esc(`${item.label || a?.nome || 'Atividade'}, ${hm(item.duration)}, atividade`)}">
+                <span class="fx-ico atv-ico">${atvIcon(a, 34)}</span><span class="fx-txt"><b>${esc(item.label || a?.nome || 'Atividade')}</b><small>${hm(item.duration)} · atividade</small></span>
+                <button type="button" class="fx-check" data-fx="toggle" aria-pressed="${done}" aria-label="${done ? 'Desmarcar' : 'Concluir'}">${B.ph('check')}</button></li>`;
+        }
+        const subject = subjectOf(item.subjectId), pct = Math.min(100, info.feito / item.duration * 100);
+        const text = info.estado === 'feito' ? 'Feito' : info.estado === 'faltou' ? `Faltou ${hm(info.falta)}` : info.feito ? `Faltam ${hm(info.falta)}` : '';
+        return `<li class="fx-card${info.estado === 'feito' ? ' ok' : ''}${info.estado === 'faltou' ? ' late' : ''}" data-id="${esc(item.id)}" data-day="${day}" ${color(subject)} tabindex="0" role="button" aria-label="${esc(`${subject?.subject || 'Matéria'}, ${hm(item.duration)}${text ? `, ${text}` : ''}`)}">
+            <span class="fx-ico">${subject ? B.icon(subject.subject, 34) : B.picture('books', 34)}</span>
+            <span class="fx-txt"><b>${esc(subject?.subject || 'Matéria apagada')}</b><small>${hm(item.duration)}${text ? ` · ${text}` : ''}${item.vemDe ? ` · veio de ${esc(DAY_SHORT[C.dayOf(item.vemDe) - 1].toLowerCase())}` : ''}</small><span class="qg-bar"><i style="width:${pct}%"></i></span></span>
+            ${info.estado === 'faltou' && !past() ? `<button type="button" class="qs-link fx-carry" data-fx="carry" data-min="${info.falta}">Passar para outro dia</button>` : ''}</li>`;
+    }
+    function dayHtml(w, d, p) {
+        const date = C.dateOf(state.week, d), list = w.days[d], study = list.filter(x => !F.isAtividade(x)).reduce((n, x) => n + x.duration, 0);
+        // Estudou além do planejado nesse dia: uma linha só, com o total e as matérias.
+        const more = Object.entries(p.extras[d] || {}), extra = more.length ? `<li class="fx-extra" title="${esc(more.map(([id, min]) => `${subjectOf(id)?.subject || 'outra matéria'}: ${hm(min)}`).join(', '))}">${B.ph('plus')}<span>${hm(more.reduce((n, [, min]) => n + min, 0))} a mais (${esc(more.map(([id]) => subjectOf(id)?.subject || 'outra').join(', '))})</span></li>` : '';
+        return `<section class="fx-day${date === today() ? ' now' : ''}${d === 7 ? ' sun' : ''}" data-day="${d}"><header><span>${DAY_SHORT[d - 1]} <b>${Number(date.slice(8))}</b></span><small>${study ? `${hm(study)} de estudo` : d === 7 ? 'Livre' : 'Sem estudo'}</small></header>
+            <ol class="fx-list" data-day="${d}">${list.map(item => cardHtml(item, d, p)).join('')}${extra}</ol>
+            ${past() ? '' : `<button type="button" class="fx-add" data-cr="new" data-day="${d}">${B.ph('plus')} Adicionar</button>`}</section>`;
+    }
+    function flexSideHtml(p) {
+        const metas = S().flex.metas, subjects = (appData.cycleItems || []).filter(s => metas[s.id] || p.semana[s.id]);
+        const goal = Object.values(metas).reduce((a, b) => a + b, 0), done = Object.values(p.semana).reduce((a, b) => a + b, 0);
+        return `<aside class="cr-side"><header><h2>Metas da semana</h2><p class="qg-muted">${hm(done)} de ${hm(goal)}</p></header>
+            <div class="cr-metas">${subjects.map(s => {
+                const g = metas[s.id] || 0, f = Math.round(p.semana[s.id] || 0), pct = g ? Math.min(100, f / g * 100) : 100;
+                return `<button type="button" class="cr-meta${g && f >= g ? ' full' : ''}" data-cr="metas" ${color(s)}>${B.icon(s.subject, 26)}<span class="qg-sp"><span class="cr-mrow"><b>${esc(s.subject)}</b><small>${hm(f)} de ${g ? hm(g) : '—'} esta semana</small></span><span class="qg-bar"><i style="width:${pct}%"></i></span></span></button>`;
+            }).join('') || '<p class="qg-muted">Nenhuma meta ainda.</p>'}</div>
+            <button type="button" class="qg-btn light" data-cr="metas">${B.ph('target')} Editar metas</button></aside>`;
+    }
+    function renderFlex(single) {
+        const w = flexWeek(), p = flexProgress(), show = single ? [state.day] : [1, 2, 3, 4, 5, 6, 7];
+        root.innerHTML = `${headHtml()}${single ? chipsHtml() : ''}
+            <div class="cr-layout"><div class="cr-board fx-board${past() ? ' past' : ''}" style="--cols:${show.length}">${show.map(d => dayHtml(w, d, p)).join('')}</div>${flexSideHtml(p)}</div>`;
         B.hydrate?.(root);
     }
 
@@ -94,9 +159,9 @@
         const r = fn();
         if (r && r.ok === false) { showToast(r.message || 'Não foi possível mudar.', true); render(); return; }
         saveAppData(); render(); refreshOthers();
-        const v = C.validate(blocks(), []);
+        const v = flexMode() ? { overlaps: [], sunday: [] } : C.validate(blocks(), []);
         const extra = v.overlaps.length ? ' Atenção: blocos sobrepostos.' : v.sunday.length ? ' Atenção: domingo ocupado.' : '';
-        mostrarDesfazer(`${message}${extra}`, () => { appData.studySchedule = JSON.parse(before); saveAppData(); render(); refreshOthers(); });
+        mostrarDesfazer(`${typeof message === 'function' ? message(r) : message}${extra}`, () => { appData.studySchedule = JSON.parse(before); saveAppData(); render(); refreshOthers(); });
     }
     const refreshOthers = () => { window.KingHoje?.render?.(); };
 
@@ -106,21 +171,32 @@
         const b = id ? blocks().find(x => String(x.id) === String(id)) : null;
         const base = b || { day: state.day, start: freeStart(state.day), duration: 60, subjectId: appData.cycleItems?.[0]?.id ?? '', type: 'teoria', ...preset };
         const subjects = [['', 'Sem matéria (revisões, simulado)'], ...(appData.cycleItems || []).map(s => [s.id, s.subject])];
-        const canStart = b && b.subjectId && b.status !== 'completed' && state.week === C.monday(today());
-        const node = UI.modal('crEdit', b ? 'Editar bloco' : 'Novo bloco', `<form class="cr-form">
-            <label>Matéria<select class="qg-input" name="subjectId">${UI.options(subjects, String(base.subjectId ?? ''))}</select></label>
-            <label class="cr-label"${base.subjectId ? ' hidden' : ''}>Nome<input class="qg-input" name="label" maxlength="40" value="${esc(base.label || 'Revisões + questões')}"></label>
-            <label>Tipo<select class="qg-input" name="type">${UI.options(Object.entries(C.TYPES), base.type)}</select></label>
+        const canStart = b && b.subjectId && !b.atividade && b.status !== 'completed' && state.week === C.monday(today());
+        const chosen = base.atividade ? `a:${base.atividade}` : String(base.subjectId ?? '');
+        // Matérias e, num grupo à parte, as atividades do dia a dia (não contam como estudo).
+        const choices = `${UI.options(subjects, chosen)}<optgroup label="Atividades (não contam como estudo)">${F.lista(S()).map(a => `<option value="a:${esc(a.id)}"${chosen === `a:${a.id}` ? ' selected' : ''}>${esc(a.nome)}</option>`).join('')}<option value="__nova">+ Nova atividade…</option></optgroup>`;
+        const node = UI.modal('crEdit', b ? (b.atividade ? 'Editar atividade' : 'Editar bloco') : 'Novo bloco', `<form class="cr-form">
+            <label>Matéria ou atividade<select class="qg-input" name="subjectId">${choices}</select></label>
+            <label class="cr-label"${base.subjectId || base.atividade ? ' hidden' : ''}>Nome<input class="qg-input" name="label" maxlength="40" value="${esc(base.label || 'Revisões + questões')}"></label>
+            <label class="cr-type"${base.atividade ? ' hidden' : ''}>Tipo<select class="qg-input" name="type">${UI.options(Object.entries(C.TYPES), base.type)}</select></label>
             <label>Dia<select class="qg-input" name="day">${UI.options(C.DAYS.map((d, i) => [i + 1, d]), String(base.day))}</select></label>
             <div class="cr-two"><label>Início<input class="qg-input" type="time" name="start" step="300" value="${esc(base.start)}" required></label>
             <label>Duração<span class="cr-dur"><input class="qg-input" type="number" name="h" min="0" max="12" inputmode="numeric" value="${Math.floor(base.duration / 60)}"> h <input class="qg-input" type="number" name="m" min="0" max="55" step="5" inputmode="numeric" value="${base.duration % 60}"> min</span></label></div>
-        </form>`, `${b ? `<button type="button" class="qg-btn light" data-ed="delete">${B.ph('trash')} Apagar</button>` : ''}${canStart ? `<button type="button" class="qg-btn light" data-ed="start">${B.ph('play')} Iniciar</button>` : ''}<button type="button" class="qg-btn" data-ed="save">Salvar</button>`);
+        </form>`, `${b ? `<button type="button" class="qg-btn light" data-ed="delete">${B.ph('trash')} Apagar</button>` : ''}${b?.atividade && state.week === C.monday(today()) ? `<button type="button" class="qg-btn light" data-ed="done">${B.ph('check')} ${b.status === 'completed' ? 'Desmarcar' : 'Concluir'}</button>` : ''}${canStart ? `<button type="button" class="qg-btn light" data-ed="start">${B.ph('play')} Iniciar</button>` : ''}<button type="button" class="qg-btn" data-ed="save">Salvar</button>`);
         const form = node.querySelector('form');
-        form.elements.subjectId.addEventListener('change', () => { node.querySelector('.cr-label').hidden = Boolean(form.elements.subjectId.value); });
+        let last = chosen;
+        form.elements.subjectId.addEventListener('change', () => {
+            const v = form.elements.subjectId.value;
+            if (v === '__nova') { form.elements.subjectId.value = last; openNovaAtividade(a => { const o = document.createElement('option'); o.value = `a:${a.id}`; o.textContent = a.nome; form.elements.subjectId.querySelector('optgroup').insertBefore(o, form.elements.subjectId.querySelector('[value="__nova"]')); form.elements.subjectId.value = o.value; last = o.value; form.elements.subjectId.dispatchEvent(new Event('change')); }); return; }
+            last = v;
+            node.querySelector('.cr-label').hidden = Boolean(v);
+            node.querySelector('.cr-type').hidden = v.startsWith('a:');
+        });
         node.addEventListener('click', async event => {
             const action = event.target.closest('[data-ed]')?.dataset.ed;
             if (!action) return;
             if (action === 'start') { node.close(); startBlock(b.id); return; }
+            if (action === 'done') { node.close(); const was = b.status === 'completed'; commit(() => C.setStatus(S(), { weekKey: state.week, id: b.id, status: was ? 'pending' : 'completed', today: today() }), was ? 'Atividade desmarcada.' : 'Atividade concluída.'); if (!was) pop(b.id); return; }
             if (action === 'delete') {
                 node.close();
                 const scope = b.tpl ? await askScope('Apagar bloco') : 'semana';
@@ -131,8 +207,9 @@
             if (!C.validClock(f.start.value)) return showToast('Escolha a hora de início.', true);
             if (duration < 5) return showToast('A duração precisa ter pelo menos 5 minutos.', true);
             if (C.toMinutes(f.start.value) + duration > 24 * 60) return showToast('O bloco passa da meia-noite.', true);
-            const sub = f.subjectId.value, subject = sub === '' ? '' : subjectOf(sub)?.id ?? sub;
-            const changes = { subjectId: subject, type: f.type.value, day: Number(f.day.value), start: f.start.value, duration, label: subject === '' ? f.label.value.trim().slice(0, 40) || 'Revisões + questões' : undefined };
+            const sub = f.subjectId.value, atividade = sub.startsWith('a:') ? sub.slice(2) : '', subject = sub === '' || atividade ? '' : subjectOf(sub)?.id ?? sub;
+            const changes = atividade ? { subjectId: '', atividade, type: 'teoria', day: Number(f.day.value), start: f.start.value, duration, label: '' }
+                : { subjectId: subject, atividade: '', type: f.type.value, day: Number(f.day.value), start: f.start.value, duration, label: subject === '' ? f.label.value.trim().slice(0, 40) || 'Revisões + questões' : undefined };
             node.close();
             const scope = await askScope(b ? 'Salvar mudança' : 'Novo bloco');
             if (!scope) return;
@@ -155,9 +232,101 @@
             node.close(); saveAppData(); render();
         });
     }
+    /* ---------- atividades: criar a sua (nome, cor e ícone da galeria Fluent) ---------- */
+    function openNovaAtividade(done) {
+        let icone = 'star', cor = F.CORES[F.lista(S()).length % F.CORES.length];
+        const gallery = termo => F.buscarIcones(termo).map(g => `<button type="button" class="atv-pick${g.icone === icone ? ' on' : ''}" data-icone="${g.icone}" aria-pressed="${g.icone === icone}" title="${esc(g.palavras.split(' ')[0])}">${B.picture(g.icone, 36)}</button>`).join('') || '<p class="qg-muted">Nenhum ícone com esse nome.</p>';
+        const node = UI.modal('crAtv', 'Nova atividade', `<form class="cr-form atv-form">
+            <label>Nome<input class="qg-input" name="nome" maxlength="30" placeholder="Ex.: Inglês no curso, Futsal" required></label>
+            <fieldset class="atv-cores"><legend>Cor</legend>${F.CORES.map(c => `<button type="button" data-cor="${c}" style="--c:${c}" aria-pressed="${c === cor}" aria-label="Cor ${c}"></button>`).join('')}</fieldset>
+            <label>Ícone<input class="qg-input" type="search" name="busca" placeholder="Buscar: música, academia, cachorro…" autocomplete="off"></label>
+            <div class="atv-gallery" role="group" aria-label="Ícones">${gallery('')}</div></form>`, '<button type="button" class="qg-btn" data-ok>Criar</button>');
+        const form = node.querySelector('form'), grid = node.querySelector('.atv-gallery');
+        form.elements.busca.addEventListener('input', () => { grid.innerHTML = gallery(form.elements.busca.value); });
+        form.addEventListener('submit', event => event.preventDefault());
+        node.addEventListener('click', event => {
+            const pick = event.target.closest('[data-icone]'), swatch = event.target.closest('[data-cor]');
+            if (pick) { icone = pick.dataset.icone; grid.querySelectorAll('[data-icone]').forEach(x => { x.classList.toggle('on', x === pick); x.setAttribute('aria-pressed', x === pick); }); }
+            if (swatch) { cor = swatch.dataset.cor; node.querySelectorAll('[data-cor]').forEach(x => x.setAttribute('aria-pressed', x === swatch)); }
+            if (event.target.closest('[data-ok]')) {
+                const r = F.criarAtividade(S(), { nome: form.elements.nome.value, icone, cor });
+                if (!r.ok) return showToast(r.message, true);
+                saveAppData(); node.close(); showToast(`Atividade "${r.atividade.nome}" criada.`); done?.(r.atividade);
+            }
+        });
+    }
+    // Micro-animação do ícone ao tocar ou concluir (só transform/opacity; o CSS respeita "reduzir movimento").
+    function pop(id) {
+        requestAnimationFrame(() => root.querySelectorAll(`[data-id="${CSS.escape(String(id))}"] .atv-ico, [data-id="${CSS.escape(String(id))}"] .fx-check`).forEach(el => { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }));
+    }
+
+    /* ---------- modo Flexível: editar bloco, metas, distribuir, passar o que faltou ---------- */
+    function openFlexEdit(id, day = state.day) {
+        if (past()) return showToast('Semana passada: só para consulta.');
+        const w = flexWeek(), found = id ? [1, 2, 3, 4, 5, 6, 7].map(d => ({ d, item: w.days[d].find(x => String(x.id) === String(id)) })).find(x => x.item) : null;
+        const item = found?.item, isAtv = item ? F.isAtividade(item) : false;
+        let kind = isAtv ? 'atividade' : 'materia', atv = item?.atividade || F.ATIVIDADES[0].id;
+        const base = item || { duration: 60, subjectId: appData.cycleItems?.[0]?.id ?? '' }, info = item ? flexProgress().itens[item.id] : null;
+        const canStart = item && !isAtv && info?.estado !== 'feito' && state.week === C.monday(today()) && C.dateOf(state.week, found.d) === today();
+        const picks = () => `${F.lista(S()).map(a => `<button type="button" class="atv-pick${a.id === atv ? ' on' : ''}" data-atv="${esc(a.id)}" aria-pressed="${a.id === atv}" ${atvColor(a)}>${atvIcon(a, 32)}<small>${esc(a.nome)}</small></button>`).join('')}<button type="button" class="atv-pick novo" data-atv-new>${B.ph('plus')}<small>Nova</small></button>`;
+        const node = UI.modal('crFlexEdit', item ? (isAtv ? 'Editar atividade' : 'Editar bloco') : 'Novo bloco', `<form class="cr-form">
+            ${item ? '' : `<div class="cr-mode small" role="radiogroup" aria-label="Tipo"><button type="button" role="radio" data-kind="materia" aria-checked="${kind === 'materia'}">Matéria</button><button type="button" role="radio" data-kind="atividade" aria-checked="${kind === 'atividade'}">Atividade</button></div>`}
+            <label class="fx-mat"${kind === 'atividade' ? ' hidden' : ''}>Matéria<select class="qg-input" name="subjectId">${UI.options((appData.cycleItems || []).map(s => [s.id, s.subject]), String(base.subjectId ?? ''))}</select></label>
+            <div class="fx-atv atv-grid" role="group" aria-label="Atividade"${kind === 'materia' ? ' hidden' : ''}>${picks()}</div>
+            <div class="cr-two"><label>Dia<select class="qg-input" name="day">${UI.options(C.DAYS.map((d, i) => [i + 1, d]), String(found?.d || day))}</select></label>
+            <label>Duração<span class="cr-dur"><input class="qg-input" type="number" name="h" min="0" max="16" inputmode="numeric" value="${Math.floor(base.duration / 60)}"> h <input class="qg-input" type="number" name="m" min="0" max="55" step="5" inputmode="numeric" value="${base.duration % 60}"> min</span></label></div>
+        </form>`, `${item ? `<button type="button" class="qg-btn light" data-ed="delete">${B.ph('trash')} Apagar</button>` : ''}${canStart ? `<button type="button" class="qg-btn light" data-ed="start">${B.ph('play')} Iniciar</button>` : ''}<button type="button" class="qg-btn" data-ed="save">Salvar</button>`);
+        const form = node.querySelector('form'), grid = node.querySelector('.fx-atv');
+        node.addEventListener('click', event => {
+            const k = event.target.closest('[data-kind]'), a = event.target.closest('[data-atv]');
+            if (k) { kind = k.dataset.kind; node.querySelectorAll('[data-kind]').forEach(x => x.setAttribute('aria-checked', x === k)); node.querySelector('.fx-mat').hidden = kind !== 'materia'; grid.hidden = kind !== 'atividade'; return; }
+            if (a) { atv = a.dataset.atv; grid.innerHTML = picks(); grid.querySelector(`[data-atv="${CSS.escape(atv)}"] img`)?.classList.add('pop'); return; }
+            if (event.target.closest('[data-atv-new]')) { openNovaAtividade(nova => { atv = nova.id; grid.innerHTML = picks(); }); return; }
+            const action = event.target.closest('[data-ed]')?.dataset.ed;
+            if (!action) return;
+            if (action === 'start') { node.close(); startBlock(item.id); return; }
+            if (action === 'delete') { node.close(); commit(() => F.remove(S(), { weekKey: state.week, id: item.id, today: today() }), 'Bloco apagado.'); return; }
+            const f = form.elements, duration = (Number(f.h.value) || 0) * 60 + (Number(f.m.value) || 0), d = Number(f.day.value);
+            if (duration < 5) return showToast('A duração precisa ter pelo menos 5 minutos.', true);
+            if (kind === 'materia' && !f.subjectId.value) return showToast('Escolha a matéria.', true);
+            const subjectId = subjectOf(f.subjectId.value)?.id ?? f.subjectId.value;
+            node.close();
+            if (item) commit(() => F.edit(S(), { weekKey: state.week, id: item.id, changes: { duration, day: d, ...(isAtv ? { atividade: atv } : { subjectId }) }, today: today() }), 'Bloco atualizado.');
+            else { state.day = d; commit(() => F.add(S(), { weekKey: state.week, day: d, item: kind === 'atividade' ? { kind, atividade: atv, duration } : { kind, subjectId, duration }, today: today() }), `${kind === 'atividade' ? 'Atividade' : 'Bloco'} adicionado em ${C.DAYS[d - 1].toLowerCase()}.`); }
+        });
+    }
+    function openMetas() {
+        const metas = S().flex.metas, subjects = appData.cycleItems || [];
+        const node = UI.modal('crMetas', 'Metas da semana', `<p class="qg-muted">Horas de estudo por matéria em cada semana. O cronômetro desconta daqui.</p><form class="fx-metas">${subjects.map(s => { const g = metas[s.id] || 0; return `<div class="fx-mrow" ${color(s)}>${B.icon(s.subject, 28)}<b class="qg-sp">${esc(s.subject)}</b><span class="cr-dur"><input class="qg-input" type="number" name="h-${esc(s.id)}" min="0" max="30" inputmode="numeric" value="${Math.floor(g / 60)}" aria-label="Horas de ${esc(s.subject)}"> h <input class="qg-input" type="number" name="m-${esc(s.id)}" min="0" max="55" step="5" inputmode="numeric" value="${g % 60}" aria-label="Minutos de ${esc(s.subject)}"> min</span></div>`; }).join('')}</form>`, '<button type="button" class="qg-btn" data-ok>Salvar</button>');
+        node.querySelector('[data-ok]').addEventListener('click', () => {
+            const f = node.querySelector('form').elements;
+            const before = JSON.stringify(appData.studySchedule);
+            for (const s of subjects) {
+                const r = F.setMeta(S(), s.id, (Number(f[`h-${s.id}`].value) || 0) * 60 + (Number(f[`m-${s.id}`].value) || 0));
+                if (!r.ok) { appData.studySchedule = JSON.parse(before); return showToast(`${s.subject}: ${r.message}`, true); }
+            }
+            node.close(); saveAppData(); render(); refreshOthers(); showToast('Metas salvas. Use "Distribuir pela semana" para refazer os blocos.');
+        });
+    }
+    function spread() {
+        commit(() => F.rebuild(S(), { weekKey: state.week, today: today(), studied: studiedWeek() }), r => {
+            const left = Object.entries(r.sobra || {}).filter(([, m]) => m > 0);
+            return left.length ? `Semana distribuída. Não coube: ${left.map(([id, m]) => `${subjectOf(id)?.subject || 'matéria'} ${hm(m)}`).join(', ')} (limite de 5 h por dia e 3 h no sábado).` : 'Semana distribuída (até 5 h por dia, 3 h no sábado).';
+        });
+    }
+    function carryOver(id, falta) {
+        commit(() => F.carry(S(), { weekKey: state.week, id, falta, today: today() }), r => r.weekKey === state.week ? `${hm(falta)} passaram para ${C.DAYS[r.day - 1].toLowerCase()}.` : `${hm(falta)} passaram para a próxima segunda.`);
+    }
+    function toggleAtv(id) {
+        const item = [1, 2, 3, 4, 5, 6, 7].flatMap(d => flexWeek().days[d]).find(x => String(x.id) === String(id));
+        if (!item) return;
+        commit(() => F.edit(S(), { weekKey: state.week, id, changes: { done: !item.done }, today: today() }), item.done ? 'Atividade desmarcada.' : 'Atividade concluída.');
+        if (item.done) pop(id);
+    }
+
     function openMore() {
         const node = UI.modal('crMore', 'Semana', `<div class="qs-lines">
-            ${past() ? '' : `<button type="button" class="qs-line" data-mo="model">${B.ph('arrow-counter-clockwise')}<span>Voltar esta semana para a semana-modelo</span></button>
+            ${past() || flexMode() ? '' : `<button type="button" class="qs-line" data-mo="model">${B.ph('arrow-counter-clockwise')}<span>Voltar esta semana para a semana-modelo</span></button>
             <button type="button" class="qs-line" data-mo="copy">${B.ph('cards')}<span>Copiar esta semana para a próxima</span></button>
             <button type="button" class="qs-line" data-mo="all">${B.ph('calendar-blank')}<span>Usar esta semana como semana-modelo</span></button>`}
             ${window.KingEnemTools?.abrirPesos ? `<button type="button" class="qs-line" data-mo="weights">${B.ph('sliders-horizontal')}<span>Pesos das áreas do ENEM</span></button>` : ''}</div>`);
@@ -172,10 +341,59 @@
         });
     }
 
+    /* ---------- Flexível: arrastar para mudar a ordem ou passar para outro dia ---------- */
+    // Solta sobre outra lista (outro dia) ou sobre o chip do dia (celular). A posição é contada pelo meio dos cartões.
+    function dropTarget(x, y) {
+        const hit = document.elementFromPoint(x, y);
+        const list = hit?.closest?.('.fx-day')?.querySelector('.fx-list'), chip = hit?.closest?.('.cr-chips [data-day]');
+        if (list) {
+            const cards = [...list.querySelectorAll('.fx-card:not(.lift)')];
+            return { day: Number(list.dataset.day), index: cards.filter(c => { const r = c.getBoundingClientRect(); return r.top + r.height / 2 < y; }).length, list };
+        }
+        if (chip) return { day: Number(chip.dataset.day), index: null, chip };
+        return null;
+    }
+    root.addEventListener('pointerdown', event => {
+        const el = event.target.closest('.fx-card[data-id]');
+        if (!el || event.button > 0 || event.target.closest('button') || past()) return;
+        state.fdrag = { el, id: el.dataset.id, day: Number(el.dataset.day), x0: event.clientX, y0: event.clientY, lastY: event.clientY, touch: event.pointerType === 'touch', armed: event.pointerType !== 'touch', moved: false, pan: false };
+        try { el.setPointerCapture?.(event.pointerId); } catch { /* ponteiro já solto */ }
+        if (state.fdrag.touch) state.fdrag.timer = setTimeout(() => { const d = state.fdrag; if (d && !d.pan) { d.armed = true; el.classList.add('lift'); navigator.vibrate?.(12); } }, 280);
+    });
+    root.addEventListener('pointermove', event => {
+        const d = state.fdrag; if (!d) return;
+        const dx = event.clientX - d.x0, dy = event.clientY - d.y0;
+        if (!d.armed) {
+            if (Math.hypot(dx, dy) > 8) { clearTimeout(d.timer); d.pan = true; }
+            if (d.pan && Math.abs(dy) > Math.abs(dx)) window.scrollBy(0, d.lastY - event.clientY);
+            d.lastY = event.clientY;
+            return;
+        }
+        if (!d.moved && Math.hypot(dx, dy) < 6) return;
+        d.moved = true; d.el.classList.add('lift'); event.preventDefault();
+        d.el.style.transform = `translate(${dx}px, ${dy}px)`;
+        root.querySelectorAll('.drop').forEach(n => n.classList.remove('drop'));
+        d.target = dropTarget(event.clientX, event.clientY);
+        (d.target?.list || d.target?.chip)?.classList.add('drop');
+    });
+    function finishFlex(event, cancelled) {
+        const d = state.fdrag; state.fdrag = null;
+        clearTimeout(d.timer);
+        root.querySelectorAll('.drop').forEach(n => n.classList.remove('drop'));
+        if (cancelled) return render();
+        if (d.pan) { const dx = event.clientX - d.x0, dy = event.clientY - d.y0; if (oneDay() && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftDay(dx < 0 ? 1 : -1); return; }
+        if (!d.moved) { d.el.classList.remove('lift'); pop(d.id); openFlexEdit(d.id); return; }
+        const t = d.target;
+        if (!t) return render();
+        const list = flexWeek().days[d.day], from = list.findIndex(x => String(x.id) === String(d.id));
+        if (t.day === d.day && (t.index === from || t.index === null)) return render();
+        commit(() => F.move(S(), { weekKey: state.week, id: d.id, day: t.day, index: t.index ?? undefined, today: today() }), t.day === d.day ? 'Ordem do dia mudou.' : `Bloco passou para ${C.DAYS[t.day - 1].toLowerCase()}.`);
+    }
+
     /* ---------- arrastar e puxar a borda (mouse, toque e caneta) ---------- */
     root.addEventListener('pointerdown', event => {
         const el = event.target.closest('.cr-block[data-id]');
-        if (event.button > 0) return;
+        if (event.button > 0 || event.target.closest('.fx-card')) return;
         if (!el || past()) { if (oneDay() && event.pointerType !== 'mouse') state.swipe = { x: event.clientX, y: event.clientY }; return; }
         const b = blocks().find(x => String(x.id) === el.dataset.id); if (!b) return;
         const grid = el.closest('.cr-grid');
@@ -212,6 +430,7 @@
         }
     });
     async function finish(event, cancelled) {
+        if (state.fdrag) return finishFlex(event, cancelled);
         const d = state.drag; state.drag = null;
         if (!d) {
             const s = state.swipe; state.swipe = null;
@@ -231,8 +450,12 @@
     }
     root.addEventListener('pointerup', event => finish(event, false));
     root.addEventListener('pointercancel', event => finish(event, true));
-    root.addEventListener('touchmove', event => { if (state.drag?.armed) event.preventDefault(); }, { passive: false });
-    root.addEventListener('keydown', event => { const el = event.target.closest?.('.cr-block[data-id]'); if (el && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openEdit(el.dataset.id); } });
+    root.addEventListener('touchmove', event => { if (state.drag?.armed || state.fdrag?.armed) event.preventDefault(); }, { passive: false });
+    root.addEventListener('keydown', event => {
+        if (event.target.closest?.('button')) return;
+        const el = event.target.closest?.('.cr-block[data-id], .fx-card[data-id]');
+        if (el && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); if (el.classList.contains('fx-card')) openFlexEdit(el.dataset.id); else openEdit(el.dataset.id); }
+    });
     function shiftDay(step) {
         const next = state.day + step;
         if (next < 1) { state.week = C.addDays(state.week, -7); state.day = 7; }
@@ -241,21 +464,47 @@
         render();
     }
     root.addEventListener('click', event => {
+        const fx = event.target.closest('[data-fx]');
+        if (fx) { const id = fx.closest('[data-id]')?.dataset.id; if (fx.dataset.fx === 'toggle') toggleAtv(id); if (fx.dataset.fx === 'carry') carryOver(id, Number(fx.dataset.min)); return; }
         const button = event.target.closest('[data-cr]'); if (!button) return;
         const action = button.dataset.cr;
         if (action === 'prev' || action === 'next') { state.week = C.addDays(state.week, action === 'prev' ? -7 : 7); render(); }
         if (action === 'today') goCurrentWeek();
         if (action === 'day') { state.day = Number(button.dataset.day); render(); }
-        if (action === 'new') openEdit(null);
+        if (action === 'new') { if (flexMode()) openFlexEdit(null, Number(button.dataset.day) || state.day); else openEdit(null); }
         if (action === 'more') openMore();
         if (action === 'meta') openMeta(button.dataset.id);
+        if (action === 'metas') openMetas();
+        if (action === 'spread') spread();
+        if (action === 'mode' && button.dataset.mode !== S().mode) {
+            const m = button.dataset.mode;
+            commit(() => F.setMode(S(), m), m === 'flexivel' ? 'Modo Flexível: blocos com duração, sem horário. A semana com horário continua guardada.' : 'Modo Com horário. Os blocos flexíveis continuam guardados.');
+        }
     });
     let lastSingle = null;
     addEventListener('resize', () => { const single = oneDay(); if (single !== lastSingle && document.getElementById('cronograma')?.classList.contains('active')) { lastSingle = single; render(); } });
 
     /* ---------- ligação com o cronômetro e a tela Hoje ---------- */
     function goCurrentWeek() { state.week = C.monday(today()); state.day = C.dayOf(today()); render(); }
+    // Flexível: o cronômetro recebe o que falta do bloco; o tempo estudado desconta sozinho (pelo histórico).
+    function startFlex(id, weekKey) {
+        const w = F.week(S(), weekKey, today()), item = [1, 2, 3, 4, 5, 6, 7].flatMap(d => w.days[d]).find(x => String(x.id) === String(id)), mat = subjectOf(item?.subjectId);
+        if (!item || !mat) return;
+        if (appData.pendingStudySession) return showToast('Há uma sessão sem resumo. Registre ou descarte esse lembrete no painel Hoje.', true);
+        if (typeof isRunning !== 'undefined' && isRunning) return showToast('Pause ou conclua o cronômetro atual antes de iniciar outro bloco.', true);
+        const left = Math.max(5, F.progress(w, studiedWeek(weekKey), { today: today() }).itens[item.id]?.falta || item.duration);
+        const set = (elId, value) => { const el = document.getElementById(elId); if (el) el.value = value; };
+        const sel = document.getElementById('activeSubjectSelect'); if (sel) sel.value = String(mat.id);
+        set('inputHours', Math.floor(left / 60)); set('inputMinutes', left % 60); set('inputSeconds', 0);
+        if (typeof setMode === 'function') setMode('estudo');
+        if (typeof atualizarSeletorDeMaterias === 'function') atualizarSeletorDeMaterias();
+        if (typeof sincronizarTempo === 'function') sincronizarTempo();
+        saveAppData();
+        if (!document.getElementById('dashboard')?.classList.contains('active')) showSection('dashboard');
+        showToast(`${mat.subject}: ${hm(left)} preparados no cronômetro.`);
+    }
     function startBlock(id, weekKey = C.monday(today())) {
+        if (flexMode()) return startFlex(id, weekKey);
         const block = C.findBlock(S(), weekKey, id, today()), mat = subjectOf(block?.subjectId);
         if (!block || !mat) return;
         if (appData.pendingStudySession) return showToast('Há uma sessão sem resumo. Registre ou descarte esse lembrete no painel Hoje.', true);

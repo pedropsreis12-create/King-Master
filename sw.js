@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261203-v26';
+const CACHE_VERSION = 'king-master-20261204-v27';
 const APP_SHELL = [
     './',
     './index.html',
@@ -21,6 +21,7 @@ const APP_SHELL = [
     './auth-warmup.js',
     './timer-recovery.js',
     './cronograma-core.js',
+    './cronograma-flex-core.js',
     './cronograma-ia.js',
     './flashcards-core.js',
     './mock-exam-core.js',

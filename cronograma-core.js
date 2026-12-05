@@ -29,12 +29,14 @@
     const uid = prefix => `${prefix}${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
     /* Campos que definem um bloco (o resto é estado da semana: status, resultado, assunto). */
-    const SHAPE = ['day', 'start', 'duration', 'subjectId', 'type'];
+    const SHAPE = ['day', 'start', 'duration', 'subjectId', 'type', 'atividade'];
     function clean(block) {
         const day = Math.min(7, Math.max(1, Math.round(Number(block?.day) || 1)));
         const start = validClock(block?.start) ? block.start : '08:00';
         const duration = Math.min(24 * 60 - toMinutes(start), Math.max(5, Math.round(Number(block?.duration) || 50)));
-        return { day, start, duration, subjectId: block?.subjectId ?? '', type: TYPES[block?.type] ? block.type : 'teoria' };
+        // Atividade (academia, escola...): ocupa a grade, mas nunca conta como estudo.
+        const atividade = block?.atividade ? String(block.atividade) : '';
+        return { day, start, duration, subjectId: atividade ? '' : block?.subjectId ?? '', type: TYPES[block?.type] ? block.type : 'teoria', ...(atividade ? { atividade } : {}) };
     }
 
     /* ---------- semana-modelo pedida (dez/2026) ---------- */
@@ -106,7 +108,7 @@
             if (target.removed.includes(String(t.id))) continue;
             const mine = byTpl.get(String(t.id));
             if (!mine) target.blocks.push({ id: `${weekKey}-${t.id}`, tpl: String(t.id), ...clean(t), ...(t.label ? { label: t.label } : {}), status: 'pending' });
-            else if (!locked(mine)) { Object.assign(mine, clean(t)); if (t.label) mine.label = t.label; else delete mine.label; }
+            else if (!locked(mine)) { delete mine.atividade; Object.assign(mine, clean(t)); if (t.label) mine.label = t.label; else delete mine.label; }
         }
         const alive = new Set(template.map(t => String(t.id)));
         target.blocks = target.blocks.filter(b => !b.tpl || alive.has(String(b.tpl)) || locked(b));
@@ -120,9 +122,10 @@
         const target = week(schedule, weekKey, today), block = target.blocks.find(b => String(b.id) === String(id));
         if (!block) return { ok: false, message: 'Bloco não encontrado.' };
         const next = clean({ ...block, ...changes });
+        if (!next.atividade) delete block.atividade;
         if (scope === 'todas') {
             const tpl = block.tpl && schedule.template.blocks.find(t => String(t.id) === String(block.tpl));
-            if (tpl) Object.assign(tpl, next);
+            if (tpl) { delete tpl.atividade; Object.assign(tpl, next); }
             else { const fresh = { id: uid('m'), ...next }; schedule.template.blocks.push(fresh); block.tpl = fresh.id; }
             if (block.own && block.status === 'pending') delete block.own;
             Object.assign(block, next);
@@ -191,18 +194,18 @@
 
     /* ---------- conferência ---------- */
     function validate(blocks, subjects = []) {
-        const overlaps = [], sunday = blocks.filter(b => Number(b.day) === 7), late = blocks.filter(b => end(b) > 24 * 60);
+        const overlaps = [], sunday = blocks.filter(b => Number(b.day) === 7 && !b.atividade), late = blocks.filter(b => end(b) > 24 * 60);
         for (let d = 1; d <= 7; d++) {
             const day = blocks.filter(b => Number(b.day) === d).sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
             for (let i = 1; i < day.length; i++) for (let j = 0; j < i; j++) if (toMinutes(day[i].start) < end(day[j])) overlaps.push([day[j], day[i]]);
         }
-        const used = new Set(blocks.map(b => String(b.subjectId)));
+        const used = new Set(blocks.filter(b => !b.atividade).map(b => String(b.subjectId)));
         const missing = subjects.filter(s => !used.has(String(s.id)));
         return { ok: !overlaps.length && !sunday.length && !late.length, overlaps, sunday, late, missing };
     }
     function minutesBySubject(blocks) {
         const out = {};
-        for (const b of blocks) if (b.status !== 'skipped') out[b.subjectId] = (out[b.subjectId] || 0) + Number(b.duration || 0);
+        for (const b of blocks) if (b.status !== 'skipped' && !b.atividade) out[b.subjectId] = (out[b.subjectId] || 0) + Number(b.duration || 0);
         return out;
     }
     // Blocos que mudaram entre duas listas (para destacar na prévia).

@@ -12,14 +12,22 @@
     const closure = date => list('dayClosures').find(item => item.id === date);
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-    function blocksOf(date) {
-        const core = window.KingCronogramaCore, d = new Date(`${date}T12:00:00`), week = core && appData.studySchedule && core.week(appData.studySchedule, core.monday(d), iso()), day = d.getDay() || 7;
+    const flexOn = () => appData.studySchedule?.mode === 'flexivel' && window.KingFlexCore;
+    const studiedWeek = key => window.KingFlexCore.studiedFromHistory(appData.historyItems, appData.cycleItems, key, item => dataHistoricoISO(item));
+    /* Todos os blocos do dia, inclusive atividades (academia, escola…). No modo Flexível vêm na ordem do dia, sem horário. */
+    function dayAll(date) {
+        const core = window.KingCronogramaCore; if (!core || !appData.studySchedule) return [];
+        if (flexOn()) return window.KingFlexCore.dayBlocks(appData.studySchedule, date, studiedWeek(core.monday(date)), iso());
+        const d = new Date(`${date}T12:00:00`), week = core.week(appData.studySchedule, core.monday(d), iso()), day = d.getDay() || 7;
         return (week?.blocks || []).filter(block => Number(block.day) === day && block.status !== 'skipped');
     }
+    // Só estudo: atividades nunca entram no plano, nas metas, no tempo estudado nem no Foguinho.
+    const blocksOf = date => dayAll(date).filter(block => !block.atividade);
     /* Semana com cronograma: dia sem bloco é dia livre, nunca inventa bloco genérico. */
     /* Cronograma vale por semana: semana sem nenhum bloco usa o plano genérico, que gira as matérias. */
     function weekHasSchedule(date) {
         const core = window.KingCronogramaCore;
+        if (core && flexOn()) { const w = window.KingFlexCore.week(appData.studySchedule, core.monday(date), iso()); return Object.values(w.days).some(list => list.some(x => !window.KingFlexCore.isAtividade(x))); }
         return Boolean(core && appData.studySchedule && core.week(appData.studySchedule, core.monday(date), iso()).blocks.some(block => block.status !== 'skipped'));
     }
     function studiedOn(date) {
@@ -47,7 +55,9 @@
         const saved = list('dayPlans').find(plan => plan.id === date);
         if (!saved) return { ...build(date), auto: true };
         // Plano montado antes de o cronograma existir: os blocos do cronograma entram no lugar dos genéricos.
-        if (saved.itens.some(item => item.blockId) || !blocksOf(date).length) return saved;
+        // Trocou de modo (com horário ↔ flexível): blocos antigos que não existem mais saem do plano.
+        const ids = new Set(blocksOf(date).map(block => String(block.id))), linked = saved.itens.filter(item => item.blockId);
+        if (!ids.size || (linked.length && linked.every(item => ids.has(String(item.blockId))))) return saved;
         const kept = saved.itens.filter(item => item.vemDe || ['feito', 'adiado'].includes(item.estado)), fresh = build(date, []).itens.filter(item => !kept.some(old => old.topicId && String(old.topicId) === String(item.topicId)));
         return { ...saved, itens: [...kept, ...fresh] };
     }
@@ -55,7 +65,7 @@
 
     /* ---------- tela ---------- */
     const hello = () => { const h = new Date().getHours(), name = String(appData.profileName || '').trim().split(/\s+/)[0]; return `${h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${name ? `, ${esc(name)}` : ''}`; };
-    const span = item => item.inicio ? `${item.inicio}–${Core.clockAdd(item.inicio, item.min)}` : `${item.min} min`;
+    const span = item => item.inicio ? `${item.inicio}–${Core.clockAdd(item.inicio, item.min)}` : hm(item.min * 60);
     const color = subject => subject ? window.KingMaterias.color(subject) : 'data-subject-color="outra" style="--c:var(--accent-color)"';
     const icon = (item, size) => { const subject = subjectOf(item), topic = topicOf(item); return !subject ? B.picture('books', size) : topic ? window.KingMaterias.topicIcon(subject, topic, size) : B.icon(subject.subject, size); };
     function nowHtml(current, plan) {
@@ -64,6 +74,22 @@
         return `<section class="hj-now" ${color(subject)}>${icon(current, 72)}<div class="qg-sp"><p class="hj-when">${[subject?.subject, span(current), current.vemDe ? `pendente de ${br(current.vemDe).slice(0, 5)}` : ''].filter(Boolean).map(esc).join(' · ')}</p><h2>${esc(current.nome)}</h2>${topic ? `<p>${Check.items(topic).filter(i => i.feito).length} de ${Check.items(topic).length} assuntos</p>` : ''}<div class="hj-do"><button type="button" class="qg-btn subject hj-go" data-hj="start">${B.ph('play')} Iniciar</button><button type="button" class="qg-btn light" data-hj="done">${B.ph('check')} Já fiz</button></div></div></section>`;
     }
     const blockHtml = (item, history, currentId) => `<button type="button" class="hj-block${Core.done(item, history) ? ' ok' : ''}" data-hj="block" data-id="${esc(item.id)}"${item.id === currentId ? ' aria-current="true"' : ''} ${color(subjectOf(item))}>${icon(item, 38)}<span><b>${esc(item.nome)}</b><small>${span(item)}</small></span>${Core.done(item, history) ? B.ph('check-circle') : ''}</button>`;
+    function activitiesHtml(date) {
+        const Flex = window.KingFlexCore, list = Flex ? dayAll(date).filter(block => block.atividade) : [];
+        if (!list.length) return '';
+        return `<section class="hj-atv" aria-label="Atividades de hoje"><h2>Também hoje <small>não conta como estudo</small></h2><div class="hj-atvlist">${list.map(block => {
+            const a = Flex.atividade(appData.studySchedule, block.atividade), done = block.status === 'completed';
+            return `<button type="button" class="hj-atvi${done ? ' ok' : ''}" data-hj="atv" data-id="${esc(block.id)}" aria-pressed="${done}" data-subject-color="atividade" style="--c:${a?.cor || '#9a8a78'}"><span class="atv-ico">${B.picture(a?.icone || 'spiral-calendar', 30)}</span><span><b>${esc(block.label || a?.nome || 'Atividade')}</b><small>${block.start ? `${block.start}–${Core.clockAdd(block.start, block.duration)}` : hm(block.duration * 60)}</small></span>${done ? B.ph('check') : ''}</button>`;
+        }).join('')}</div></section>`;
+    }
+    function toggleActivity(id) {
+        const core = window.KingCronogramaCore, key = core.monday(iso()), block = dayAll(iso()).find(b => String(b.id) === String(id));
+        if (!block) return;
+        if (block.flex) window.KingFlexCore.edit(appData.studySchedule, { weekKey: key, id, changes: { done: block.status !== 'completed' }, today: iso() });
+        else core.setStatus(appData.studySchedule, { weekKey: key, id, status: block.status === 'completed' ? 'pending' : 'completed', today: iso() });
+        saveAppData(); signature = ''; render();
+        if (block.status !== 'completed') requestAnimationFrame(() => box.querySelector(`[data-hj="atv"][data-id="${CSS.escape(String(id))}"] .atv-ico`)?.classList.add('pop'));
+    }
     function roadHtml(streak) {
         const total = Check.progress(appData.cycleItems), exam = examInfo();
         return `<section class="hj-road"><div class="hj-roadbar" role="group" aria-label="${total.done} de ${total.total} conteúdos concluídos">${appData.cycleItems.map(subject => { const p = Check.progress([subject]); return p.total ? `<span data-subject-color="${B.key(subject.subject) || 'outra'}" class="hj-seg" style="flex:${p.total};--c:${corSegura(B.SUBJECTS[B.key(subject.subject)]?.[1] || subject.color)}" tabindex="0" data-tip="${esc(subject.subject)}|${p.done} de ${p.total} conteúdos concluídos (${Math.round(p.done / p.total * 100)}%). É ${Math.round(p.total / total.total * 100)}% de todo o caminho."><i style="width:${p.done / p.total * 100}%"></i></span>` : ''; }).join('')}</div>
@@ -99,7 +125,7 @@
         const seconds = window.KingEstudo.todaySeconds(), goal = window.KingEstudo.goal(), pct = Math.min(100, seconds / goal * 100), streak = calcularSequenciaAtual(), closed = closure(today), late = new Date().getHours() >= EVENING || seconds >= goal;
         insight = insightOf();
         const html = `<header class="hj-top"><div class="qg-sp"><h1>${hello()}</h1><p class="qg-muted">${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>${B.ring(pct, 104, `<b class="qg-n">${hm(seconds)}</b><small>de ${hm(goal).replace('h00', 'h')}</small>`)}</header>
-            ${!weekHasSchedule(today) && appData.cycleItems.length ? `<p class="hj-nosched">${B.ph('calendar-blank')}<span>Sem cronograma nesta semana · <button type="button" class="qs-link" data-hj="plan">Montar agora</button></span></p>` : ''}<div class="hj-first">${nowHtml(current, plan)}<div data-timer></div></div>${items.length > 1 ? `<div class="hj-blocks">${items.map(item => blockHtml(item, history, current?.id)).join('')}</div>` : ''}
+            ${!weekHasSchedule(today) && appData.cycleItems.length ? `<p class="hj-nosched">${B.ph('calendar-blank')}<span>Sem cronograma nesta semana · <button type="button" class="qs-link" data-hj="plan">Montar agora</button></span></p>` : ''}<div class="hj-first">${nowHtml(current, plan)}<div data-timer></div></div>${items.length > 1 ? `<div class="hj-blocks">${items.map(item => blockHtml(item, history, current?.id)).join('')}</div>` : ''}${activitiesHtml(today)}
             ${roadHtml(streak)}<div class="hj-grid">${reviewsHtml()}${weekHtml()}${insight ? `<section class="hj-box hj-insight">${B.ph('sparkle')}<p>${esc(insight.text)}</p>${insight.topicId ? `<button type="button" class="qs-link" data-hj="insight">Revisar agora</button>` : ''}</section>` : ''}</div>
             ${late || closed ? `<section class="hj-box hj-close"><span>${B.ph('moon')}</span><div class="qg-sp"><b>${closed ? 'Dia fechado' : 'Fechar o dia'}</b><small>${closed ? 'O amanhã já está montado.' : 'Veja o resumo e deixe amanhã montado.'}</small></div><button type="button" class="qg-btn light" data-hj="close">${closed ? 'Rever' : 'Fechar o dia'}</button></section>` : ''}`;
         box.dataset.current = current?.id || '';
@@ -225,6 +251,7 @@
         if (action === 'review') window.KingRevisoes.start();
         if (action === 'insight') window.KingRevisoes.mini(insight.subjectId, insight.topicId);
         if (action === 'close') closeDay();
+        if (action === 'atv') toggleActivity(button.dataset.id);
         if (action === 'plan') { showSection('cronograma'); window.KingSchedule?.openSettings?.(); }
     });
     const refresh = () => { if (document.getElementById('dashboard').classList.contains('active')) render(); };

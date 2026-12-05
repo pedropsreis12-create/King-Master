@@ -226,3 +226,17 @@ html.fc-open .qg-timer { display: none; }
 .tg input { width: 62px; min-height: 42px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-body); color: var(--text-main); font: 700 1.1rem var(--km-font); text-align: center; }
 .tg-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; }
 .tg .tg-quick .qg-pill { min-height: 38px; padding: 0 12px; font-size: .8rem; }
+
+/* Atividades do dia (academia, escola…): à parte do estudo; tocar conclui. */
+.hj-atv { display: grid; gap: 8px; }
+.hj-atv h2 { margin: 0; font-size: 1rem; }
+.hj-atv h2 small { margin-left: 6px; color: var(--text-muted); font-size: .78rem; font-weight: 500; }
+.hj-atvlist { display: flex; flex-wrap: wrap; gap: 8px; }
+.hj-atvi { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 12px 6px 8px; border: 1px dashed color-mix(in srgb, var(--c) 45%, var(--border-color)); border-radius: 14px; background: var(--s); color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+.hj-atvi > span:nth-child(2) { display: grid; }
+.hj-atvi b { font-size: .88rem; }
+.hj-atvi small { color: var(--text-muted); font-size: .74rem; }
+.hj-atvi.ok { opacity: .7; }
+.hj-atvi.ok b { text-decoration: line-through; }
+.hj-atvi .atv-ico { display: grid; }
+.hj-atvi:focus-visible { outline: 3px solid var(--accent-color); outline-offset: 2px; }

@@ -303,3 +303,95 @@
     .cr-wlabel { min-width: 0; flex: 1; }
     .cr-week { flex: 1; }
 }
+
+/* ----- Dois modos: Com horário × Flexível (botão no topo) ----- */
+.cr-mode { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--bg-body); }
+.cr-mode button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 11px; background: none; color: var(--text-muted); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.cr-mode button[aria-checked="true"] { background: var(--card-bg); color: var(--text-main); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+.cr-mode button:focus-visible { outline: 3px solid var(--accent-color); outline-offset: 1px; }
+.cr-mode.small { justify-self: start; }
+.cr-atvsum { font-size: .8rem !important; }
+
+/* Atividade na grade com horário: cor própria e suave, borda tracejada (não é estudo). */
+.cr-block.atv { border-style: dashed; border-left-style: solid; }
+.cr-block.atv .cr-bi img { width: 26px; height: 26px; }
+
+/* ----- Modo Flexível: uma lista por dia, na ordem, sem horário ----- */
+.fx-board { display: grid; grid-template-columns: repeat(var(--cols, 7), minmax(128px, 1fr)); gap: 8px; padding: 10px; }
+/* No Flexível as metas ficam embaixo dos dias, em colunas. */
+#cronogramaRoot.flex .cr-layout { grid-template-columns: 1fr; }
+#cronogramaRoot.flex .cr-side { position: static; grid-template-columns: 1fr auto; align-items: start; }
+#cronogramaRoot.flex .cr-side header { grid-column: 1 / -1; }
+#cronogramaRoot.flex .cr-metas { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); column-gap: 12px; }
+#cronogramaRoot.flex .cr-side > .qg-btn { grid-column: 1 / -1; justify-self: start; }
+#cronogramaRoot:not(.one-day) .fx-board { min-width: 0; }
+.fx-day { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; min-width: 0; padding: 8px; border-radius: 14px; background: var(--bg-body); }
+.fx-day.sun { background: color-mix(in srgb, var(--text-muted) 8%, var(--bg-body)); }
+.fx-day > header { display: grid; gap: 1px; padding: 2px 4px; }
+.fx-day > header span { color: var(--text-muted); font-size: .84rem; font-weight: 600; }
+.fx-day > header b { color: var(--text-main); font-size: 1rem; }
+.fx-day > header small { color: var(--text-muted); font-size: .76rem; }
+.fx-day.now > header b { color: var(--accent-ink); }
+.fx-list { display: grid; align-content: start; gap: 6px; min-height: 64px; margin: 0; padding: 2px; list-style: none; border-radius: 12px; transition: background-color .15s; }
+.fx-list.drop, .cr-chips button.drop { background: color-mix(in srgb, var(--accent-color) 14%, transparent); outline: 2px dashed var(--accent-color); outline-offset: -2px; }
+.fx-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 6px; padding: 8px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); border-left: 4px solid var(--c); border-radius: 12px; background: var(--s); color: var(--text-main); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.fx-card:focus-visible { outline: 3px solid var(--accent-color); outline-offset: 2px; }
+.fx-card:hover { box-shadow: 0 4px 14px rgba(0, 0, 0, .1); }
+.fx-card.lift { z-index: 10; cursor: grabbing; pointer-events: none; box-shadow: 0 12px 28px rgba(0, 0, 0, .25); opacity: .95; }
+.fx-card.atv { border-style: dashed; border-left-style: solid; }
+.fx-card.ok { opacity: .72; }
+.fx-card.ok .fx-txt b { text-decoration: line-through; text-decoration-thickness: 1px; }
+.fx-card.late { border-color: var(--warn); border-left-color: var(--c); }
+.fx-ico { display: grid; }
+.fx-ico img { width: 30px; height: 30px; }
+.fx-txt { grid-column: 1 / -1; }
+#cronogramaRoot.one-day .fx-card { grid-template-columns: auto minmax(0, 1fr) auto; }
+#cronogramaRoot.one-day .fx-txt { grid-column: 2; grid-row: 1; }
+#cronogramaRoot.one-day .fx-check { grid-column: 3; grid-row: 1; }
+.fx-txt { display: grid; gap: 2px; min-width: 0; }
+.fx-txt b { font-size: .86rem; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
+.fx-txt small { color: var(--text-muted); font-size: .76rem; }
+.fx-card.late .fx-txt small { color: var(--warn); font-weight: 600; }
+.fx-txt .qg-bar { height: 5px; margin-top: 3px; }
+.fx-txt .qg-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); }
+.fx-check { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 2px solid color-mix(in srgb, var(--c) 60%, var(--border-color)); border-radius: 50%; background: var(--card-bg); color: transparent; cursor: pointer; }
+.fx-check[aria-pressed="true"] { border-color: var(--c); background: var(--c); color: #fff; }
+.fx-check:focus-visible { outline: 3px solid var(--accent-color); outline-offset: 2px; }
+.fx-carry { grid-column: 1 / -1; justify-self: start; min-height: 32px; font-size: .8rem; }
+.fx-extra { display: flex; align-items: flex-start; gap: 6px; padding: 4px 6px; color: var(--text-muted); font-size: .76rem; }
+.fx-add { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border: 1px dashed var(--border-color); border-radius: 12px; background: none; color: var(--text-muted); font: inherit; font-size: .84rem; cursor: pointer; }
+.fx-add:hover { color: var(--text-main); border-color: var(--text-muted); }
+.cr-meta.full small { color: var(--ok, #2e9d5b); }
+.fx-metas { display: grid; gap: 8px; }
+.fx-mrow { display: flex; align-items: center; gap: 10px; }
+.fx-mrow img { width: 28px; height: 28px; }
+#cronogramaRoot.one-day .fx-board { grid-template-columns: 1fr; padding: 8px; }
+#cronogramaRoot.one-day .fx-day { background: none; padding: 0; }
+@media (max-width: 1100px) { #cronogramaRoot:not(.one-day) .fx-board { overflow-x: auto; } }
+
+/* ----- Atividades: escolher e criar (galeria Fluent com busca) ----- */
+.atv-grid, .atv-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; padding: 2px; }
+.atv-gallery { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
+.atv-pick { display: grid; justify-items: center; gap: 3px; min-height: 52px; padding: 6px 4px; border: 2px solid transparent; border-radius: 12px; background: var(--bg-body); color: var(--text-main); font: inherit; cursor: pointer; }
+.atv-pick small { overflow: hidden; max-width: 100%; font-size: .7rem; text-overflow: ellipsis; white-space: nowrap; }
+.atv-pick.on, .atv-pick[aria-pressed="true"] { border-color: var(--c, var(--accent-color)); background: var(--s, var(--card-bg)); }
+.atv-pick:focus-visible { outline: 3px solid var(--accent-color); outline-offset: 1px; }
+.atv-pick.novo { color: var(--text-muted); border-style: dashed; border-color: var(--border-color); }
+.king-modal .atv-cores, .atv-cores { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.atv-cores legend { margin-bottom: 6px; color: var(--text-muted); font-size: .86rem; font-weight: 600; }
+.atv-cores button { width: 34px; height: 34px; border: 3px solid var(--card-bg); border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--border-color); cursor: pointer; }
+.atv-cores button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--text-main); }
+
+/* Micro-animação ao tocar ou concluir: só transform e opacity. */
+@keyframes atv-pop { 0% { transform: scale(1); } 40% { transform: scale(1.22) rotate(-6deg); } 70% { transform: scale(.94); } 100% { transform: scale(1); } }
+@keyframes atv-fade { 0% { opacity: 1; } 50% { opacity: .45; } 100% { opacity: 1; } }
+.pop, .atv-ico.pop, .fx-check.pop { animation: atv-pop .42s cubic-bezier(.3, .7, .4, 1.4); }
+@media (prefers-reduced-motion: reduce) { .pop, .atv-ico.pop, .fx-check.pop { animation: atv-fade .3s ease-out; } .fx-list { transition: none; } }
+#cronogramaRoot .fx-ico { grid-row: 1; grid-column: 1; }
+#cronogramaRoot:not(.one-day) .fx-check { grid-row: 1; grid-column: 2; }
+/* Celular: o botão de modo e a semana ocupam a linha inteira. */
+@media (max-width: 600px) {
+    .cr-head .cr-mode { flex: 1 1 100%; }
+    .cr-head .cr-mode button { flex: 1; justify-content: center; }
+    .cr-head .cr-week { flex: 1 1 100%; justify-content: space-between; }
+}

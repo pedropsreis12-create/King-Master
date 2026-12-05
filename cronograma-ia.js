@@ -41,7 +41,7 @@
         const part = subjects.filter(s => norm(s.subject).includes(v) || v.includes(norm(s.subject)) || (/filo|socio/.test(v) && /filo/.test(norm(s.subject))));
         return part.length === 1 ? part[0] : null;
     }
-    const nameOf = (b, subjects) => subjects.find(s => String(s.id) === String(b.subjectId))?.subject || b.label || 'Sem matéria';
+    const nameOf = (b, subjects) => b.atividade ? `Atividade, não é estudo: ${b.label || (globalThis.KingFlexCore?.ATIVIDADES || []).find(x => x.id === b.atividade)?.nome || 'pessoal'}` : subjects.find(s => String(s.id) === String(b.subjectId))?.subject || b.label || 'Sem matéria';
 
     // Acha um único bloco pelo dia + início e/ou matéria.
     function locate(schedule, subjects, key, args, today) {

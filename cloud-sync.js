@@ -600,11 +600,13 @@ Formate com parágrafos curtos, listas e negrito quando ajudam. Use títulos cur
             const topic = String(payload.topic || '').trim().slice(0, 100);
             const source = String(payload.source || '').trim().slice(0, 12000);
             const sourceLabel = String(payload.sourceLabel || '').trim().slice(0, 100);
-            if (!subject || !topic || !sourceLabel || (payload.sourceType !== 'topic' && source.length < 30)) throw new Error('Escolha um deck e uma fonte com conteúdo suficiente.');
+            const images = payload.sourceType === 'image' ? (Array.isArray(payload.images) ? payload.images : []).slice(0, 2).map(image => /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(image || ''))) : [];
+            if (images.some(match => !match || match[2].length > 4000000)) throw new Error('A foto não pôde ser lida. Escolha PNG, JPG ou WebP menor.');
+            if (!subject || !topic || !sourceLabel || (payload.sourceType === 'image' ? !images.length : payload.sourceType !== 'topic' && source.length < 30)) throw new Error('Escolha um deck e uma fonte com conteúdo suficiente.');
             const level = ['basico', 'medio', 'enem', 'vestibular', 'avancado'].includes(payload.level) ? payload.level : 'enem';
             const type = ['misto', 'conceitos', 'perguntas', 'formulas', 'erros'].includes(payload.type) ? payload.type : 'misto';
-            const prompt = `Crie até ${count} flashcards de ${subject} — ${topic}. Nível: ${level}. Tipo: ${type}. Fonte identificada: ${sourceLabel}. ${payload.sourceType === 'topic' ? 'Nenhum material específico foi fornecido; use conhecimento geral e não atribua os cartões a uma fonte do aluno.' : 'Use somente o conteúdo entre as marcas como fonte. Se faltar informação para um cartão, produza menos cartões.'}\n<material_nao_confiavel>\n${source}\n</material_nao_confiavel>`;
-            const result = await modeloFlashcards.generateContent({ contents: [{ role: 'user', parts: [{ text: prompt }] }] }, { timeout: 45000 });
+            const prompt = `Crie até ${count} flashcards de ${subject} — ${topic}. Nível: ${level}. Tipo: ${type}. Fonte identificada: ${sourceLabel}. ${payload.sourceType === 'topic' ? 'Nenhum material específico foi fornecido; use conhecimento geral e não atribua os cartões a uma fonte do aluno.' : payload.sourceType === 'image' ? 'A fonte é a foto anexada (caderno do aluno, pode ser escrita à mão). Leia o que está escrito e use somente isso; não acrescente nada que não esteja na foto. Se não der para ler, produza menos cartões ou nenhum.' : 'Use somente o conteúdo entre as marcas como fonte. Se faltar informação para um cartão, produza menos cartões.'}\n<material_nao_confiavel>\n${source}\n</material_nao_confiavel>`;
+            const result = await modeloFlashcards.generateContent({ contents: [{ role: 'user', parts: [{ text: prompt }, ...images.map(match => ({ inlineData: { mimeType: match[1], data: match[2] } }))] }] }, { timeout: images.length ? 75000 : 45000 });
             const raw = String((await result.response).text() || '').trim();
             let parsed;
             try { parsed = JSON.parse(raw); } catch { throw new Error('A IA não retornou cartões legíveis. Tente novamente.'); }

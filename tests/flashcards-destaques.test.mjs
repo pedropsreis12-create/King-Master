@@ -83,5 +83,6 @@ test('IA do caderno: usa só o texto do caderno e avisa quando ele está vazio o
     assert.match(fn, /source: fonte\.texto/);
     assert.match(fn, /sourceType: 'text'/, 'só o material do aluno, sem conhecimento geral');
     assert.match(fn, /F\.suggest\(/, 'prévia com aceitar, editar, descartar e aceitar todos');
-    assert.match(cad, /ctx: window\.KingFlashcardsCore\?\.sentenceAround/, 'destaque guarda a frase para a lacuna');
+    assert.match(cad, /ctx: fraseDe\(s, t\)/, 'destaque guarda a frase para a lacuna');
+    assert.match(cad, /sentenceAround\?\.\(usar\.textContent/, 'a frase vem do parágrafo do trecho');
 });

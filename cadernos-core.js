@@ -453,6 +453,43 @@
         return false;
     }
 
+    /* Apagar todos os cadernos: guarda uma cópia por DIAS_DESFAZER dias para recuperar. */
+    const CAMPOS_TUDO = ['notas', 'versoes', 'destaques', 'anotacoes', 'tinta'];
+    function apagarTudo(data, now = Date.now()) {
+        const box = ensure(data), total = box.notas.length;
+        if (!CAMPOS_TUDO.some(c => lista(box[c]).length)) return 0;
+        const copia = JSON.parse(JSON.stringify(Object.fromEntries(CAMPOS_TUDO.map(c => [c, lista(box[c])]))));
+        copia.recentes = JSON.parse(JSON.stringify(lista(box.recentes)));
+        box.lixeira = { em: now, total, copia };
+        box.recentes = [];
+        for (const c of CAMPOS_TUDO) if (c !== 'tinta' || Array.isArray(box.tinta)) box[c] = [];
+        return Math.max(total, 1);
+    }
+    const podeRecuperar = (data, now = Date.now()) => { const l = ensure(data).lixeira; return !!(l?.copia && now - l.em < DIAS_DESFAZER * 864e5); };
+    /* Volta tudo o que foi apagado. Se o aluno já escreveu de novo no mesmo assunto, o texto de agora vira versão (nada se perde). */
+    function recuperarTudo(data, now = Date.now()) {
+        if (!podeRecuperar(data, now)) return false;
+        const box = ensure(data), { copia } = box.lixeira, troca = new Map();
+        for (const antiga of lista(copia.notas)) {
+            if (nota(data, antiga.id)) continue;
+            const atual = box.notas.find(n => String(n.topicId) === String(antiga.topicId) && String(n.itemId || '') === String(antiga.itemId || ''));
+            if (atual) { salvar(data, atual.id, { titulo: antiga.titulo, texto: antiga.texto, fonte: antiga.fonte, status: antiga.status }, now); troca.set('nota:' + antiga.id, 'nota:' + atual.id); troca.set(antiga.id, atual.id); }
+            else box.notas.push(antiga);
+        }
+        const junta = (campo, mover) => { const ids = new Set(lista(box[campo]).map(x => x.id)); const novos = lista(copia[campo]).filter(x => !ids.has(x.id)).map(mover); if (novos.length) box[campo] = [...lista(box[campo]), ...novos]; };
+        junta('versoes', v => troca.has(v.notaId) ? { ...v, notaId: troca.get(v.notaId) } : v);
+        for (const campo of ['destaques', 'anotacoes', 'tinta']) junta(campo, x => troca.has(x.alvo) ? { ...x, alvo: troca.get(x.alvo) } : x);
+        const vistos = new Set(lista(box.recentes).map(x => x.chave));
+        box.recentes = [...lista(box.recentes), ...lista(copia.recentes).filter(x => !vistos.has(x.chave))].slice(0, 10);
+        delete box.lixeira;
+        return true;
+    }
+    function limparLixeira(data, now = Date.now()) {
+        const box = ensure(data);
+        if (box.lixeira && !podeRecuperar(data, now)) { delete box.lixeira; return true; }
+        return false;
+    }
+
     /* ---------- exportar ---------- */
     function word(titulo, corpoHtml, info = '') {
         return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.45}h1{font-size:20pt}h2{font-size:15pt;margin-top:18pt}h3{font-size:13pt}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4pt 6pt}blockquote{border-left:3pt solid #999;margin-left:0;padding-left:8pt;color:#444}</style></head><body><h1>${esc(titulo)}</h1>${info ? `<p><i>${esc(info)}</i></p>` : ''}${corpoHtml}</body></html>`;
@@ -542,7 +579,7 @@
     return { STATUS, CORES, MAX_VERSOES, MAX_IMAGEM, key, slug, ensure, nota, chave, doAssunto, criar, salvar, versoes, restaurar, apagar, revisei,
         destaques, destacar, apagarDestaques, faixas, inicio, anotar, anotacao, urlImagem, inline, render, sumario, lerArquivo, paraMarkdown,
         temTexto, fonteIa, periodo, estudados, word, backup, tamanho, arvore, porChave, trecho, buscar, abriu, recentes,
-        FORMATO, DIAS_DESFAZER, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, blocoHtml, papel,
+        FORMATO, DIAS_DESFAZER, apagarTudo, podeRecuperar, recuperarTudo, limparLixeira, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, blocoHtml, papel,
         LINK_CADERNO, ligacoesDe, citadoEm, chaveDaNota, visivelNaRevisao,
         CANETA, tracos, addTraco, apagarTraco, desfazerTraco, assinatura, blocoDoTraco, caminho, largura };
 });

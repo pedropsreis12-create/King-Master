@@ -422,3 +422,7 @@ html body > main:has(#caderno-revisao.active .cad-layout.expandido:not(.foco)) >
     .cad-layout.cornell-fechado .cad-cornell .b-chave::after { writing-mode:horizontal-tb; transform:none; }
 }
 @media print { .cad-ajustes, .cad-lista-btn, .cad-cornell-x { display:none !important; } .cad-layout.cornell-fechado .cad-cornell .b-chave > .cad-bloco-corpo { position:static; width:auto; height:auto; clip-path:none; visibility:visible; } }
+/* Apagar todos os cadernos (com cópia por 7 dias). */
+.cad-apagar-tudo { color:var(--bad) !important; }
+.cad-lixeira { border-color:color-mix(in srgb,var(--bad) 35%,var(--border-color)); }
+.cad-lixeira button { min-height:44px; font-weight:700; }

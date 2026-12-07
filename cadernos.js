@@ -75,7 +75,7 @@
     function listaHtml() {
         return `<div class="cad-busca"><input class="qg-input" type="search" data-cad-busca value="${esc(state.busca)}" placeholder="Buscar em todos os cadernos" aria-label="Buscar no texto de todos os cadernos"></div>
             <div class="cad-lugar">${buscando() ? resultadosHtml() : `${recentesHtml()}${arvoreHtml()}`}</div>
-            <div class="qg-row cad-acoes"><button type="button" class="qg-pill" data-cad="semana">${B.ph('calendar-blank')} Revisão da semana</button><button type="button" class="qg-pill" data-cad="mes">${B.ph('calendar-blank')} Revisão do mês</button><button type="button" class="qg-pill" data-cad="backup">${B.ph('upload-simple')} Backup (JSON)</button></div>`;
+            <div class="qg-row cad-acoes"><button type="button" class="qg-pill" data-cad="semana">${B.ph('calendar-blank')} Revisão da semana</button><button type="button" class="qg-pill" data-cad="mes">${B.ph('calendar-blank')} Revisão do mês</button><button type="button" class="qg-pill" data-cad="backup">${B.ph('upload-simple')} Backup (JSON)</button>${dados().notas.length ? `<button type="button" class="qg-pill cad-apagar-tudo" data-cad="apagar-tudo">${B.ph('trash')} Apagar todos os cadernos</button>` : ''}</div>`;
     }
     /* Busca no texto de todos os cadernos: o do aluno e os em arquivo (cada arquivo é lido uma vez). */
     let buscaVez = 0;
@@ -189,6 +189,10 @@
     const editorAberto = () => box.querySelector('[data-editor]');
     const comoMarkdown = html => { const d = document.createElement('div'); d.innerHTML = html; return C.paraMarkdown(d); };
     function marcarSalvo(texto) { const el = box.querySelector('[data-salvo]'); if (el) { el.innerHTML = texto === 'Salvo' ? `${B.ph('check')} Salvo` : esc(texto); B.hydrate(el); } }
+    function soltarEditor() {
+        document.activeElement?.blur?.(); clearTimeout(timerSalvar); timerSalvar = 0;
+        editorAberto()?.removeAttribute('data-editor');
+    }
     function agendarSalvar() { clearTimeout(timerSalvar); marcarSalvo('Salvando…'); timerSalvar = setTimeout(salvarAgora, 1100); }
     function salvarAgora() {
         clearTimeout(timerSalvar);
@@ -1002,7 +1006,7 @@
         const a = atual();
         if (!a) { state.painel = 'lista'; partesArquivo = null; }
         esconderBarra(); fecharMenu();
-        box.innerHTML = `${avisoMigracao()}<div class="cad-layout painel-${state.painel}${state.foco ? ' foco' : ''}"><aside class="cad-lista">${listaHtml()}</aside><main class="cad-leitura">${a ? leituraHtml(a) : `<div class="cad-boasvindas"><h1>Caderno de Revisão</h1><p class="qg-muted">Um caderno para cada assunto do seu checklist. Toque em qualquer assunto na lista: a página abre na hora e o caderno é criado quando você começa a escrever.</p>${recentesHtml()}</div>`}</main></div>`;
+        box.innerHTML = `${avisoMigracao()}${avisoLixeira()}<div class="cad-layout painel-${state.painel}${state.foco ? ' foco' : ''}"><aside class="cad-lista">${listaHtml()}</aside><main class="cad-leitura">${a ? leituraHtml(a) : `<div class="cad-boasvindas"><h1>Caderno de Revisão</h1><p class="qg-muted">Um caderno para cada assunto do seu checklist. Toque em qualquer assunto na lista: a página abre na hora e o caderno é criado quando você começa a escrever.</p>${recentesHtml()}</div>`}</main></div>`;
         B.hydrate(box); aplicarAjustes();
         if (!a) { if (caneta.on) ligarCaneta(false); return; }
         if (a.arquivo && !partesArquivo) { carregarPartes(a); return; }
@@ -1024,8 +1028,13 @@
     /* Cópia dos cadernos antes da mudança para o Caderno novo; "Desfazer" fica 7 dias. */
     function migrarUmaVez() {
         const antes = structuredClone(dados());
-        const migrou = C.migrar(appData), limpou = C.limparMigracao(appData);
+        const migrou = C.migrar(appData), limpou = C.limparMigracao(appData) | C.limparLixeira(appData);
         if (migrou || limpou) guardar(antes);
+    }
+    function avisoLixeira() {
+        if (!C.podeRecuperar(appData)) return '';
+        const l = dados().lixeira, ate = new Date(l.em + C.DIAS_DESFAZER * 864e5).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        return `<div class="cad-migra cad-lixeira" role="status">${B.ph('trash')}<p>Você apagou ${l.total === 1 ? '1 caderno' : `${l.total} cadernos`}. Dá para recuperar tudo até ${ate}.</p><button type="button" class="qs-link" data-cad="recuperar-tudo">Recuperar cadernos</button></div>`;
     }
     function avisoMigracao() {
         if (!C.podeDesfazer(appData)) return '';
@@ -1283,6 +1292,27 @@
         const acoes = {
             backup, semana: () => revisaoPeriodo('semana'), mes: () => revisaoPeriodo('mes'),
             voltar() { state.painel = 'lista'; render(); },
+            'apagar-tudo'() {
+                const n = dados().notas.length;
+                if (!n || !confirm(`Apagar todos os seus cadernos (${n === 1 ? '1 caderno' : `${n} cadernos`})?
+
+Saem os textos, as versões, os destaques, as anotações e os traços de caneta. Fica uma cópia por ${C.DIAS_DESFAZER} dias para você recuperar.`)) return;
+                document.activeElement?.blur?.();
+                salvarAgora(); clearTimeout(timerSalvar);
+                if (caneta.on) ligarCaneta(false);
+                const antes = structuredClone(dados());
+                if (!C.apagarTudo(appData) || !guardar(antes)) return;
+                try { Object.keys(localStorage).filter(k => k.startsWith('qg_caderno_rascunho:')).forEach(k => localStorage.removeItem(k)); } catch { /* nada */ }
+                state.revisao = false; state.msg = ''; state.painel = 'lista';
+                soltarEditor(); render();
+                window.mostrarDesfazer?.(n === 1 ? '1 caderno apagado.' : `${n} cadernos apagados.`, () => acoes['recuperar-tudo']());
+            },
+            'recuperar-tudo'() {
+                // A folha aberta (vazia) não pode salvar por cima do caderno que volta.
+                soltarEditor();
+                const antes = structuredClone(dados());
+                if (C.recuperarTudo(appData) && guardar(antes)) { state.msg = 'Pronto: seus cadernos voltaram.'; render(); }
+            },
             'desfazer-migracao'() {
                 if (!confirm('Voltar os cadernos para como estavam antes da mudança? O texto de agora fica guardado em Versões.')) return;
                 const antes = structuredClone(dados());

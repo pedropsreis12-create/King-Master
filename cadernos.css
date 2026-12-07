@@ -386,10 +386,13 @@ mark.cad-lacuna.vista mark.cad-lacuna { color:inherit; text-shadow:none; backgro
 .cad-layout.larg-total .cad-folha, .cad-layout.larg-total .cad-dica { max-width:none; }
 .cad-layout.larg-total.foco { padding-inline:24px; }
 .cad-layout.larg-total.foco .cad-leitura { max-width:none; }
-.cad-expandir[aria-pressed="true"] { background:rgba(var(--accent-rgb),.14); color:var(--accent-color); }
+/* Lista lateral fechada: o caderno ocupa toda a largura da tela. */
+.cad-lista-btn { float:right; min-height:44px; margin:0 0 8px 12px; padding:0 14px; font-size:.86rem; }
+.cad-lista-btn[aria-pressed="true"] { background:rgba(var(--accent-rgb),.14); color:var(--accent-color); }
+html body > main:has(#caderno-revisao.active .cad-layout.expandido:not(.foco)) > * { max-width:none; }
 .cad-layout.expandido:not(.foco) { grid-template-columns:minmax(0,1fr); }
 .cad-layout.expandido:not(.foco) .cad-lista { display:none; }
-.cad-layout.foco .cad-expandir { display:none; }
+.cad-layout.foco .cad-lista-btn { display:none; }
 /* Cornell: Perguntas-chave estreita (22%, entre 150 e 240px). */
 .cad-cornell { grid-template-columns:clamp(150px,22%,240px) minmax(0,1fr); }
 .cad-cornell-x { display:none; }
@@ -410,11 +413,12 @@ mark.cad-lacuna.vista mark.cad-lacuna { color:inherit; text-shadow:none; backgro
 /* Tablet em pé e celular: perguntas em cima das anotações. */
 @media (max-width:900px), (orientation:portrait) and (max-width:1100px) {
     .cad-cornell, .cad-layout.cornell-fechado .cad-cornell { grid-template-columns:minmax(0,1fr); gap:0; }
-    .cad-expandir { display:none !important; }
+    .cad-lista-btn { display:none !important; }
+    .cad-layout.painel-lista.expandido:not(.foco) .cad-lista { display:block; }
     .cad-cornell-x::before { content:'▴'; }
     .cad-layout.cornell-fechado .cad-cornell-x::before { content:'▾'; }
     .cad-layout.cornell-fechado .cad-cornell .b-chave { flex-direction:row-reverse; justify-content:space-between; padding:4px 8px 4px 12px; }
     .cad-layout.cornell-fechado .cad-cornell .b-chave > header { flex-direction:row; }
     .cad-layout.cornell-fechado .cad-cornell .b-chave::after { writing-mode:horizontal-tb; transform:none; }
 }
-@media print { .cad-ajustes, .cad-expandir, .cad-cornell-x { display:none !important; } .cad-layout.cornell-fechado .cad-cornell .b-chave > .cad-bloco-corpo { position:static; width:auto; height:auto; clip-path:none; visibility:visible; } }
+@media print { .cad-ajustes, .cad-lista-btn, .cad-cornell-x { display:none !important; } .cad-layout.cornell-fechado .cad-cornell .b-chave > .cad-bloco-corpo { position:static; width:auto; height:auto; clip-path:none; visibility:visible; } }

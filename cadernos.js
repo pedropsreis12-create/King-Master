@@ -122,7 +122,7 @@
         lay.classList.toggle('expandido', ajuste.expandido);
         box.querySelectorAll('[data-largura]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.largura === ajuste.largura)));
         box.querySelectorAll('[data-letra]').forEach(b => { b.disabled = b.dataset.letra === '-1' ? ajuste.letra === 0 : ajuste.letra === TAMANHOS.length - 1; });
-        box.querySelectorAll('[data-cad-expandir]').forEach(b => b.setAttribute('aria-pressed', String(ajuste.expandido)));
+        box.querySelectorAll('[data-cad-expandir]').forEach(b => { b.setAttribute('aria-pressed', String(ajuste.expandido)); b.title = `${ajuste.expandido ? 'Abrir' : 'Fechar'} a lista de cadernos`; const t = b.querySelector('[data-lista-txt]'); if (t) t.textContent = ajuste.expandido ? 'Abrir lista' : 'Fechar lista'; });
         box.querySelectorAll('[data-cornell-x]').forEach(b => b.setAttribute('aria-expanded', String(!ajuste.cornell)));
         redesenharTinta();
     }
@@ -139,6 +139,7 @@
     function cabecalho(a) {
         const nota = a.nota, revis = nota?.revisadoEm || [], rel = (nota?.relacionados || []).map(id => dados().notas.find(n => n.id === id)).filter(Boolean);
         return `<header class="cad-cab" ${window.KingMaterias?.color(a.subject) || ''}>
+            <button type="button" class="qg-btn light cad-lista-btn" data-cad-expandir aria-pressed="${ajuste.expandido}" title="${ajuste.expandido ? 'Abrir' : 'Fechar'} a lista de cadernos">${B.ph('sidebar-simple')} <span data-lista-txt>${ajuste.expandido ? 'Abrir lista' : 'Fechar lista'}</span></button>
             <button type="button" class="qg-pill cad-voltar" data-cad="voltar">${B.ph('caret-left')} Cadernos</button>
             <small>${B.icon(a.subject.subject, 20)} ${esc(a.subject.subject)} · ${esc(a.topic.nome)}${a.item ? ` · ${esc(a.item.nome)}` : ''}</small>
             <h1>${esc(tituloDe(a))}</h1>
@@ -149,7 +150,7 @@
     function barra(a) {
         return `<div class="cad-barra">${contadorCartoes(a)}<div class="cad-papel" role="group" aria-label="Fundo do papel">${PAPEIS.map(([id, nome]) => `<button type="button" data-papel="${id}" aria-pressed="${papelAtual() === id}" title="Papel ${nome.toLowerCase()}"><i class="pp-${id}" aria-hidden="true"></i><span class="sr-only">Papel ${nome.toLowerCase()}</span></button>`).join('')}</div>${ajustesHtml()}
             <span class="cad-salvo" data-salvo aria-live="polite">${a.nota ? `${B.ph('check')} Salvo` : 'Escreva para criar'}</span>
-            <div class="qg-row cad-botoes"><button type="button" class="qg-btn light" data-caneta aria-pressed="${caneta.on}" title="Escrever com a caneta (S Pen). O dedo continua rolando.">${B.ph('pencil-simple')} Caneta</button><button type="button" class="qg-btn light cad-so-icone cad-expandir" data-cad-expandir aria-pressed="${ajuste.expandido}" aria-label="Expandir: esconder a lista de cadernos" title="Expandir: esconder a lista de cadernos">${B.ph('sidebar-simple')}</button><button type="button" class="qg-btn light cad-so-icone" data-cad="foco" aria-label="Tela cheia" title="Tela cheia">${B.ph(state.foco ? 'x' : 'arrows-out')}</button>${state.revisao ? `<button type="button" class="qg-btn light" data-cad="revisar" aria-pressed="true">${B.ph('eye')} Sair da revisão</button>` : `<button type="button" class="qg-btn light" data-cad="revisar"${a.nota || a.arquivo ? '' : ' disabled title="Escreva o caderno primeiro"'}>${B.ph('eye-slash')} Modo revisão</button>`}<button type="button" class="qg-btn" data-cad="revisei">${B.ph('check')} Revisei</button>
+            <div class="qg-row cad-botoes"><button type="button" class="qg-btn light" data-caneta aria-pressed="${caneta.on}" title="Escrever com a caneta (S Pen). O dedo continua rolando.">${B.ph('pencil-simple')} Caneta</button><button type="button" class="qg-btn light cad-so-icone" data-cad="foco" aria-label="Tela cheia" title="Tela cheia">${B.ph(state.foco ? 'x' : 'arrows-out')}</button>${state.revisao ? `<button type="button" class="qg-btn light" data-cad="revisar" aria-pressed="true">${B.ph('eye')} Sair da revisão</button>` : `<button type="button" class="qg-btn light" data-cad="revisar"${a.nota || a.arquivo ? '' : ' disabled title="Escreva o caderno primeiro"'}>${B.ph('eye-slash')} Modo revisão</button>`}<button type="button" class="qg-btn" data-cad="revisei">${B.ph('check')} Revisei</button>
             <details class="cad-mais"><summary class="qg-btn light">Mais ${B.ph('caret-down')}</summary><div>
             <button type="button" class="qs-link" data-cad="detalhes">${B.ph('pencil-simple')} Título, fonte e situação</button>
             <button type="button" class="qs-link" data-cad="questoes">${B.ph('lightning')} Gerar questões do meu caderno</button>

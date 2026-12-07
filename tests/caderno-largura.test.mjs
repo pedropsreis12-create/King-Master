@@ -46,5 +46,13 @@ test('o botão de recolher não vai para o texto salvo nem para o PDF/Word', () 
     assert.doesNotMatch(md, /cornell-x/);
     assert.match(js, /script, \.cad-cornell-x'\)/);
     assert.match(js, /\.katex-mathml, \.cad-bloco-x, \.cad-cornell-x,/);
-    assert.match(css, /@media print \{ \.cad-ajustes, \.cad-expandir, \.cad-cornell-x \{ display:none !important; \}/);
+    assert.match(css, /@media print \{ .cad-ajustes, .cad-lista-btn, \.cad-cornell-x \{ display:none !important; \}/);
+});
+
+test('botão Fechar/Abrir lista no topo do caderno: fechada, o caderno usa toda a largura e o site lembra', () => {
+    assert.match(js, /class="qg-btn light cad-lista-btn" data-cad-expandir/);
+    assert.match(js, /ajuste\.expandido \? 'Abrir lista' : 'Fechar lista'/);
+    assert.match(js, /guardarPref\('qg_caderno_expandido', ajuste\.expandido \? '1' : '0'\)/);
+    assert.ok(css.includes("html body > main:has(#caderno-revisao.active .cad-layout.expandido:not(.foco)) > * { max-width:none; }"));
+    assert.match(css, /\.cad-layout\.painel-lista\.expandido:not\(\.foco\) \.cad-lista \{ display:block; \}/);
 });

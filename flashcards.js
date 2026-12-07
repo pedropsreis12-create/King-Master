@@ -414,10 +414,10 @@
         if (!deck || deck.free) return showToast('Escolha o conteúdo do checklist para a IA saber o assunto.', true);
         const subject = subjectById(deck.subjectId);
         closeDrawer();
-        suggest({ deckId, title: 'Cartões da foto', label: 'Foto do caderno (IA)', generate: async () => {
+        suggest({ deckId, title: 'Cartões da foto', label: 'Foto do caderno (IA)', generate: async ({ type = 'misto', avoid = [] } = {}) => {
             await window.kingGeminiReady;
             if (!window.kingGemini?.generateFlashcards) throw new Error('A IA não está disponível agora. Entre na sua conta e tente de novo.');
-            return window.kingGemini.generateFlashcards({ subject: subject?.subject || deck.subjectName, topic: deck.name, sourceType: 'image', images: [photo], sourceLabel: 'Foto do caderno', count: 8, level: 'enem', type: 'misto' });
+            return window.kingGemini.generateFlashcards({ subject: subject?.subject || deck.subjectName, topic: deck.name, sourceType: 'image', images: [photo], sourceLabel: 'Foto do caderno', count: 8, level: 'enem', type, avoid });
         } });
     }
     function closeDrawer() {
@@ -676,17 +676,20 @@
         const text = [points.length ? `Tópicos do conteúdo: ${points.join('; ')}.` : '', topic.contexto || '', notes].filter(Boolean).join('\n').slice(0, 12000);
         return text.length >= 60 && notes ? { sourceType: 'text', sourceLabel: `Estudo de ${topic.nome}`.slice(0, 100), source: text } : { sourceType: 'topic', sourceLabel: 'Conteúdo do checklist', source: text };
     }
-    async function suggest({ deckId, choices = [], title = 'Criar cartões deste estudo', generate = null, notebook = '', label = 'Sugestão da IA' }) {
+    /* Tipos que a IA sabe criar. Imagem e Foto abrem o painel de criação (a área escondida é marcada à mão). */
+    const AI_TYPES = [['misto', 'Misto'], ['pergunta', 'Pergunta'], ['lacuna', 'Lacuna'], ['formula', 'Fórmula'], ['vf', 'V ou F']];
+    const AI_TIPS = { misto: 'A IA mistura os tipos.', pergunta: 'Pergunta curta na frente, resposta no verso.', lacuna: 'Frase com a palavra-chave escondida entre {{ }}.', formula: 'Fórmula no verso, escrita com $ $.', vf: 'Afirmação na frente; o verso começa com Verdadeiro ou Falso.' };
+    async function suggest({ deckId, choices = [], title = 'Criar cartões deste estudo', generate = null, notebook = '', label = 'Sugestão da IA', type = 'misto' }) {
         if (!migrated()) return;
         const all = core.decks(appData);
         let deck = all.find(item => item.id === deckId);
         if (!deck || deck.free) return showToast('Escolha um conteúdo para a IA sugerir cartões.', true);
-        const node = UI.modal('fcSuggest', title, `<div class="fc-suggest">${choices.length > 1 ? `<label>Conteúdo<select class="qg-input" data-topic>${choices.map(id => all.find(item => item.id === id)).filter(Boolean).map(item => `<option value="${esc(item.id)}"${item.id === deck.id ? ' selected' : ''}>${esc(DECK_LABEL(item))}</option>`).join('')}</select></label>` : `<p class="fc-from">${esc(DECK_LABEL(deck))}</p>`}<p class="qg-muted" data-status role="status"></p><div class="fc-cands" data-list></div></div>`,
+        const node = UI.modal('fcSuggest', title, `<div class="fc-suggest">${choices.length > 1 ? `<label>Conteúdo<select class="qg-input" data-topic>${choices.map(id => all.find(item => item.id === id)).filter(Boolean).map(item => `<option value="${esc(item.id)}"${item.id === deck.id ? ' selected' : ''}>${esc(DECK_LABEL(item))}</option>`).join('')}</select></label>` : `<p class="fc-from">${esc(DECK_LABEL(deck))}</p>`}<div class="fc-kinds" role="tablist" aria-label="Tipo de cartão">${[...AI_TYPES, ...(generate ? [] : [['occlusion', 'Imagem'], ['photo', 'Foto (IA)']])].map(([id, name]) => `<button type="button" role="tab" class="qg-pill" data-kind="${id}" aria-selected="${id === type}">${name}</button>`).join('')}</div><p class="qg-muted fc-kind-tip" data-kind-tip></p><p class="qg-muted" data-status role="status"></p><div class="fc-cands" data-list></div></div>`,
             '<button type="button" class="qg-btn light" data-close>Fechar</button><button type="button" class="qg-btn" data-all disabled>Aceitar todos</button>', true);
-        let list = [], ticket = 0;
+        let list = [], ticket = 0, kind = AI_TYPES.some(([id]) => id === type) ? type : 'misto';
         const statusLine = text => { node.querySelector('[data-status]').textContent = text; };
         const draw = () => {
-            node.querySelector('[data-list]').innerHTML = list.map((item, i) => `<div class="fc-cand ${item.state}" data-i="${i}">${item.state === 'saved' ? `<p><b>${esc(item.front)}</b><span>${esc(item.back)}</span></p><span class="fc-ok">${B.ph('check')} Salvo</span>` : item.state === 'gone' ? '' : `<label>Frente<input class="qg-input" data-f value="${esc(item.front)}" maxlength="400"></label><label>Verso<textarea class="qg-input" data-b rows="2" maxlength="800">${esc(item.back)}</textarea></label><div class="qg-row"><button type="button" class="qg-btn light" data-c="drop" aria-label="Descartar">${B.ph('x')} Descartar</button><button type="button" class="qg-btn" data-c="keep">${B.ph('check')} Aceitar</button></div>`}</div>`).join('');
+            node.querySelector('[data-list]').innerHTML = list.map((item, i) => `<div class="fc-cand ${item.state}" data-i="${i}">${item.state === 'saved' ? `<p><b>${esc(item.front)}</b><span>${esc(item.back)}</span></p><span class="fc-ok">${B.ph('check')} Salvo</span>` : item.state === 'gone' ? '' : `<label>${kind === 'lacuna' ? 'Frase com {{lacuna}}' : kind === 'vf' ? 'Afirmação' : 'Frente'}<input class="qg-input" data-f value="${esc(item.front)}" maxlength="400"></label><label>${kind === 'vf' ? 'Verdadeiro ou Falso — porquê' : 'Verso'}<textarea class="qg-input" data-b rows="2" maxlength="800">${esc(item.back)}</textarea></label><div class="qg-row"><button type="button" class="qg-btn light" data-c="drop" aria-label="Descartar">${B.ph('x')} Descartar</button><button type="button" class="qg-btn" data-c="keep">${B.ph('check')} Aceitar</button></div>`}</div>`).join('');
             node.querySelector('[data-all]').disabled = !list.some(item => item.state === 'open');
             B.hydrate(node);
         };
@@ -694,7 +697,7 @@
         const keep = indexes => {
             const before = structuredClone(box());
             let saved = 0;
-            for (const i of indexes) { read(i); const result = core.addCard(appData, { deckId: deck.id, front: list[i].front, back: list[i].back, makeId: UI.uid, sourceLabel: label, ...(notebook ? { notebook } : {}) }); if (result.created) { list[i].state = 'saved'; saved++; } else if (result.reason === 'duplicate') list[i].state = 'gone'; }
+            for (const i of indexes) { read(i); const result = core.addTyped(appData, { deckId: deck.id, front: list[i].front, back: list[i].back, kind, makeId: UI.uid, sourceLabel: label, ...(notebook ? { notebook } : {}) }); if (result.created) { list[i].state = 'saved'; saved++; } else if (result.reason === 'duplicate') list[i].state = 'gone'; }
             if (saved && !persist()) { appData.flashcards = before; list.forEach(item => { if (item.state === 'saved') item.state = 'open'; }); }
             draw(); afterChange();
             if (!list.some(item => item.state === 'open')) statusLine(`${plural(list.filter(item => item.state === 'saved').length, 'cartão salvo', 'cartões salvos')} em ${deck.name}.`);
@@ -703,8 +706,18 @@
             const button = event.target.closest('[data-c]'), i = Number(button?.closest('[data-i]')?.dataset.i);
             if (button?.dataset.c === 'keep') keep([i]);
             if (button?.dataset.c === 'drop') { list[i].state = 'gone'; draw(); }
+            const chip = event.target.closest('[data-kind]');
+            if (chip) {
+                if (chip.dataset.kind === 'occlusion' || chip.dataset.kind === 'photo') { node.close(); return openDrawer({ deckId: deck.id, type: chip.dataset.kind }); }
+                if (chip.dataset.kind !== kind) { kind = chip.dataset.kind; showKind(); load(); }
+            }
             if (event.target.closest('[data-all]')) keep(list.map((item, index) => item.state === 'open' ? index : -1).filter(index => index >= 0));
         });
+        const showKind = () => {
+            node.querySelectorAll('[data-kind]').forEach(chip => chip.setAttribute('aria-selected', String(chip.dataset.kind === kind)));
+            node.querySelector('[data-kind-tip]').textContent = AI_TIPS[kind] || '';
+        };
+        showKind();
         const load = async () => {
             const mine = ++ticket, subject = subjectById(deck.subjectId), topic = topicOf(deck);
             list = []; draw();
@@ -713,10 +726,12 @@
             try {
                 await window.kingGeminiReady;
                 if (!window.kingGemini?.generateFlashcards) throw new Error('A IA não está disponível agora. Você pode criar cartões à mão.');
-                const result = generate ? await generate() : await window.kingGemini.generateFlashcards({ subject: subject.subject, topic: topic.nome, ...sourceFor(subject, topic), count: 8, level: 'enem', type: 'misto' });
+                // A IA recebe os cartões que você já tem neste conteúdo, para não repetir.
+                const mineCards = box().cards.filter(card => card.deckId === deck.id), avoid = core.avoidList(mineCards);
+                const result = generate ? await generate({ type: kind, avoid }) : await window.kingGemini.generateFlashcards({ subject: subject.subject, topic: topic.nome, ...sourceFor(subject, topic), count: 8, level: 'enem', type: kind, avoid });
                 if (mine !== ticket) return;
-                list = core.validateCandidates(result, box().cards.filter(card => card.deckId === deck.id), generate ? 10 : 8).map(item => ({ ...item, state: 'open' }));
-                statusLine(list.length ? 'Aceite, edite ou descarte cada um. Nada é salvo sem você aceitar.' : 'A IA não trouxe cartões novos para este conteúdo.');
+                list = core.validateCandidates(result, mineCards, generate ? 10 : 8).map(item => ({ ...item, state: 'open' }));
+                statusLine(list.length ? 'Aceite, edite ou descarte cada um. Nada é salvo sem você aceitar. Cartões iguais ou parecidos com os que você já tem ficam de fora.' : 'A IA não trouxe cartões novos (diferentes dos que você já tem) para este conteúdo.');
                 draw();
             } catch (error) {
                 if (mine !== ticket) return;

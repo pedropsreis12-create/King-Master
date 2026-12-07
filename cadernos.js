@@ -1223,7 +1223,7 @@
         await window.kingGeminiReady;
         if (!window.kingGemini?.generateMockQuestions) throw new Error('A IA não está disponível agora. Entre na sua conta e tente de novo.');
         const materias = [...new Map(usadas.map(p => [p.a.subject.id, p.a.subject])).values()].slice(0, 5);
-        const lista = await window.kingGemini.generateMockQuestions({ subjects: materias.map(s => s.subject), topics: usadas.map(p => tituloDe(p.a)).slice(0, 12), count: qtd, level: 'enem', banca: 'ENEM', source: fonte.texto, sourceLabel: rotulo || 'Meus cadernos' });
+        const lista = await window.kingGemini.generateMockQuestions({ subjects: materias.map(s => s.subject), topics: usadas.map(p => tituloDe(p.a)).slice(0, 12), count: qtd, level: 'enem', banca: 'ENEM', avoid: window.KingQuestoesBanco?.evitar?.(usadas.map(p => p.a.topic.id)) || [], source: fonte.texto, sourceLabel: rotulo || 'Meus cadernos' });
         if (!lista?.length) throw new Error('A IA não encontrou conteúdo suficiente nos cadernos para criar questões.');
         const QB = window.KingQuestoesBanco, ids = [];
         for (const s of materias) {
@@ -1241,10 +1241,10 @@
         const count = Math.min(10, Math.max(5, Number(qtd) || 8));
         F.suggest({
             deckId: `t:${a.topic.id}`, title: 'Criar cartões deste caderno', notebook: chaveDe(a), label: `Meu caderno: ${tituloDe(a)}`.slice(0, 100),
-            generate: async () => {
+            generate: async ({ type = 'misto', avoid = [] } = {}) => {
                 await window.kingGeminiReady;
                 if (!window.kingGemini?.generateFlashcards) throw new Error('A IA não está disponível agora. Entre na sua conta e tente de novo.');
-                return window.kingGemini.generateFlashcards({ subject: a.subject.subject, topic: a.topic.nome, source: fonte.texto, sourceLabel: `Meu caderno: ${tituloDe(a)}`.slice(0, 100), sourceType: 'text', count, level: 'enem', type: 'misto' });
+                return window.kingGemini.generateFlashcards({ subject: a.subject.subject, topic: a.topic.nome, source: fonte.texto, sourceLabel: `Meu caderno: ${tituloDe(a)}`.slice(0, 100), sourceType: 'text', count, level: 'enem', type, avoid });
             }
         });
     }

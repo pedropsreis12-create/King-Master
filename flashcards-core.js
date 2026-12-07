@@ -228,13 +228,39 @@
         if (front.length < 3 || back.length < 1 || key(front) === key(back)) return null;
         return { front, back };
     }
+    /* Parecido demais: palavras (sem acento, sem palavras vazias, cortadas em 6 letras) quase todas iguais. */
+    function words(value) {
+        const plain = key(String(value ?? '').replace(/\{\{([^{}]+)\}\}/g, (m, inner) => inner.split('::')[0]));
+        return [...new Set(plain.split(/[^a-z0-9]+/).filter(word => word.length > 2 && !STOP.has(word) && !['qual', 'quais', 'the', 'and'].includes(word)).map(word => word.slice(0, 6)))];
+    }
+    function similarity(a, b) {
+        const A = words(a), B = new Set(words(b));
+        if (!A.length || !B.size) return 0;
+        const common = A.filter(word => B.has(word)).length, small = Math.min(A.length, B.size);
+        return Math.max(common / (A.length + B.size - common), small >= 3 ? common / small * 0.75 : 0);
+    }
+    const NEAR = 0.6;
+    const nearDuplicate = (value, list = []) => list.some(other => similarity(value, other) >= NEAR);
+    /* Lista curta dos cartões do deck para a IA não repetir (mais novos primeiro, um por grupo de lacunas). */
+    function avoidList(cards = [], limit = 40) {
+        const out = [], groups = new Set();
+        for (const card of [...cards].filter(card => !card.archived).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))) {
+            if (card.cloze?.group) { if (groups.has(card.cloze.group)) continue; groups.add(card.cloze.group); }
+            const front = text(card.cloze?.text || card.front, 120), back = card.cloze ? '' : text(card.back, 50);
+            if (front) out.push(back ? `${front} → ${back}` : front);
+            if (out.length >= limit) break;
+        }
+        return out;
+    }
     function validateCandidates(raw, existing = [], limit = 20) {
         const items = Array.isArray(raw) ? raw : Array.isArray(raw?.cards) ? raw.cards : Array.isArray(raw?.flashcards) ? raw.flashcards : [];
-        const seen = new Set(existing.map(card => key(card.front)));
+        const seen = new Set(existing.map(card => key(card.front))), olds = existing.filter(card => !card.archived).map(card => card.cloze?.text || card.front);
         const result = [];
         for (const item of items.slice(0, 60)) {
             const card = normalizeCandidate(item);
             if (!card || card.front.length < 8 || card.back.length < 2 || seen.has(key(card.front))) continue;
+            // Quase igual a um cartão que já existe (ou a outro desta mesma leva): fica de fora.
+            if (nearDuplicate(card.front, olds) || nearDuplicate(card.front, result.map(other => other.front))) continue;
             seen.add(key(card.front)); result.push(card);
             if (result.length >= limit) break;
         }
@@ -247,6 +273,30 @@
         const card = { id: makeId('card'), deckId, ...candidate, ...extra, createdAt: now, updatedAt: now };
         box.cards.push(card);
         return { created: true, card };
+    }
+
+    /* Cartão vindo da IA com tipo: lacuna ({{ }}) vira grupo de lacunas; "Verdadeiro/Falso — porquê" vira V ou F; o resto, pergunta. */
+    function addTyped(data, { deckId = FREE, front, back, kind = 'misto', makeId, now = Date.now(), ...extra }) {
+        const box = ensure(data), raw = text(front, 600);
+        if (typeof makeId !== 'function') return { created: false, reason: 'invalid' };
+        if (/\{\{[^{}]+\}\}/.test(raw)) {
+            const full = parseCloze(raw).text;
+            if (box.cards.some(card => card.deckId === deckId && !card.archived && key(card.cloze?.text || '') === key(full))) return { created: false, reason: 'duplicate' };
+            const out = saveClozeGroup(data, { deckId, raw, makeId, now, ...extra });
+            if (out.ok && out.created.length) return { created: true, card: out.created[0], cards: out.created };
+        }
+        const tf = kind === 'vf' && /^\s*(verdadeiro|falso)\b[\s\u2014\u2013:.,-]*([\s\S]*)$/i.exec(String(back ?? ''));
+        if (tf) {
+            const made = tfCard({ statement: raw, truth: /^v/i.test(tf[1]), why: tf[2] });
+            if (made) {
+                if (box.cards.some(card => card.deckId === deckId && key(card.front) === key(made.front))) return { created: false, reason: 'duplicate' };
+                const card = { id: makeId('card'), deckId, ...made, ...extra, createdAt: now, updatedAt: now };
+                box.cards.push(card);
+                return { created: true, card, cards: [card] };
+            }
+        }
+        const result = addCard(data, { deckId, front: raw.replace(/\{\{([^{}]+)\}\}/g, (m, inner) => inner.split('::')[0]), back, makeId, now, ...extra });
+        return result.created ? { ...result, cards: [result.card] } : result;
     }
 
     /* Erro do Caderno → 1 cartão. Pergunta: o ponto onde errei. Resposta: a regra certa. */
@@ -520,7 +570,7 @@
     return { DAY, W, DECAY, FACTOR, GRADE, STUBBORN, NEW_PER_DAY, CLEANUP, RETENTION, FREE, UNDO_DAYS, SECONDS_PER_CARD,
         retrievability, interval, initS, initD, nextD, recallS, forgetS, shortS, review, fromSM2, isNew, stubborn,
         ensure, config, decks, deckOf, topicDeck, findTopic, migrate, canUndo, newToday, interleave, queue, statsByDeck, deckStats, dueCards, contacts,
-        normalizeCandidate, validateCandidates, addCard, cardFromError, syncErrors, key, text, iso,
+        normalizeCandidate, validateCandidates, addCard, addTyped, words, similarity, nearDuplicate, avoidList, cardFromError, syncErrors, key, text, iso,
         HIGHLIGHT_COLORS, HIGHLIGHT_COLORS_ALL, BLANK, sentenceAround, keyword, clozeOf, syncHighlights, fromNotebook,
         MAX_IMAGE, parseCloze, clozeCards, saveClozeGroup, tfCard, cleanRects, occlusionCards, imageBytes, splitMath, hasMath, typeOf,
         texToWords, speakable, audible, CHALLENGE_SECONDS, seenCards, clozeAnswer, challengeItems, challengeBest, saveChallenge, challengeDays,

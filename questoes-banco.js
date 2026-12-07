@@ -325,8 +325,16 @@
         if (silencioso && (!navigator.onLine || !window.kingGemini?.explainQuestion)) return '';
         return pedirResolucao(e, q, chave === e.id ? null : escolha, chave);
     }
+    /* Enunciados que o aluno já tem nestes conteúdos (criados pela IA ou importados), mais novos primeiro. */
+    function evitar(topicIds = [], limite = 25) {
+        const ids = new Set(topicIds.map(String));
+        return [...banco().geradas, ...banco().importadas].filter(q => ids.has(String(q.topicId))).slice(0, limite).map(q => String(q.contexto || '').replace(/\s+/g, ' ').trim().slice(0, 180)).filter(Boolean);
+    }
     function guardarGeradas(lista, { subject, topic, item }) {
         const discs = discDaMateria(subject), chave = Check().banks(topic)[0];
+        // Questão quase igual a uma que já existe neste conteúdo não entra de novo.
+        const parecida = window.KingMockExamCore?.parecida, ja = [...banco().geradas, ...banco().importadas].filter(q => String(q.topicId) === String(topic.id)).map(q => String(q.contexto || ''));
+        lista = parecida ? lista.filter(q => !parecida(String(q.stem || ''), ja)) : lista;
         const novas = lista.map((q, i) => {
             const disc = chave ? chave.split('.')[0] : discs[0] || 'portugues';
             return { id: `ia-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}${i}`, fonte: 'ia', banca: 'ENEM', nivel: 'medio', discs: [disc], disc, sub: chave ? chave.split('.').slice(1).join('.') : '', materiaId: subject.id, materiaNome: subject.subject, topicId: topic.id, ...(item ? { itemId: item.id } : {}),
@@ -448,7 +456,7 @@
     async function gerar({ subject, topic, item, count = 5, focus = [] }) {
         await window.kingGeminiReady;
         if (!window.kingGemini?.generateMockQuestions) throw new Error('A IA não está disponível agora. Entre na sua conta e tente de novo.');
-        const avoid = banco().geradas.filter(q => String(q.topicId) === String(topic.id)).slice(0, 15).map(q => q.contexto.slice(0, 160));
+        const avoid = evitar([topic.id]);
         const lista = await window.kingGemini.generateMockQuestions({ subjects: [subject.subject], topics: [item ? `${topic.nome}: ${item.nome}` : topic.nome], count, level: 'enem', banca: 'ENEM', banco: true, avoid, ...(focus.length ? { focus } : {}) });
         if (!lista.length) throw new Error('A IA não trouxe questões válidas. Tente de novo.');
         return guardarGeradas(lista, { subject, topic, item });
@@ -469,5 +477,5 @@
         const imagens = (q.imagens || []).filter((_, i) => !usadas.has(i)).map(figura).join('');
         return foto + corpo + imagens;
     }
-    window.KingQuestoesBanco = Object.freeze({ markdown, textoPlano, textoIa, normalizarEnem, normalizarProvaPdf, normalizarVestibular, normalizarBluex, chaveResolucao, filtrar, contarAssuntos, discDaMateria, desempenho, origemDe, resumo: carregarResumo, entradas, porIds, conteudo, registrar, resolver, corpo: corpoDaQuestao, banco, salvar: alternarSalva, MOTIVOS, reportar, liberar, materiaDaEntrada, topicoDaEntrada, gerar, guardarGeradas, guardarImportadas, excluir: excluirGerada });
+    window.KingQuestoesBanco = Object.freeze({ markdown, textoPlano, textoIa, normalizarEnem, normalizarProvaPdf, normalizarVestibular, normalizarBluex, chaveResolucao, filtrar, contarAssuntos, discDaMateria, desempenho, origemDe, resumo: carregarResumo, entradas, porIds, conteudo, registrar, resolver, corpo: corpoDaQuestao, banco, salvar: alternarSalva, MOTIVOS, reportar, liberar, materiaDaEntrada, topicoDaEntrada, gerar, evitar, guardarGeradas, guardarImportadas, excluir: excluirGerada });
 })();

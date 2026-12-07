@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261206-v38';
+const CACHE_VERSION = 'king-master-20261206-v39';
 const APP_SHELL = [
     './',
     './index.html',
@@ -35,6 +35,7 @@ const APP_SHELL = [
     './cadernos-core.js',
     './erros-core.js',
     './checklist-core.js',
+    './materias-core.js',
     './checklist-data.js',
     './memoria-core.js',
     './trainer-core.js',

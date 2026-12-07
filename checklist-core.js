@@ -34,11 +34,15 @@
                 subject.prefix = key(name).replace(/[^a-z]/g, '').slice(0, 3); subject.counts ||= {};
                 continue;
             }
-            const [name, icon = '', banks = '', topics = ''] = line.split('|').map(part => part.trim());
+            let [name, icon = '', banks = '', topics = ''] = line.split('|').map(part => part.trim());
+            // "+ Nome": Extra ENEM. Numeração própria (x01, x02…) para não mudar o código dos conteúdos de sempre.
+            const extra = name.startsWith('+');
+            if (extra) name = name.slice(1).trim();
             if (!subject || !name) continue;
-            subject.counts[subject.prefix] = (subject.counts[subject.prefix] || 0) + 1;
-            const base = `${subject.prefix}-${String(subject.counts[subject.prefix]).padStart(2, '0')}`;
-            subject.contents.push({ base, name, icon, banks: banks ? banks.split(',') : [], items: topics.split(';').map(part => part.trim()).filter(Boolean).map((item, i) => ({ id: `${base}.${i + 1}`, nome: item })) });
+            const counter = extra ? (subject.extras ||= {}) : subject.counts;
+            counter[subject.prefix] = (counter[subject.prefix] || 0) + 1;
+            const base = `${subject.prefix}-${extra ? 'x' : ''}${String(counter[subject.prefix]).padStart(2, '0')}`;
+            subject.contents.push({ base, name, icon, extra, banks: banks ? banks.split(',') : [], items: topics.split(';').map(part => part.trim()).filter(Boolean).map((item, i) => ({ id: `${base}.${i + 1}`, nome: item })) });
         }
         return subjects;
     }
@@ -49,6 +53,8 @@
     }
     const base = topic => { list(); return topic?.base ? list.byBase?.get(topic.base) : null; };
     const icon = topic => base(topic)?.icon || '';
+    // Extra ENEM: marcado no checklist com "+" (ou guardado no próprio conteúdo).
+    const isExtra = topic => Boolean(base(topic)?.extra || topic?.extra === true);
     const banks = topic => base(topic)?.banks || topic?.bancos || [];
     /* Sessões e tempo mínimo vêm do site; aqui tudo é calculado na hora, nada é guardado. */
     const AUTO_MIN = 15;
@@ -243,7 +249,7 @@
     const stats = (history, subject, topic) => sum((history || []).filter(item => belongs(item, subject, topic)));
     const subjectStats = (history, subject) => sum((history || []).filter(item => ofSubject(item, subject)));
     const itemStats = (history, topic, itemId) => sum((history || []).filter(item => item.itemId === itemId && String(item.topicId) === String(topic.id)));
-    const progress = subjects => (subjects || []).reduce((total, subject) => { const topics = subject.topicos || []; return { done: total.done + topics.filter(done).length, total: total.total + topics.length }; }, { done: 0, total: 0 });
+    const progress = subjects => (subjects || []).reduce((total, subject) => { const topics = (subject.topicos || []).filter(topic => !isExtra(topic)); return { done: total.done + topics.filter(done).length, total: total.total + topics.length }; }, { done: 0, total: 0 });
     const next = subject => (subject?.topicos || []).find(topic => !done(topic)) || null;
     /* Divide minutos inteiros sem perder o resto. */
     function split(total, count) {
@@ -262,5 +268,5 @@
         }
         return out.sort((a, b) => a.score - b.score).slice(0, limit);
     }
-    return { absorb, AUTO_MIN, useSessions, mark, GATE, MIN_QUESTIONS, VERSION, TYPES, STATUS, SUBJECTS, key, subjectKey, parse, list, base, icon, banks, items, setItem, upgrade, status, done, canMaster, level, verify, typeOf, belongs, ofSubject, sum, stats, subjectStats, itemStats, progress, next, split, search };
+    return { isExtra, absorb, AUTO_MIN, useSessions, mark, GATE, MIN_QUESTIONS, VERSION, TYPES, STATUS, SUBJECTS, key, subjectKey, parse, list, base, icon, banks, items, setItem, upgrade, status, done, canMaster, level, verify, typeOf, belongs, ofSubject, sum, stats, subjectStats, itemStats, progress, next, split, search };
 });

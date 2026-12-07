@@ -51,7 +51,20 @@
         return (last.itens || []).filter(item => item.estado === 'adiado' ? (item.para || '') <= date : !Core.done(item, since)).map(item => ({ ...item, date: last.id }));
     }
     const build = (date, carried = carriedInto(date)) => Core.build({ date, blocks: blocksOf(date), generic: !weekHasSchedule(date), avoid: studiedOn(shift(date, -1)), subjects: appData.cycleItems, carried, isDone: Check.done });
-    function planFor(date) {
+    /* Bloco do Flexível com conteúdo anexado: o plano mostra o conteúdo e começa pelo assunto anexado. */
+    function withAnexos(plan, date) {
+        if (!flexOn()) return plan;
+        const blocks = blocksOf(date);
+        return { ...plan, itens: plan.itens.map(item => {
+            const b = item.blockId && blocks.find(x => String(x.id) === String(item.blockId)), c = b?.conteudos?.[0], topic = c && subjectOf(b)?.topicos?.find(t => String(t.id) === String(c.topicId));
+            const material = /^https?:///i.test(b?.material?.url || '') ? b.material : null;
+            if (!topic) return material ? { ...item, material } : item;
+            const n = b.conteudos.reduce((s, x) => s + x.assuntos.length, 0);
+            return { ...item, topicId: topic.id, itemId: c.assuntos[0] || '', nome: `${topic.nome} · ${plural(n, 'assunto', 'assuntos')}`, anexos: b.conteudos, material };
+        }) };
+    }
+    const planFor = date => withAnexos(planRaw(date), date);
+    function planRaw(date) {
         const saved = list('dayPlans').find(plan => plan.id === date);
         if (!saved) return { ...build(date), auto: true };
         // Plano montado antes de o cronograma existir: os blocos do cronograma entram no lugar dos genéricos.
@@ -71,7 +84,7 @@
     function nowHtml(current, plan) {
         if (!current) return `<section class="hj-now done"><span class="hj-done">${B.ph('check-circle')}</span><div class="qg-sp"><h2>${plan.itens.length ? 'Plano de hoje feito' : 'Dia livre'}</h2><p>${plan.itens.length ? 'O que vier agora é extra.' : 'Nada planejado para hoje.'}</p><div class="hj-do"><button type="button" class="qg-btn" data-hj="extra">${B.ph('play')} Estudar</button></div></div></section>`;
         const subject = subjectOf(current), topic = topicOf(current);
-        return `<section class="hj-now" ${color(subject)}>${icon(current, 72)}<div class="qg-sp"><p class="hj-when">${[subject?.subject, span(current), current.vemDe ? `pendente de ${br(current.vemDe).slice(0, 5)}` : ''].filter(Boolean).map(esc).join(' · ')}</p><h2>${esc(current.nome)}</h2>${topic ? `<p>${Check.items(topic).filter(i => i.feito).length} de ${Check.items(topic).length} assuntos</p>` : ''}<div class="hj-do"><button type="button" class="qg-btn subject hj-go" data-hj="start">${B.ph('play')} Iniciar</button><button type="button" class="qg-btn light" data-hj="done">${B.ph('check')} Já fiz</button>${subject && topic && window.KingCadernos ? `<button type="button" class="qg-btn light" data-hj="caderno" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" data-item="${esc(current.itemId || '')}">${B.ph('note-pencil')} Abrir caderno</button>` : ''}</div></div></section>`;
+        return `<section class="hj-now" ${color(subject)}>${icon(current, 72)}<div class="qg-sp"><p class="hj-when">${[subject?.subject, span(current), current.vemDe ? `pendente de ${br(current.vemDe).slice(0, 5)}` : ''].filter(Boolean).map(esc).join(' · ')}</p><h2>${esc(current.nome)}</h2>${topic ? `<p>${Check.items(topic).filter(i => i.feito).length} de ${Check.items(topic).length} assuntos</p>` : ''}<div class="hj-do"><button type="button" class="qg-btn subject hj-go" data-hj="start">${B.ph('play')} Iniciar</button><button type="button" class="qg-btn light" data-hj="done">${B.ph('check')} Já fiz</button>${subject && topic && window.KingCadernos ? `<button type="button" class="qg-btn light" data-hj="caderno" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" data-item="${esc(current.itemId || '')}">${B.ph('note-pencil')} Abrir caderno</button>` : ''}${current.material ? `<a class="qg-btn light" href="${esc(current.material.url)}" target="_blank" rel="noopener">${B.ph('link-simple')} Abrir material</a>` : ''}</div></div></section>`;
     }
     const blockHtml = (item, history, currentId) => `<button type="button" class="hj-block${Core.done(item, history) ? ' ok' : ''}" data-hj="block" data-id="${esc(item.id)}"${item.id === currentId ? ' aria-current="true"' : ''} ${color(subjectOf(item))}>${icon(item, 38)}<span><b>${esc(item.nome)}</b><small>${span(item)}</small></span>${Core.done(item, history) ? B.ph('check-circle') : ''}</button>`;
     function activitiesHtml(date) {
@@ -182,9 +195,10 @@
         const item = planFor(iso()).itens.find(entry => entry.id === id), subject = item && subjectOf(item);
         if (!subject) { if (item && !item.subjectId) showSection('revisoes'); return; }
         const free = currentSeconds < 5 && !isRunning && !appData.pendingStudySession, block = item.blockId && blocksOf(iso()).find(entry => String(entry.id) === String(item.blockId));
-        if (free && block) { window.KingSchedule.goCurrentWeek(); window.KingSchedule.startBlock(block.id); }
+        let foco = null;
+        if (free && block) { window.KingSchedule.goCurrentWeek(); foco = window.KingSchedule.startBlock(block.id); }
         else if (free) { document.getElementById('inputHours').value = Math.floor(item.min / 60); document.getElementById('inputMinutes').value = item.min % 60; document.getElementById('inputSeconds').value = 0; sincronizarTempo(); }
-        window.KingEstudo.study(subject.id, item.topicId, '', item.tipo, true);
+        window.KingEstudo.study(subject.id, foco?.topicId || item.topicId, foco?.itemId || '', item.tipo, true);
         drawTimer(true); timer.scrollIntoView({ block: 'nearest' });
     }
 
@@ -247,7 +261,17 @@
         if (action === 'start') start();
         if (action === 'caderno') window.KingCadernos?.abrirConteudo(button.dataset.subject, button.dataset.topic, button.dataset.item);
         if (action === 'block') start(button.dataset.id);
-        if (action === 'done') { const id = box.dataset.current; mark(id, { estado: 'feito' }); mostrarDesfazer('Marcado como feito.', () => mark(id, { estado: 'pendente' })); }
+        if (action === 'done') {
+            const id = box.dataset.current, item = planFor(iso()).itens.find(entry => entry.id === id), subject = item && subjectOf(item), saved = new Map();
+            let n = 0;
+            for (const c of item?.anexos || []) {
+                const topic = subject?.topicos?.find(t => String(t.id) === String(c.topicId)); if (!topic) continue;
+                for (const a of c.assuntos) if (Check.items(topic).some(i => String(i.id) === String(a) && !i.feito)) { if (!saved.has(topic)) saved.set(topic, JSON.stringify(topic.itens ?? null)); Check.mark(topic, a, true); n++; }
+            }
+            mark(id, { estado: 'feito' });
+            // Desfazer volta o checklist exatamente como estava.
+            mostrarDesfazer(n ? `Feito: ${plural(n, 'assunto marcado', 'assuntos marcados')} no checklist.` : 'Marcado como feito.', () => { saved.forEach((json, topic) => { const old = JSON.parse(json); if (old === null) delete topic.itens; else topic.itens = old; }); mark(id, { estado: 'pendente' }); });
+        }
         if (action === 'extra') window.KingEstudo.pick({ title: 'O que estudar agora', whole: true }, next => { window.KingEstudo.study(next.subjectId, next.topicId, next.itemId, 'teoria', true); drawTimer(true); });
         if (action === 'review') window.KingRevisoes.start();
         if (action === 'insight') window.KingRevisoes.mini(insight.subjectId, insight.topicId);

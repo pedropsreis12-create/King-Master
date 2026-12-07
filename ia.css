@@ -45,6 +45,7 @@ html .ai-qg-panel.wide { width: min(960px, 100%); }
 /* Prévia do cronograma (antes e depois) */
 .ai-qg-cr { display: grid; gap: 10px; margin-top: 4px; }
 .ai-qg-cr-title { margin: 0; font-weight: 700; font-size: .92rem; }
+.ai-qg-cr-list { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 18px; font-size: .88rem; }
 .ai-qg-cr figure { margin: 0; display: grid; gap: 6px; }
 .ai-qg-cr figcaption { color: var(--text-muted); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .ai-qg-cr-scroll { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg); padding: 6px; }

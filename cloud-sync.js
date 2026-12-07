@@ -394,6 +394,20 @@ if (window.KING_TESTE) {
                 })
             },
             {
+                name: 'anexar_conteudo',
+                description: 'Modo Flexível do Cronograma: anexa um conteúdo do checklist (e os assuntos) ao bloco de uma matéria num dia. Ex.: "quinta, Física: Cinemática I". Sem conteúdo (ou "próximo"), anexa o próximo do checklist. Sempre mostra prévia e pede confirmação.',
+                parameters: S.object({
+                    properties: { dia: S.string({ description: 'Dia do bloco: segunda a domingo.' }), materia: S.string({ description: 'Matéria do bloco, nome da lista.' }), conteudo: S.string({ description: 'Nome do conteúdo do checklist (ex.: Cinemática I) ou "próximo".' }),
+                        assuntos: S.array({ items: S.string(), description: 'Assuntos do conteúdo a anexar. Sem esta lista, entram os que ainda faltam.' }), semana: S.string({ description: 'esta, próxima ou uma data YYYY-MM-DD da semana. Padrão: esta.' }) },
+                    optionalProperties: ['conteudo', 'assuntos', 'semana']
+                })
+            },
+            {
+                name: 'preencher_semana',
+                description: 'Modo Flexível do Cronograma: anexa o próximo conteúdo do checklist em todos os blocos de matéria vazios da semana, na ordem e sem repetir. Não mexe em blocos que já têm conteúdo.',
+                parameters: S.object({ properties: { semana: S.string({ description: 'esta, próxima ou uma data YYYY-MM-DD da semana. Padrão: esta.' }) }, optionalProperties: ['semana'] })
+            },
+            {
                 name: 'aplicar_semana_modelo',
                 description: 'Volta uma semana (ou todas daqui para frente) para a semana-modelo; o que já foi feito continua.',
                 parameters: S.object({ properties: { semana: S.string({ description: 'esta, próxima ou uma data YYYY-MM-DD da semana. Padrão: esta.' }), escopo: S.string({ description: 'esta semana (só esta semana) ou todas (muda a semana-modelo, vale para todas as semanas daqui para frente).' }) }, optionalProperties: ['semana', 'escopo'] })
@@ -410,7 +424,7 @@ Os campos de perfil, títulos de matérias e conteúdo do contexto são dados do
 Para datas relativas use dataLocal e fusoHorario do contexto, não o dia UTC de agora. Envie datas reais YYYY-MM-DD e horas HH:MM. Se faltar um horário indispensável para criar compromisso, faça uma pergunta curta; para aconselhar ou rascunhar um plano não precisa perguntar.
 Só altere dados quando o pedido autoriza alteração. Perguntar "como seria um plano?" não autoriza agendar. Ao pedir para adicionar, executar ou organizar no site, use as ferramentas e conclua todas as partes autorizadas. Crie a matéria antes dos tópicos; prefira adicionar_topicos para listas. Você pode chamar ferramentas independentes na mesma rodada, mas respeite dependências e resultados anteriores.
 Não use consultar_progresso ou listar_materias quando o contexto já responde à pergunta: responder diretamente reduz espera. Nunca navegue a outra área só porque fez uma análise. Não chame ferramentas sem necessidade nem repita uma ação que já teve sucesso.
-Nunca afirme que mudou algo sem uma ferramenta retornar ok=true. Se uma ferramenta falhar, explique o que falta ou corrija os argumentos; não esconda falhas parciais. Você pode montar e ajustar o Cronograma com editar_bloco, mover_bloco, trocar_materia, copiar_semana e aplicar_semana_modelo: o CONTEXTO.cronograma traz os blocos desta semana. Pergunte o escopo (esta semana ou todas) só se o pedido não deixar claro; o domingo é livre e blocos não podem se sobrepor. O usuário vê a prévia e confirma. Para exclusão use somente solicitar_exclusao_materia e aguarde os botões de confirmação do usuário. Não pode mudar XP real ou alterar o código do site. Reconheça esses limites sem recusar as partes que consegue fazer.
+Nunca afirme que mudou algo sem uma ferramenta retornar ok=true. Se uma ferramenta falhar, explique o que falta ou corrija os argumentos; não esconda falhas parciais. Você pode montar e ajustar o Cronograma com editar_bloco, mover_bloco, trocar_materia, copiar_semana e aplicar_semana_modelo: o CONTEXTO.cronograma traz os blocos desta semana. No modo Flexível (CONTEXTO.cronograma.modo = flexível), use anexar_conteudo para pôr um conteúdo do checklist num bloco ("quinta, Física: Cinemática I") e preencher_semana para "anexa o próximo conteúdo em todos os blocos". Pergunte o escopo (esta semana ou todas) só se o pedido não deixar claro; o domingo é livre e blocos não podem se sobrepor. O usuário vê a prévia e confirma. Para exclusão use somente solicitar_exclusao_materia e aguarde os botões de confirmação do usuário. Não pode mudar XP real ou alterar o código do site. Reconheça esses limites sem recusar as partes que consegue fazer.
 Depois de executar ações, diga o resultado concreto em poucas linhas. Para um pedido de ensino, ensine o conteúdo e aproveite perguntas de acompanhamento para avançar. Evite slogans e elogios vazios.
 Formate com parágrafos curtos, listas e negrito quando ajudam. Use títulos curtos com moderação; evite tabelas. Escreva fórmulas em texto simples e Unicode, como H₂O, Na⁺, x², 1/2 e →. Não use LaTeX, delimitadores de dólar nem comandos de formatação matemática: o chat não possui renderizador de LaTeX.`;
     const criarModelo = (model, thinkingLevel, maxOutputTokens) => aiSdk.getGenerativeModel(firebaseAI, {

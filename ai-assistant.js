@@ -137,7 +137,8 @@ function criarMensagemVisualIa(role, text, timestamp, acaoDisponivel = '') {
         confirmar.onclick = () => confirmarAcaoIa(true);
         acoes.append(cancelar, confirmar);
         const previa = estadoIaQg.pendente?.type === 'tool-batch' ? previaCronogramaIa() : null;
-        if (previa?.ok && window.KingCronograma?.gridHtml) artigo.appendChild(criarPreviaCronogramaIa(previa));
+        if (previa?.ok && previa.flex) artigo.appendChild(criarPreviaFlexIa(previa));
+        else if (previa?.ok && window.KingCronograma?.gridHtml) artigo.appendChild(criarPreviaCronogramaIa(previa));
         artigo.appendChild(acoes);
     } else if (acaoDisponivel === 'desfazer') {
         const acoes = document.createElement('div');
@@ -148,6 +149,14 @@ function criarMensagemVisualIa(role, text, timestamp, acaoDisponivel = '') {
         artigo.appendChild(acoes);
     }
     return artigo;
+}
+
+/* Modo Flexível: a prévia é a lista do conteúdo que vai para cada bloco. */
+function criarPreviaFlexIa(previa) {
+    const caixa = document.createElement('div'), esc = texto => window.KingUI?.esc ? window.KingUI.esc(texto) : String(texto);
+    caixa.className = 'ai-qg-cr';
+    caixa.innerHTML = `<p class="ai-qg-cr-title">Prévia do cronograma</p><ul class="ai-qg-cr-list">${previa.messages.map(texto => `<li>${esc(texto)}</li>`).join('')}</ul>`;
+    return caixa;
 }
 
 /* Antes e depois na grade do Cronograma: só os dias que mudam; os blocos alterados ficam destacados. */
@@ -534,7 +543,8 @@ const FERRAMENTAS_IA_COM_CONFIRMACAO = new Set([
     'adicionar_materia', 'adicionar_topico', 'adicionar_topicos', 'concluir_topico',
     'agendar_estudo', 'criar_revisao', 'preparar_cronometro', 'definir_meta_diaria',
     'atualizar_perfil', 'alterar_visual',
-    'editar_bloco', 'mover_bloco', 'trocar_materia', 'copiar_semana', 'aplicar_semana_modelo'
+    'editar_bloco', 'mover_bloco', 'trocar_materia', 'copiar_semana', 'aplicar_semana_modelo',
+    'anexar_conteudo', 'preencher_semana'
 ]);
 
 const ROTULOS_FERRAMENTAS_IA = {

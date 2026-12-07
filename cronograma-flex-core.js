@@ -2,13 +2,16 @@
    studySchedule.mode = 'horario' | 'flexivel' (trocar de modo não apaga nada: cada modo guarda o seu).
    studySchedule.flex = { metas: { [subjectId]: minutos }, seeded, weeks: { [segunda]: { key, days: { 1..7: [item] } } } }
    Item: { id, kind: 'materia' | 'atividade', subjectId | atividade, duration (min), done (só atividade), vemDe (dia de origem) }
+   Conteúdo anexado (opcional, só matéria): conteudos: [{ topicId (o conteúdo do checklist), assuntos: [id do assunto] }],
+   anexo: 'manual' | 'auto' (auto = sugerido pelo site; "Distribuir" pode refazer), material: { tipo, titulo, url, pagina }, nota (até 140).
+   Blocos antigos ficam sem anexo: nada muda neles.
    studySchedule.atividades = atividades criadas pelo usuário: [{ id, nome, icone, cor }]
    Atividades nunca contam como estudo: não entram em metas, tempo estudado nem no Foguinho. */
 (function (root, factory) {
-    const api = factory(root.KingCronogramaCore || (typeof require === 'function' ? require('./cronograma-core.js') : null));
+    const api = factory(root.KingCronogramaCore || (typeof require === 'function' ? require('./cronograma-core.js') : null), root);
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.KingFlexCore = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, C => {
+})(typeof globalThis !== 'undefined' ? globalThis : this, (C, root) => {
     const MODES = { horario: 'Com horário', flexivel: 'Flexível' };
     // Ícones 3D do Fluent Emoji (MIT) em assets/icones; cores suaves.
     const ATIVIDADES = Object.freeze([
@@ -78,6 +81,7 @@
         const flex = schedule.flex && typeof schedule.flex === 'object' ? schedule.flex : (schedule.flex = {});
         if (!flex.metas || typeof flex.metas !== 'object') flex.metas = {};
         if (!flex.weeks || typeof flex.weeks !== 'object') flex.weeks = {};
+        for (const w of Object.values(flex.weeks)) for (const list of Object.values(w?.days || {})) if (Array.isArray(list)) list.forEach(limparAnexo);
         if (!flex.seeded && (schedule.template?.blocks || []).length) { flex.metas = { ...metasDoModelo(schedule.template.blocks), ...flex.metas }; flex.seeded = true; }
         return schedule;
     }
@@ -151,7 +155,7 @@
     }
     /* Refaz os blocos de matéria de hoje (ou do primeiro dia da semana) em diante; atividades ficam onde estão.
        studied: { dia: { subjectId: minutos } } já estudados nessa semana (descontados da meta). */
-    function rebuild(schedule, { weekKey, today = today0(), studied = {}, limites } = {}) {
+    function rebuild(schedule, { weekKey, today = today0(), studied = {}, limites, ctx } = {}) {
         const flex = ensure(schedule).flex, w = fixWeek(flex.weeks[weekKey] ||= emptyWeek(weekKey), weekKey);
         const from = weekKey === C.monday(today) ? C.dayOf(today) : weekKey < C.monday(today) ? 8 : 1;
         if (from > 7) return { ok: false, message: 'Semana passada: só para consulta.' };
@@ -163,9 +167,20 @@
         }
         const cap = {};
         for (const d of days()) cap[d] = d < from ? 0 : Number((limites || flex.limites || LIMITES)[d]) || 0;
-        for (const d of days()) if (d >= from) w.days[d] = w.days[d].filter(isAtividade);
-        const { dias, sobra } = distribuir(resto, cap);
-        for (const d of days()) for (const p of dias[d]) w.days[d].push(studyItem(p.subjectId, p.duration));
+        // Bloco com conteúdo escolhido à mão fica onde está e desconta da meta e do dia.
+        const ocupados = {};
+        for (const d of days()) if (d >= from) w.days[d] = w.days[d].filter(x => {
+            if (isAtividade(x)) return true;
+            if (!manualDe(x)) return false;
+            const k = String(x.subjectId);
+            if (resto[k] !== undefined) { resto[k] -= x.duration; if (resto[k] <= 0) delete resto[k]; }
+            cap[d] = Math.max(0, cap[d] - x.duration); (ocupados[d] ||= []).push(x.subjectId);
+            return true;
+        });
+        const { dias, sobra } = distribuir(resto, cap, ocupados);
+        const novos = [];
+        for (const d of days()) for (const p of dias[d]) { const x = studyItem(p.subjectId, p.duration); w.days[d].push(x); novos.push(x); }
+        if (ctx) preencherLista(w, novos, ctx);
         return { ok: true, sobra, from };
     }
     const find = (w, id) => { for (const d of days()) { const i = w.days[d].findIndex(x => String(x.id) === String(id)); if (i >= 0) return { day: d, index: i, item: w.days[d][i] }; } return null; };
@@ -179,12 +194,19 @@
     function edit(schedule, { weekKey, id, changes = {}, today }) {
         const w = week(schedule, weekKey, today), hit = find(w, id);
         if (!hit) return { ok: false, message: 'Bloco não encontrado.' };
-        const { item } = hit;
+        const { item } = hit, antes = String(item.subjectId);
         if (changes.duration !== undefined) item.duration = Math.max(5, Math.min(16 * 60, Math.round(Number(changes.duration) || 0)));
         if (changes.subjectId !== undefined && !isAtividade(item)) item.subjectId = changes.subjectId;
         if (changes.atividade !== undefined && isAtividade(item)) item.atividade = String(changes.atividade);
         if (changes.label !== undefined) { if (changes.label) item.label = String(changes.label).slice(0, 30); else delete item.label; }
         if (changes.done !== undefined && isAtividade(item)) item.done = Boolean(changes.done);
+        if (!isAtividade(item)) {
+            if (changes.subjectId !== undefined && String(changes.subjectId) !== antes && changes.conteudos === undefined && item.conteudos) { delete item.conteudos; delete item.anexo; }
+            if (changes.conteudos !== undefined) { item.conteudos = changes.conteudos; item.anexo = changes.anexo === 'auto' ? 'auto' : 'manual'; }
+            if (changes.material !== undefined) item.material = changes.material;
+            if (changes.nota !== undefined) item.nota = changes.nota;
+            limparAnexo(item);
+        }
         if (changes.day !== undefined && Number(changes.day) !== hit.day) return move(schedule, { weekKey, id, day: changes.day, today });
         return { ok: true, item };
     }
@@ -243,7 +265,7 @@
     }
     /* "Passar o que faltou para outro dia": o bloco fica com o que foi feito e o resto vira bloco novo
        no próximo dia de estudo com espaço (de hoje em diante; domingo só se não houver outro). */
-    function carry(schedule, { weekKey, id, falta, toDay, today = today0() }) {
+    function carry(schedule, { weekKey, id, falta, toDay, today = today0(), ctx }) {
         const w = week(schedule, weekKey, today), hit = find(w, id);
         if (!hit || isAtividade(hit.item)) return { ok: false, message: 'Bloco não encontrado.' };
         const resto = Math.round(Number(falta) || 0);
@@ -258,8 +280,127 @@
         const feito = hit.item.duration - resto;
         if (feito >= 5) hit.item.duration = feito; else w.days[hit.day].splice(hit.index, 1);
         const novo = studyItem(hit.item.subjectId, resto, { vemDe: C.dateOf(weekKey, hit.day) });
+        if (hit.item.conteudos?.length) {
+            // Os assuntos que faltam vão junto; o bloco de origem fica com os já feitos.
+            const { feitos, pendentes } = separar(hit.item, ctx);
+            const vai = pendentes.length ? pendentes : hit.item.conteudos;
+            Object.assign(novo, { conteudos: copia(vai), anexo: hit.item.anexo || 'manual' });
+            if (hit.item.material) novo.material = { ...hit.item.material };
+            if (hit.item.nota) novo.nota = hit.item.nota;
+            if (feito >= 5) { if (feitos.length) hit.item.conteudos = feitos; else if (pendentes.length) { delete hit.item.conteudos; delete hit.item.anexo; } }
+        }
         week(schedule, destino, today).days[dia].push(novo);
         return { ok: true, item: novo, weekKey: destino, day: dia };
+    }
+
+    /* ---------- conteúdo anexado ao bloco ---------- */
+    const MATERIAIS = Object.freeze({ aula: 'Videoaula', pdf: 'PDF', link: 'Link', livro: 'Livro' });
+    const NOTA_MAX = 140;
+    const copia = list => list.map(c => ({ topicId: c.topicId, assuntos: [...c.assuntos] }));
+    const manualDe = x => Boolean(x?.conteudos?.length) && x.anexo !== 'auto';
+    // Junta repetidos, tira vazios; aceita "itemId" como nome antigo do conteúdo.
+    function limparConteudos(list) {
+        const out = [];
+        for (const c of Array.isArray(list) ? list : []) {
+            const topicId = String(c?.topicId ?? c?.itemId ?? '').trim();
+            if (!topicId) continue;
+            let alvo = out.find(x => x.topicId === topicId);
+            if (!alvo) out.push(alvo = { topicId, assuntos: [] });
+            for (const a of Array.isArray(c.assuntos) ? c.assuntos : []) { const s = String(a ?? '').trim(); if (s && !alvo.assuntos.includes(s)) alvo.assuntos.push(s); }
+        }
+        return out;
+    }
+    function limparMaterial(m) {
+        if (!m || typeof m !== 'object') return null;
+        const tipo = MATERIAIS[m.tipo] ? m.tipo : 'link', titulo = String(m.titulo || '').trim().slice(0, 80);
+        const url = /^https?:\/\/\S+$/i.test(String(m.url || '').trim()) ? String(m.url).trim().slice(0, 500) : '';
+        const n = Math.round(Number(m.pagina)), pagina = Number.isFinite(n) && n >= 1 && n <= 99999 ? n : '';
+        return titulo || url || pagina ? { tipo, titulo, url, pagina } : null;
+    }
+    function limparAnexo(item) {
+        if (!item || typeof item !== 'object' || isAtividade(item)) return item;
+        if ('conteudos' in item) { const c = limparConteudos(item.conteudos); if (c.length) { item.conteudos = c; if (item.anexo !== 'auto') item.anexo = 'manual'; } else { delete item.conteudos; delete item.anexo; } }
+        else delete item.anexo;
+        if ('material' in item) { const m = limparMaterial(item.material); if (m) item.material = m; else delete item.material; }
+        if ('nota' in item) { const n = String(item.nota || '').trim().slice(0, NOTA_MAX); if (n) item.nota = n; else delete item.nota; }
+        return item;
+    }
+    /* ctx = { subjects, itemsOf }: matérias (com topicos) e os assuntos de um conteúdo (KingChecklistCore.items). */
+    const itensDe = ctx => ctx?.itemsOf || root?.KingChecklistCore?.items || (() => []);
+    const topicoDe = (ctx, subjectId, topicId) => (ctx?.subjects || []).find(s => String(s.id) === String(subjectId))?.topicos?.find(t => String(t.id) === String(topicId)) || null;
+    const chave = (topicId, id) => `${topicId}|${id}`;
+    // Assuntos anexados em toda a semana (para não repetir), menos os do bloco "fora".
+    function usadosNaSemana(w, fora) {
+        const out = new Set();
+        for (const d of days()) for (const x of w.days[d] || []) if (x !== fora && String(x.id) !== String(fora?.id)) for (const c of x.conteudos || []) for (const a of c.assuntos) out.add(chave(c.topicId, a));
+        return out;
+    }
+    /* Próximos assuntos da matéria no checklist: na ordem, sem os feitos e sem os já usados; todos do mesmo conteúdo. */
+    function proximos(subject, { ctx, usados = new Set(), n = 1 } = {}) {
+        const itemsOf = itensDe(ctx);
+        for (const topic of subject?.topicos || []) {
+            const livres = (itemsOf(topic) || []).filter(i => !i.feito && !usados.has(chave(topic.id, i.id)));
+            if (livres.length) return { topicId: String(topic.id), topic, itens: livres.slice(0, Math.max(1, n)) };
+        }
+        return null;
+    }
+    // Um assunto a cada 30 min (pelo menos 1).
+    const quantos = duration => Math.max(1, Math.round((Number(duration) || 0) / 30));
+    // Sugestão para a tela "Anexar conteúdo": o primeiro assunto ainda não feito (e não usado na semana).
+    function proximo(schedule, { weekKey, id, today, ctx } = {}) {
+        const w = week(schedule, weekKey, today), hit = find(w, id);
+        if (!hit || isAtividade(hit.item)) return null;
+        const subject = (ctx?.subjects || []).find(s => String(s.id) === String(hit.item.subjectId));
+        const p = proximos(subject, { ctx, usados: usadosNaSemana(w, hit.item), n: 1 }) || proximos(subject, { ctx, n: 1 });
+        return p ? { topicId: p.topicId, topicNome: p.topic.nome, itemId: String(p.itens[0].id), itemNome: p.itens[0].nome } : null;
+    }
+    function anexar(schedule, { weekKey, id, conteudos, material, nota, today }) {
+        const changes = {};
+        if (conteudos !== undefined) changes.conteudos = conteudos;
+        if (material !== undefined) changes.material = material;
+        if (nota !== undefined) changes.nota = nota;
+        return edit(schedule, { weekKey, id, changes, today });
+    }
+    // Põe os próximos assuntos em cada bloco da lista (na ordem da semana), sem repetir.
+    function preencherLista(w, lista, ctx) {
+        const usados = usadosNaSemana(w, null), out = [];
+        const ordem = days().flatMap(d => w.days[d].map(x => ({ d, x }))).filter(({ x }) => lista.includes(x));
+        for (const { d, x } of ordem) {
+            const subject = (ctx?.subjects || []).find(s => String(s.id) === String(x.subjectId));
+            const p = proximos(subject, { ctx, usados, n: quantos(x.duration) });
+            if (!p) continue;
+            x.conteudos = [{ topicId: p.topicId, assuntos: p.itens.map(i => String(i.id)) }]; x.anexo = 'auto';
+            p.itens.forEach(i => usados.add(chave(p.topicId, i.id)));
+            out.push({ id: x.id, day: d, subjectId: x.subjectId, topicId: p.topicId, topicNome: p.topic.nome, assuntos: p.itens.map(i => i.nome) });
+        }
+        return out;
+    }
+    /* "Preencher a semana com o checklist": blocos de matéria vazios (de hoje em diante) recebem o próximo conteúdo.
+       aplicar=false só mostra a prévia (não muda nada). */
+    function preencher(schedule, { weekKey, today = today0(), ctx, aplicar = false } = {}) {
+        if (weekKey < C.monday(today)) return { ok: false, message: 'Semana passada: só para consulta.', itens: [] };
+        const alvo = aplicar ? schedule : JSON.parse(JSON.stringify(schedule));
+        const w = week(alvo, weekKey, today), from = weekKey === C.monday(today) ? C.dayOf(today) : 1;
+        const vazios = days().filter(d => d >= from).flatMap(d => w.days[d].filter(x => !isAtividade(x) && !x.conteudos?.length));
+        const itens = preencherLista(w, vazios, ctx);
+        return { ok: true, itens, vazios: vazios.length };
+    }
+    // Assuntos anexados divididos em feitos e pendentes (pelo checklist).
+    function separar(item, ctx) {
+        const feitos = [], pendentes = [], itemsOf = itensDe(ctx);
+        for (const c of item.conteudos || []) {
+            const topic = topicoDe(ctx, item.subjectId, c.topicId), lista = topic ? itemsOf(topic) || [] : [];
+            const ok = c.assuntos.filter(a => lista.find(i => String(i.id) === a)?.feito), falta = c.assuntos.filter(a => !ok.includes(a));
+            if (ok.length) feitos.push({ topicId: c.topicId, assuntos: ok });
+            if (falta.length) pendentes.push({ topicId: c.topicId, assuntos: falta });
+        }
+        return { feitos, pendentes };
+    }
+    // Onde o cronômetro começa: o primeiro assunto anexado ainda não feito (ou o primeiro, se todos estão feitos).
+    function foco(item, ctx) {
+        if (!item?.conteudos?.length) return null;
+        const { pendentes } = separar(item, ctx), c = pendentes[0] || item.conteudos[0];
+        return { topicId: c.topicId, itemId: c.assuntos[0] || '' };
     }
 
     /* ---------- leitura para outras telas ---------- */
@@ -267,10 +408,11 @@
     function dayBlocks(schedule, date, studiedWeek = {}, today = today0()) {
         const key = C.monday(date), w = week(schedule, key, today), d = C.dayOf(date), p = progress(w, studiedWeek, { today });
         return (w.days[d] || []).map(item => ({ id: item.id, day: d, start: '', duration: item.duration, subjectId: isAtividade(item) ? '' : item.subjectId, atividade: item.atividade, kind: item.kind,
-            type: 'teoria', flex: true, label: item.label, status: p.itens[item.id]?.estado === 'feito' ? 'completed' : 'pending', feito: p.itens[item.id]?.feito || 0 }));
+            type: 'teoria', flex: true, label: item.label, conteudos: item.conteudos ? copia(item.conteudos) : undefined, material: item.material ? { ...item.material } : undefined, nota: item.nota, status: p.itens[item.id]?.estado === 'feito' ? 'completed' : 'pending', feito: p.itens[item.id]?.feito || 0 }));
     }
     const plannedBySubject = w => { const out = {}; for (const d of days()) for (const x of w.days[d] || []) if (!isAtividade(x)) out[x.subjectId] = (out[x.subjectId] || 0) + x.duration; return out; };
 
     return { MODES, ATIVIDADES, GALERIA, buscarIcones, CORES, LIMITES, lista, atividade, isAtividade, criarAtividade, metasDoModelo, ensure, setMode, setMeta, distribuir,
-        week, rebuild, add, edit, move, remove, progress, studiedFromHistory, carry, dayBlocks, plannedBySubject };
+        week, rebuild, add, edit, move, remove, progress, studiedFromHistory, carry, dayBlocks, plannedBySubject,
+        MATERIAIS, NOTA_MAX, limparAnexo, limparConteudos, limparMaterial, proximos, proximo, anexar, preencher, separar, foco, usadosNaSemana, quantos };
 });

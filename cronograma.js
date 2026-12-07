@@ -86,7 +86,7 @@
         const [range_, rel] = weekLabel();
         return `<div class="qg-row mt-head cr-head"><h1 class="qg-sp">Cronograma</h1>${modeHtml()}
             <div class="cr-week"><button type="button" class="qg-round" data-cr="prev" aria-label="Semana anterior">${B.ph('caret-left')}</button><button type="button" class="cr-wlabel" data-cr="today"><b>${range_}</b><small>${rel}</small></button><button type="button" class="qg-round" data-cr="next" aria-label="Próxima semana">${B.ph('caret-right')}</button></div>
-            ${past() ? '' : `${flexMode() ? `<button type="button" class="qg-btn light" data-cr="spread">${B.ph('sparkle')} Distribuir pela semana</button>` : ''}<button type="button" class="qg-btn" data-cr="new">${B.ph('plus')} Bloco</button>`}<button type="button" class="qg-round" data-cr="more" aria-label="Mais opções">${B.ph('sliders-horizontal')}</button></div>`;
+            ${past() ? '' : `${flexMode() ? `<button type="button" class="qg-btn light" data-cr="spread">${B.ph('sparkle')} Distribuir pela semana</button><button type="button" class="qg-btn light" data-cr="fill">${B.ph('books')} Preencher a semana com o checklist</button>` : ''}<button type="button" class="qg-btn" data-cr="new">${B.ph('plus')} Bloco</button>`}<button type="button" class="qg-round" data-cr="more" aria-label="Mais opções">${B.ph('sliders-horizontal')}</button></div>`;
     }
     const chipsHtml = () => `<div class="cr-chips" role="tablist" aria-label="Dia">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" role="tab" data-cr="day" data-day="${d}" aria-selected="${d === state.day}"${C.dateOf(state.week, d) === today() ? ' class="now"' : ''}>${DAY_SHORT[d - 1]}<b>${Number(C.dateOf(state.week, d).slice(8))}</b></button>`).join('')}</div>`;
     function render() {
@@ -103,6 +103,17 @@
 
     /* ---------- modo Flexível: blocos com duração, sem horário ---------- */
     const flexWeek = () => F.week(S(), state.week, today());
+    // Matérias e assuntos do checklist, para sugerir e anexar conteúdo aos blocos.
+    const ctx = () => ({ subjects: appData.cycleItems || [], itemsOf: t => Check()?.items?.(t) || [] });
+    const MAT_ICON = { aula: 'video', pdf: 'file-text', link: 'link-simple', livro: 'book-open' };
+    const findFlex = (id, w = flexWeek()) => { for (const d of [1, 2, 3, 4, 5, 6, 7]) { const item = w.days[d].find(x => String(x.id) === String(id)); if (item) return { d, item }; } return null; };
+    const topicName = (subject, topicId) => subject?.topicos?.find(t => String(t.id) === String(topicId))?.nome || 'Conteúdo';
+    const plural = n => `${n} ${n === 1 ? 'assunto' : 'assuntos'}`;
+    function anexoHtml(item) {
+        if (!item.conteudos?.length && !item.material) return '';
+        const subject = subjectOf(item.subjectId), m = item.material;
+        return `<span class="fx-anexo">${(item.conteudos || []).map(c => `<span class="fx-chip">${esc(topicName(subject, c.topicId))} · ${plural(c.assuntos.length)}</span>`).join('')}${m ? `<span class="fx-chip mat" title="${esc(`${F.MATERIAIS[m.tipo]}${m.titulo ? `: ${m.titulo}` : ''}${m.pagina ? `, p. ${m.pagina}` : ''}`)}" aria-label="${esc(F.MATERIAIS[m.tipo])}">${B.ph(MAT_ICON[m.tipo])}</span>` : ''}${item.nota ? `<span class="fx-chip mat" title="${esc(item.nota)}" aria-label="Tem nota">${B.ph('note-pencil')}</span>` : ''}</span>`;
+    }
     const studiedWeek = (key = state.week) => F.studiedFromHistory(appData.historyItems || [], appData.cycleItems || [], key, item => dataHistoricoISO(item));
     const flexProgress = () => F.progress(flexWeek(), studiedWeek(), { today: today(), metas: S().flex.metas });
     function cardHtml(item, day, p) {
@@ -115,9 +126,9 @@
         }
         const subject = subjectOf(item.subjectId), pct = Math.min(100, info.feito / item.duration * 100);
         const text = info.estado === 'feito' ? 'Feito' : info.estado === 'faltou' ? `Faltou ${hm(info.falta)}` : info.feito ? `Faltam ${hm(info.falta)}` : '';
-        return `<li class="fx-card${info.estado === 'feito' ? ' ok' : ''}${info.estado === 'faltou' ? ' late' : ''}" data-id="${esc(item.id)}" data-day="${day}" ${color(subject)} tabindex="0" role="button" aria-label="${esc(`${subject?.subject || 'Matéria'}, ${hm(item.duration)}${text ? `, ${text}` : ''}`)}">
+        return `<li class="fx-card${info.estado === 'feito' ? ' ok' : ''}${info.estado === 'faltou' ? ' late' : ''}" data-id="${esc(item.id)}" data-day="${day}" ${color(subject)} tabindex="0" role="button" aria-label="${esc(`${subject?.subject || 'Matéria'}, ${hm(item.duration)}${text ? `, ${text}` : ''}${item.conteudos?.length ? `, ${item.conteudos.map(c => topicName(subject, c.topicId)).join(', ')}` : ''}`)}">
             <span class="fx-ico">${subject ? B.icon(subject.subject, 34) : B.picture('books', 34)}</span>
-            <span class="fx-txt"><b>${esc(subject?.subject || 'Matéria apagada')}</b><small>${hm(item.duration)}${text ? ` · ${text}` : ''}${item.vemDe ? ` · veio de ${esc(DAY_SHORT[C.dayOf(item.vemDe) - 1].toLowerCase())}` : ''}</small><span class="qg-bar"><i style="width:${pct}%"></i></span></span>
+            <span class="fx-txt"><b>${esc(subject?.subject || 'Matéria apagada')}</b><small>${hm(item.duration)}${text ? ` · ${text}` : ''}${item.vemDe ? ` · veio de ${esc(DAY_SHORT[C.dayOf(item.vemDe) - 1].toLowerCase())}` : ''}</small>${anexoHtml(item)}<span class="qg-bar"><i style="width:${pct}%"></i></span></span>
             ${info.estado === 'faltou' && !past() ? `<button type="button" class="qs-link fx-carry" data-fx="carry" data-min="${info.falta}">Passar para outro dia</button>` : ''}</li>`;
     }
     function dayHtml(w, d, p) {
@@ -295,6 +306,82 @@
             else { state.day = d; commit(() => F.add(S(), { weekKey: state.week, day: d, item: kind === 'atividade' ? { kind, atividade: atv, duration } : { kind, subjectId, duration }, today: today() }), `${kind === 'atividade' ? 'Atividade' : 'Bloco'} adicionado em ${C.DAYS[d - 1].toLowerCase()}.`); }
         });
     }
+    /* ---------- anexar conteúdo ao bloco ---------- */
+    function openBlock(id) {
+        const hit = findFlex(id);
+        if (hit && !F.isAtividade(hit.item)) openAnexar(id); else openFlexEdit(id);
+    }
+    const openUrl = url => { if (/^https?:\/\//i.test(url || '')) window.open(url, '_blank', 'noopener'); };
+    function openAnexar(id) {
+        if (past()) return showToast('Semana passada: só para consulta.');
+        const hit = findFlex(id); if (!hit) return;
+        const { item } = hit, subject = subjectOf(item.subjectId), M = window.KingMaterias, chosen = new Map((item.conteudos || []).map(c => [c.topicId, new Set(c.assuntos)]));
+        const sug = F.proximo(S(), { weekKey: state.week, id, today: today(), ctx: ctx() }), mat = { tipo: 'aula', titulo: '', url: '', pagina: '', ...(item.material || {}) };
+        const info = flexProgress().itens[item.id], canStart = info?.estado !== 'feito' && state.week === C.monday(today()) && C.dateOf(state.week, hit.d) === today();
+        const topics = (subject?.topicos || []).map(t => ({ t, items: Check()?.items?.(t) || [] })).filter(x => x.items.length);
+        const count = (t, items) => { const n = items.filter(i => chosen.get(String(t.id))?.has(String(i.id))).length; return n ? `${n} de ${items.length}` : plural(items.length); };
+        const tree = topics.map(({ t, items }) => `<details class="ax-top" data-t="${esc(t.id)}"${chosen.has(String(t.id)) || sug?.topicId === String(t.id) ? ' open' : ''}><summary>${M?.topicIcon ? M.topicIcon(subject, t, 28) : ''}<b>${esc(t.nome)}</b><small>${count(t, items)}</small></summary>
+            <div class="ax-list">${items.map(i => `<label class="ax-item${i.feito ? ' feito' : ''}"><input type="checkbox" data-t="${esc(t.id)}" data-i="${esc(i.id)}"${chosen.get(String(t.id))?.has(String(i.id)) ? ' checked' : ''}><span>${esc(i.nome)}</span>${i.feito ? `<span class="ax-ok" title="Já estudado: pode escolher para revisar">${B.ph('check')}</span>` : ''}</label>`).join('')}</div></details>`).join('');
+        const tipos = Object.entries(F.MATERIAIS).map(([k, label]) => `<button type="button" role="radio" data-mt="${k}" aria-checked="${mat.tipo === k}">${B.ph(MAT_ICON[k])} ${label}</button>`).join('');
+        const node = UI.modal('crAnexar', 'Anexar conteúdo', `<div class="ax" ${color(subject)}>
+            <p class="ax-head">${subject ? B.icon(subject.subject, 30) : ''}<span><b>${esc(subject?.subject || 'Matéria')}</b><small>${hm(item.duration)} · ${C.DAYS[hit.d - 1].toLowerCase()}</small></span></p>
+            ${sug ? `<button type="button" class="ax-sug" data-sug>${B.ph('sparkle')}<span><small>Próximo do checklist</small><b>${esc(sug.topicNome)} · ${esc(sug.itemNome)}</b></span><span class="ax-use">Usar</span></button>` : ''}
+            ${tree ? `<div class="ax-tree">${tree}</div>` : `<p class="qg-muted">Esta matéria ainda não tem conteúdos no checklist.</p>`}
+            <details class="ax-mat"${item.material || item.nota ? ' open' : ''}><summary><b>Material e nota</b><small>opcional</small></summary>
+                <div class="cr-mode small ax-tipos" role="radiogroup" aria-label="Tipo de material">${tipos}</div>
+                <form class="cr-form ax-form"><label>Título<input class="qg-input" name="titulo" maxlength="80" value="${esc(mat.titulo)}" placeholder="Ex.: Aula 3 do professor"></label>
+                <div class="cr-two"><label>Link<input class="qg-input" name="url" type="url" inputmode="url" maxlength="500" value="${esc(mat.url)}" placeholder="https://"></label><label class="ax-pag">Página<input class="qg-input" name="pagina" type="number" min="1" max="99999" inputmode="numeric" value="${esc(mat.pagina)}"></label></div>
+                <label>Nota<textarea class="qg-input" name="nota" maxlength="${F.NOTA_MAX}" rows="2" placeholder="Ex.: fazer os exercícios 1 a 10">${esc(item.nota || '')}</textarea><small class="ax-left"></small></label></form>
+            </details></div>`, `<button type="button" class="qg-btn light" data-ax="edit">${B.ph('pencil-simple')} Editar bloco</button>${item.conteudos?.length && window.KingCadernos ? `<button type="button" class="qg-btn light" data-ax="caderno">${B.ph('note-pencil')} Abrir caderno</button>` : ''}${mat.url ? `<button type="button" class="qg-btn light" data-ax="material">${B.ph('link-simple')} Abrir material</button>` : ''}${canStart ? `<button type="button" class="qg-btn light" data-ax="start">${B.ph('play')} Iniciar</button>` : ''}<button type="button" class="qg-btn" data-ax="save">Salvar</button>`, true);
+        const form = node.querySelector('.ax-form'), left = node.querySelector('.ax-left');
+        const showPage = () => { node.querySelector('.ax-pag').hidden = !['pdf', 'livro'].includes(mat.tipo); };
+        const showLeft = () => { left.textContent = `${F.NOTA_MAX - form.elements.nota.value.length} caracteres`; };
+        showPage(); showLeft();
+        form.elements.nota.addEventListener('input', showLeft);
+        node.addEventListener('change', event => {
+            const box = event.target.closest('input[data-i]'); if (!box) return;
+            const t = box.dataset.t, set = chosen.get(t) || new Set();
+            if (box.checked) set.add(box.dataset.i); else set.delete(box.dataset.i);
+            if (set.size) chosen.set(t, set); else chosen.delete(t);
+            const top = topics.find(x => String(x.t.id) === t); node.querySelector(`.ax-top[data-t="${CSS.escape(t)}"] summary small`).textContent = count(top.t, top.items);
+        });
+        node.addEventListener('click', event => {
+            const tipo = event.target.closest('[data-mt]');
+            if (tipo) { mat.tipo = tipo.dataset.mt; node.querySelectorAll('[data-mt]').forEach(x => x.setAttribute('aria-checked', x === tipo)); showPage(); return; }
+            if (event.target.closest('[data-sug]')) {
+                const box = node.querySelector(`input[data-t="${CSS.escape(sug.topicId)}"][data-i="${CSS.escape(sug.itemId)}"]`);
+                if (box && !box.checked) { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); }
+                box?.closest('details')?.setAttribute('open', ''); box?.closest('label')?.scrollIntoView({ block: 'nearest' }); box?.focus();
+                event.target.closest('[data-sug]').classList.add('on');
+                return;
+            }
+            const action = event.target.closest('[data-ax]')?.dataset.ax;
+            if (!action) return;
+            if (action === 'edit') { node.close(); openFlexEdit(id); return; }
+            if (action === 'material') { openUrl(mat.url); return; }
+            if (action === 'caderno') { const f = F.foco(item, ctx()); node.close(); window.KingCadernos?.abrirSobre(item.subjectId, f.topicId, f.itemId); return; }
+            if (action === 'start') { node.close(); startBlock(item.id); return; }
+            const f = form.elements, url = f.url.value.trim();
+            if (url && !/^https?:\/\/\S+$/i.test(url)) return showToast('O link precisa começar com https://', true);
+            // Na ordem do checklist.
+            const conteudos = topics.filter(({ t }) => chosen.has(String(t.id))).map(({ t, items }) => ({ topicId: String(t.id), assuntos: items.map(i => String(i.id)).filter(i => chosen.get(String(t.id)).has(i)) }));
+            const n = conteudos.reduce((s, c) => s + c.assuntos.length, 0);
+            node.close();
+            commit(() => F.anexar(S(), { weekKey: state.week, id, today: today(), conteudos, material: { tipo: mat.tipo, titulo: f.titulo.value, url, pagina: f.pagina.value }, nota: f.nota.value }), n ? `${plural(n)} no bloco de ${subject?.subject || 'estudo'}.` : 'Bloco salvo sem conteúdo anexado.');
+        });
+    }
+    /* "Preencher a semana com o checklist": prévia antes de aplicar. */
+    function openFill() {
+        if (past()) return showToast('Semana passada: só para consulta.');
+        const previa = F.preencher(S(), { weekKey: state.week, today: today(), ctx: ctx() });
+        if (!previa.ok) return showToast(previa.message, true);
+        if (!previa.vazios) return showToast('Todos os blocos de matéria desta semana já têm conteúdo.');
+        if (!previa.itens.length) return showToast('O checklist não tem mais assuntos pendentes para esses blocos.');
+        const node = UI.modal('crFill', 'Preencher a semana com o checklist', `<p class="qg-muted">Os blocos vazios recebem os próximos assuntos do checklist, na ordem, sem repetir. Blocos que já têm conteúdo não mudam.</p>
+            <ul class="ax-prev">${previa.itens.map(x => { const s = subjectOf(x.subjectId); return `<li ${color(s)}>${s ? B.icon(s.subject, 28) : ''}<span><small>${DAY_SHORT[x.day - 1]} · ${esc(s?.subject || 'Matéria')}</small><b>${esc(x.topicNome)}</b><em>${esc(x.assuntos.join(', '))}</em></span></li>`; }).join('')}</ul>
+            ${previa.vazios > previa.itens.length ? `<p class="qg-muted">${previa.vazios - previa.itens.length} bloco(s) ficam vazios: a matéria não tem mais assuntos pendentes.</p>` : ''}`, '<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn" data-ok>Aplicar</button>', true);
+        node.querySelector('[data-ok]').addEventListener('click', () => { node.close(); commit(() => F.preencher(S(), { weekKey: state.week, today: today(), ctx: ctx(), aplicar: true }), r => `Conteúdo anexado em ${r.itens.length} ${r.itens.length === 1 ? 'bloco' : 'blocos'}.`); });
+    }
     function openMetas() {
         const metas = S().flex.metas, subjects = appData.cycleItems || [];
         const node = UI.modal('crMetas', 'Metas da semana', `<p class="qg-muted">Horas de estudo por matéria em cada semana. O cronômetro desconta daqui.</p><form class="fx-metas">${subjects.map(s => { const g = metas[s.id] || 0; return `<div class="fx-mrow" ${color(s)}>${B.icon(s.subject, 28)}<b class="qg-sp">${esc(s.subject)}</b><span class="cr-dur"><input class="qg-input" type="number" name="h-${esc(s.id)}" min="0" max="30" inputmode="numeric" value="${Math.floor(g / 60)}" aria-label="Horas de ${esc(s.subject)}"> h <input class="qg-input" type="number" name="m-${esc(s.id)}" min="0" max="55" step="5" inputmode="numeric" value="${g % 60}" aria-label="Minutos de ${esc(s.subject)}"> min</span></div>`; }).join('')}</form>`, '<button type="button" class="qg-btn" data-ok>Salvar</button>');
@@ -309,13 +396,13 @@
         });
     }
     function spread() {
-        commit(() => F.rebuild(S(), { weekKey: state.week, today: today(), studied: studiedWeek() }), r => {
+        commit(() => F.rebuild(S(), { weekKey: state.week, today: today(), studied: studiedWeek(), ctx: ctx() }), r => {
             const left = Object.entries(r.sobra || {}).filter(([, m]) => m > 0);
             return left.length ? `Semana distribuída. Não coube: ${left.map(([id, m]) => `${subjectOf(id)?.subject || 'matéria'} ${hm(m)}`).join(', ')} (limite de 5 h por dia e 3 h no sábado).` : 'Semana distribuída (até 5 h por dia, 3 h no sábado).';
         });
     }
     function carryOver(id, falta) {
-        commit(() => F.carry(S(), { weekKey: state.week, id, falta, today: today() }), r => r.weekKey === state.week ? `${hm(falta)} passaram para ${C.DAYS[r.day - 1].toLowerCase()}.` : `${hm(falta)} passaram para a próxima segunda.`);
+        commit(() => F.carry(S(), { weekKey: state.week, id, falta, today: today(), ctx: ctx() }), r => r.weekKey === state.week ? `${hm(falta)}${r.item?.conteudos?.length ? ` e ${plural(r.item.conteudos.reduce((n, c) => n + c.assuntos.length, 0))}` : ''} passaram para ${C.DAYS[r.day - 1].toLowerCase()}.` : `${hm(falta)} passaram para a próxima segunda.`);
     }
     function toggleAtv(id) {
         const item = [1, 2, 3, 4, 5, 6, 7].flatMap(d => flexWeek().days[d]).find(x => String(x.id) === String(id));
@@ -382,7 +469,7 @@
         root.querySelectorAll('.drop').forEach(n => n.classList.remove('drop'));
         if (cancelled) return render();
         if (d.pan) { const dx = event.clientX - d.x0, dy = event.clientY - d.y0; if (oneDay() && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftDay(dx < 0 ? 1 : -1); return; }
-        if (!d.moved) { d.el.classList.remove('lift'); pop(d.id); openFlexEdit(d.id); return; }
+        if (!d.moved) { d.el.classList.remove('lift'); pop(d.id); openBlock(d.id); return; }
         const t = d.target;
         if (!t) return render();
         const list = flexWeek().days[d.day], from = list.findIndex(x => String(x.id) === String(d.id));
@@ -454,7 +541,7 @@
     root.addEventListener('keydown', event => {
         if (event.target.closest?.('button')) return;
         const el = event.target.closest?.('.cr-block[data-id], .fx-card[data-id]');
-        if (el && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); if (el.classList.contains('fx-card')) openFlexEdit(el.dataset.id); else openEdit(el.dataset.id); }
+        if (el && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); if (el.classList.contains('fx-card')) openBlock(el.dataset.id); else openEdit(el.dataset.id); }
     });
     function shiftDay(step) {
         const next = state.day + step;
@@ -476,6 +563,7 @@
         if (action === 'meta') openMeta(button.dataset.id);
         if (action === 'metas') openMetas();
         if (action === 'spread') spread();
+        if (action === 'fill') openFill();
         if (action === 'mode' && button.dataset.mode !== S().mode) {
             const m = button.dataset.mode;
             commit(() => F.setMode(S(), m), m === 'flexivel' ? 'Modo Flexível: blocos com duração, sem horário. A semana com horário continua guardada.' : 'Modo Com horário. Os blocos flexíveis continuam guardados.');
@@ -499,9 +587,16 @@
         if (typeof setMode === 'function') setMode('estudo');
         if (typeof atualizarSeletorDeMaterias === 'function') atualizarSeletorDeMaterias();
         if (typeof sincronizarTempo === 'function') sincronizarTempo();
+        // Conteúdo anexado: o cronômetro já abre no primeiro assunto que falta, com a lista do bloco.
+        const E = window.KingEstudo, f = F.foco(item, ctx());
+        if (E?.segment) {
+            E.segment().bloco = item.conteudos?.length ? { id: item.id, subjectId: String(mat.id), conteudos: item.conteudos.map(c => ({ topicId: c.topicId, assuntos: [...c.assuntos] })), material: item.material ? { ...item.material } : null, nota: item.nota || '' } : null;
+            if (f) E.setSegment(mat.id, f.topicId, f.itemId);
+        }
         saveAppData();
         if (!document.getElementById('dashboard')?.classList.contains('active')) showSection('dashboard');
-        showToast(`${mat.subject}: ${hm(left)} preparados no cronômetro.`);
+        showToast(`${mat.subject}: ${hm(left)} preparados no cronômetro${item.conteudos?.length ? `, com ${plural(item.conteudos.reduce((n, c) => n + c.assuntos.length, 0))}` : ''}.`);
+        return f;
     }
     function startBlock(id, weekKey = C.monday(today())) {
         if (flexMode()) return startFlex(id, weekKey);

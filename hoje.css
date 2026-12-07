@@ -110,6 +110,7 @@ body:has(#dashboard.active) .qg-timer { display: none; }
 .fc-topic > span { display: grid; min-width: 0; }
 .fc-title { font: 800 clamp(1.1rem, 2vw, 1.45rem)/1.2 var(--qg-head); overflow-wrap: anywhere; }
 .fc-topic small { color: var(--text-muted); font-size: .92rem; }
+.fc-topic .fc-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .fc-body { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 40px; align-items: center; width: 100%; max-width: 1280px; margin: 0 auto; padding: 14px 0; }
 .fc-stage { display: grid; justify-items: center; gap: 22px; text-align: center; min-width: 0; }
 .fc-ring { position: relative; width: clamp(250px, min(86vw, 100dvh - 400px), 500px); aspect-ratio: 1; display: grid; place-items: center; container-type: inline-size; }
@@ -162,6 +163,9 @@ body:has(#dashboard.active) .qg-timer { display: none; }
 .fc-items button:hover { background: color-mix(in srgb, var(--text-main) 6%, transparent); }
 .fc-items button.on { background: color-mix(in srgb, var(--c, var(--accent-color)) 18%, transparent); font-weight: 600; }
 .fc-items span:first-child { flex: 1; min-width: 0; }
+/* Assuntos anexados ao bloco do cronograma. */
+.fc-bloco { max-height: min(200px, 24dvh); margin-bottom: 8px; }
+.fc-bloco button span:first-child small { display: block; color: var(--text-muted); font-size: .74rem; font-weight: 500; }
 .fc-items [data-ph] { flex: none; color: var(--ok); font-size: 20px; }
 @media (max-width: 1020px) {
     .fc { padding: 16px 18px calc(14px + env(safe-area-inset-bottom)); }
@@ -241,3 +245,5 @@ html.fc-open .qg-timer { display: none; }
 .hj-atvi.ok b { text-decoration: line-through; }
 .hj-atvi .atv-ico { display: grid; }
 .hj-atvi:focus-visible { outline: 3px solid var(--accent-color); outline-offset: 2px; }
+
+.hj-do a.qg-btn { text-decoration: none; }

@@ -102,17 +102,22 @@
     function render(force) {
         tick();
         const { subject, topic } = current(), seg = segment(), item = itemOf(topic, seg.itemId), list = parts();
-        const key = JSON.stringify([subject?.id, topic?.id, item?.id, seg.tipo, currentMode, isRunning, list.length, currentSeconds >= 5, $('inputHours').value, $('inputMinutes').value]);
+        // Bloco do cronograma com assuntos anexados (só vale para a mesma matéria).
+        const bloco = seg.bloco && subject && String(seg.bloco.subjectId) === String(subject.id) ? seg.bloco : null;
+        const doBloco = bloco ? (bloco.conteudos || []).flatMap(c => { const t = M.find(subject.id, c.topicId).topic; return t ? Core.items(t).filter(i => c.assuntos.includes(String(i.id))).map(i => ({ t, i })) : []; }) : [];
+        const link = /^https?:\/\//i.test(bloco?.material?.url || '') ? bloco.material.url : '';
+        const key = JSON.stringify([subject?.id, topic?.id, item?.id, seg.tipo, currentMode, isRunning, list.length, currentSeconds >= 5, $('inputHours').value, $('inputMinutes').value, bloco?.id, doBloco.map(x => x.i.feito)]);
         if (key === painted && !force) return;
         painted = key;
         focus.dataset.mode = currentMode;
         B.paint(focus, subject?.subject || '', subject ? corSegura(subject.color) : '');
-        $('fcTopic').innerHTML = subject ? `${topic ? M.topicIcon(subject, topic, 52) : B.icon(subject.subject, 52)}<span><span class="fc-title">${esc(item?.nome || topic?.nome || subject.subject)}</span><small>${esc(item ? `${subject.subject}, ${topic.nome}` : topic ? subject.subject : 'Sem conteúdo específico')}</small>${topic && window.KingCadernos ? `<button type="button" class="qs-link fc-cad" data-fc-caderno data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" data-item="${esc(item?.id || '')}">${B.ph('note-pencil')} Abrir caderno</button>` : ''}</span>` : '<span><span class="fc-title">Escolha o assunto</span><small>O tempo vai para a matéria certa.</small></span>';
+        $('fcTopic').innerHTML = subject ? `${topic ? M.topicIcon(subject, topic, 52) : B.icon(subject.subject, 52)}<span><span class="fc-title">${esc(item?.nome || topic?.nome || subject.subject)}</span><small>${esc(item ? `${subject.subject}, ${topic.nome}` : topic ? subject.subject : 'Sem conteúdo específico')}</small><span class="fc-links">${topic && window.KingCadernos ? `<button type="button" class="qs-link fc-cad" data-fc-caderno data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" data-item="${esc(item?.id || '')}">${B.ph('note-pencil')} Abrir caderno</button>` : ''}${link ? `<a class="qs-link fc-cad" href="${esc(link)}" target="_blank" rel="noopener">${B.ph('link-simple')} Abrir material</a>` : ''}</span></span>` : '<span><span class="fc-title">Escolha o assunto</span><small>O tempo vai para a matéria certa.</small></span>';
         $('fcTypes').innerHTML = Object.entries(Core.TYPES).map(([id, label]) => `<button type="button" class="${seg.tipo === id ? 'on' : ''}" data-fc-type="${id}" aria-pressed="${seg.tipo === id}">${label}</button>`).join('');
         $('fcAlarm').innerHTML = goalHtml();
-        const items = topic && currentMode === 'estudo' ? Core.items(topic) : [], scroll = $('fcItems').querySelector('.fc-items')?.scrollTop || 0;
-        $('fcItems').hidden = !items.length;
-        $('fcItems').innerHTML = items.length ? `<h3>O que você está estudando</h3><div class="fc-items">${items.map(entry => `<button type="button" class="${entry === item || entry.id === item?.id ? 'on' : ''}" data-fc-item="${esc(entry.id)}" aria-pressed="${entry.id === item?.id}"><span>${esc(entry.nome)}</span>${entry.feito ? `<span data-ph="check-circle" title="Já estudado"></span>` : ''}</button>`).join('')}</div>` : '';
+        const items = topic && currentMode === 'estudo' ? Core.items(topic) : [], scroll = $('fcItems').querySelector('.fc-items:not(.fc-bloco)')?.scrollTop || 0;
+        const mine = currentMode === 'estudo' ? doBloco : [];
+        $('fcItems').hidden = !items.length && !mine.length;
+        $('fcItems').innerHTML = (mine.length ? `<h3>Deste bloco</h3><div class="fc-items fc-bloco">${mine.map(({ t, i }) => { const on = String(t.id) === String(topic?.id) && String(i.id) === String(item?.id); return `<button type="button" class="${on ? 'on' : ''}" data-fc-bt="${esc(t.id)}" data-fc-bi="${esc(i.id)}" aria-pressed="${on}"><span>${esc(i.nome)}<small>${esc(t.nome)}</small></span>${i.feito ? `<span data-ph="check-circle" title="Já estudado"></span>` : ''}</button>`; }).join('')}</div>` : '') + (items.length ? `<h3>O que você está estudando</h3><div class="fc-items">${items.map(entry => `<button type="button" class="${entry === item || entry.id === item?.id ? 'on' : ''}" data-fc-item="${esc(entry.id)}" aria-pressed="${entry.id === item?.id}"><span>${esc(entry.nome)}</span>${entry.feito ? `<span data-ph="check-circle" title="Já estudado"></span>` : ''}</button>`).join('')}</div>` : '');
         if (items.length) $('fcItems').lastElementChild.scrollTop = scroll;
         $('fcParts').textContent = list.length ? `${list.length} ${list.length === 1 ? 'trecho guardado' : 'trechos guardados'}: ${hm(list.reduce((n, p) => n + p.seconds, 0))}` : '';
         $('fcSwitch').hidden = currentMode !== 'estudo';
@@ -148,6 +153,7 @@
     });
     function study(subject, topic = '', item = '', tipo = 'teoria', quiet = false) {
         if (currentMode !== 'estudo') setMode('estudo');
+        if (segment().bloco && String(segment().bloco.subjectId) !== String(subject)) segment().bloco = null;
         if (subjectId() && (subjectId() !== String(subject) || String(segment().topicId || '') !== String(topic || ''))) cut();
         setSegment(subject, topic, item, tipo);
         if (!isRunning) toggleTimer();
@@ -167,7 +173,7 @@
             appData.pendingStudySessions = queue().filter(item => !ids.has(String(item.id)));
             appData.pendingStudySession = queue()[0] || null;
             appData.resolvedStudySessionIds = [...appData.resolvedStudySessionIds, ...ids].slice(-40);
-            segment().grupo = '';
+            Object.assign(segment(), { grupo: '', bloco: null });
             node.close(); executarResetTimer(); recalcularTotaisEstudo(); saveAppData(); renderizarAvisoSessaoPendente(); render(true); closeFocus();
             showToast('Sessão descartada.');
         });
@@ -246,13 +252,13 @@
             mostrarDesfazer('Trecho descartado.', () => { restore(before); if (node.isConnected) { rows.push(row); draw(); } });
         }, true);
         bindRows(node, rows, draw); draw();
-        node.querySelector('[data-later]').addEventListener('click', () => { node.close(); adiarRegistroSessao(); segment().grupo = ''; saveAppData(); closeFocus(); });
+        node.querySelector('[data-later]').addEventListener('click', () => { node.close(); adiarRegistroSessao(); Object.assign(segment(), { grupo: '', bloco: null }); saveAppData(); closeFocus(); });
         node.querySelector('[data-save]').addEventListener('click', () => {
             const bad = problem(rows);
             if (bad) return showToast(bad, true);
             const before = snapshot(), was = todaySeconds();
             for (const row of rows) if (!registrarSessao(row.touched ? row.minutes * 60 : row.seconds, { ...details(row), pendingSession: { ...row.pending } })) return restore(before);
-            segment().grupo = ''; saveAppData();
+            Object.assign(segment(), { grupo: '', bloco: null }); saveAppData();
             node.close(); stopAlarm(); closeFocus(); refresh(); celebrateDay(was, rows);
         });
     }
@@ -297,6 +303,15 @@
     });
     $('fcSwitch').addEventListener('click', switchTopic);
     $('fcItems').addEventListener('click', event => {
+        const mine = event.target.closest('[data-fc-bi]');
+        if (mine) {
+            const seg = segment(), t = mine.dataset.fcBt, i = mine.dataset.fcBi;
+            if (String(seg.topicId) === t && String(seg.itemId) === i) return;
+            if (seg.itemId || String(seg.topicId || '') !== t) cut();
+            setSegment(subjectId(), t, i);
+            $('fcItems').querySelector('.fc-bloco .on')?.focus();
+            return;
+        }
         const id = event.target.closest('[data-fc-item]')?.dataset.fcItem, seg = segment();
         if (!id || String(seg.itemId) === id) return;
         // Sem assunto escolhido, o tempo já contado vai para ele; trocando de assunto, o trecho anterior fica guardado.

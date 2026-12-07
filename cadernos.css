@@ -201,14 +201,14 @@ aside.cad-anot p { margin:4px 0 0; white-space:pre-wrap; }
 .cad-so-icone { padding:0 12px; }
 
 /* A folha: largura de leitura e tipografia confortável; o fundo de papel acompanha as linhas do texto. */
-.cad-folha { --linha:28px; --tinta:color-mix(in srgb,var(--accent-color) 16%,transparent); max-width:46rem; margin:0 auto; padding:18px clamp(14px,4vw,40px) 40px; border:1px solid var(--border-color); border-radius:16px; background-color:var(--card-bg); }
+.cad-folha { --linha:var(--cad-linha,28px); --tinta:color-mix(in srgb,var(--accent-color) 16%,transparent); max-width:var(--cad-largura,72rem); margin:0 auto; padding:18px clamp(14px,4vw,40px) 40px; border:1px solid var(--border-color); border-radius:16px; background-color:var(--card-bg); }
 .cad-folha.papel-pautado { background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--linha) - 1px),var(--tinta) calc(var(--linha) - 1px) var(--linha)); background-position:0 18px; }
 .cad-folha.papel-quadriculado { background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--linha) - 1px),var(--tinta) calc(var(--linha) - 1px) var(--linha)),repeating-linear-gradient(to right,transparent 0 calc(var(--linha) - 1px),var(--tinta) calc(var(--linha) - 1px) var(--linha)); background-position:0 18px; }
-.cad-editor { min-height:220px; font-size:1.02rem; line-height:var(--linha,28px); outline:none; caret-color:var(--accent-color); }
+.cad-editor { min-height:220px; font-size:var(--cad-letra,1.02rem); line-height:var(--linha,28px); outline:none; caret-color:var(--accent-color); }
 .cad-editor :is(p,li) { margin:0 0 calc(var(--linha,28px) / 2); }
 .cad-editor:focus-visible { box-shadow:none; }
 .cad-folha:focus-within { border-color:color-mix(in srgb,var(--accent-color) 55%,var(--border-color)); }
-.cad-dica { max-width:46rem; margin:8px auto 0; font-size:.72rem; }
+.cad-dica { max-width:var(--cad-largura,72rem); margin:8px auto 0; font-size:.72rem; }
 .cad-dica kbd { padding:0 5px; border:1px solid var(--border-color); border-radius:5px; font:700 .7rem ui-monospace,monospace; }
 
 /* Blocos especiais: cor e ícone próprios. */
@@ -258,14 +258,13 @@ aside.cad-anot p { margin:4px 0 0; white-space:pre-wrap; }
 html.cad-foco { overflow:hidden; }
 .cad-layout.foco { position:fixed; inset:0; z-index:1450; display:block; overflow:auto; padding:16px clamp(10px,3vw,32px); background:var(--bg-body); }
 .cad-layout.foco .cad-lista,.cad-layout.foco .cad-voltar { display:none !important; }
-.cad-layout.foco .cad-leitura { display:block !important; max-width:60rem; margin:0 auto; border:0; background:none; }
+.cad-layout.foco .cad-leitura { display:block !important; max-width:min(100%, calc(var(--cad-largura,72rem) + 40px)); margin:0 auto; border:0; background:none; }
 @media (prefers-reduced-motion:reduce) { .cad-menu,.cad-flutua,.cad-ia-espera { animation:none; } .cad-bloco-x { transition:none; } }
 @media print { .cad-barra,.cad-dica,.cad-lista,.cad-bloco-x { display:none !important; } }
 .cad-cab small { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .cad-cab small > :first-child { width:20px; height:20px; flex:none; }
 .cad-cab small > :first-child img,.cad-cab small > :first-child svg { width:20px; height:20px; }
 .cad-bloco > header b { hyphens:none; overflow-wrap:normal; }
-.cad-cornell { grid-template-columns:minmax(180px,32%) minmax(0,1fr); }
 @media (max-width:640px) { .cad-cornell { grid-template-columns:1fr; } }
 .cad-bloco > header [data-rotulo]::before { content:attr(data-rotulo); }
 .cad-bloco-x::before { content:'×'; }
@@ -375,3 +374,47 @@ mark.cad-lacuna.vista mark.cad-lacuna { color:inherit; text-shadow:none; backgro
     .cad-imp-anot { margin:4pt 0 10pt; padding:4pt 8pt; border-left:3px solid #999; color:#333; font-style:italic; }
     #cad-impressao .cad-link { background:none; padding:0; color:#1d5fd1; }
 }
+
+/* Folha mais larga (dez/2026): largura escolhida, letra A−/A+ e coluna Cornell recolhível. */
+.cad-ajustes { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.cad-ajustes > span { display:inline-flex; padding:2px; border:1px solid var(--border-color); border-radius:12px; background:var(--card-bg); }
+.cad-ajustes button { min-width:44px; min-height:40px; padding:0 10px; border:0; border-radius:10px; background:none; color:var(--text-main); font:inherit; font-size:.8rem; font-weight:650; cursor:pointer; }
+.cad-ajustes button:hover:not(:disabled) { background:var(--hover-bg); }
+.cad-ajustes button[aria-pressed="true"] { background:rgba(var(--accent-rgb),.14); color:var(--accent-color); font-weight:800; }
+.cad-ajustes button:disabled { opacity:.4; cursor:default; }
+.cad-ajustes button:focus-visible { outline:3px solid var(--accent-color); outline-offset:1px; }
+.cad-layout.larg-total .cad-folha, .cad-layout.larg-total .cad-dica { max-width:none; }
+.cad-layout.larg-total.foco { padding-inline:24px; }
+.cad-layout.larg-total.foco .cad-leitura { max-width:none; }
+.cad-expandir[aria-pressed="true"] { background:rgba(var(--accent-rgb),.14); color:var(--accent-color); }
+.cad-layout.expandido:not(.foco) { grid-template-columns:minmax(0,1fr); }
+.cad-layout.expandido:not(.foco) .cad-lista { display:none; }
+.cad-layout.foco .cad-expandir { display:none; }
+/* Cornell: Perguntas-chave estreita (22%, entre 150 e 240px). */
+.cad-cornell { grid-template-columns:clamp(150px,22%,240px) minmax(0,1fr); }
+.cad-cornell-x { display:none; }
+.cad-cornell .b-chave .cad-cornell-x { display:grid; place-items:center; flex:none; width:32px; height:32px; margin:-4px -2px 0 0; padding:0; border:0; border-radius:8px; background:none; color:inherit; font:inherit; font-size:1.1rem; line-height:1; cursor:pointer; }
+.cad-cornell-x::before { content:'‹'; font-weight:800; }
+.cad-cornell-x:hover { background:color-mix(in srgb,var(--b) 16%,transparent); }
+.cad-cornell .b-chave { position:relative; counter-reset:cad-q; }
+.cad-cornell .b-chave .cad-bloco-corpo li { counter-increment:cad-q; }
+.cad-cornell .b-chave::after { display:none; content:'Perguntas · ' counter(cad-q); }
+.cad-layout.cornell-fechado .cad-cornell { grid-template-columns:44px minmax(0,1fr); }
+.cad-layout.cornell-fechado .cad-cornell .b-chave { display:flex; flex-direction:column; align-items:center; gap:10px; padding:6px 0 10px; border-left-width:1px; }
+.cad-layout.cornell-fechado .cad-cornell .b-chave > header { flex-direction:column; padding:0; }
+.cad-layout.cornell-fechado .cad-cornell .b-chave > header > :not(.cad-cornell-x) { display:none; }
+.cad-layout.cornell-fechado .cad-cornell-x { margin:0 !important; }
+.cad-layout.cornell-fechado .cad-cornell-x::before { content:'›'; }
+.cad-layout.cornell-fechado .cad-cornell .b-chave > .cad-bloco-corpo { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); visibility:hidden; }
+.cad-layout.cornell-fechado .cad-cornell .b-chave::after { display:block; writing-mode:vertical-rl; transform:rotate(180deg); color:color-mix(in srgb,var(--b) 75%,var(--text-main)); font-size:.78rem; font-weight:700; white-space:nowrap; }
+/* Tablet em pé e celular: perguntas em cima das anotações. */
+@media (max-width:900px), (orientation:portrait) and (max-width:1100px) {
+    .cad-cornell, .cad-layout.cornell-fechado .cad-cornell { grid-template-columns:minmax(0,1fr); gap:0; }
+    .cad-expandir { display:none !important; }
+    .cad-cornell-x::before { content:'▴'; }
+    .cad-layout.cornell-fechado .cad-cornell-x::before { content:'▾'; }
+    .cad-layout.cornell-fechado .cad-cornell .b-chave { flex-direction:row-reverse; justify-content:space-between; padding:4px 8px 4px 12px; }
+    .cad-layout.cornell-fechado .cad-cornell .b-chave > header { flex-direction:row; }
+    .cad-layout.cornell-fechado .cad-cornell .b-chave::after { writing-mode:horizontal-tb; transform:none; }
+}
+@media print { .cad-ajustes, .cad-expandir, .cad-cornell-x { display:none !important; } .cad-layout.cornell-fechado .cad-cornell .b-chave > .cad-bloco-corpo { position:static; width:auto; height:auto; clip-path:none; visibility:visible; } }

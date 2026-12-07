@@ -135,7 +135,7 @@
     function blocoHtml(tipo, titulo = '', corpo = '<p><br></p>') {
         const t = BLOCOS[tipo] ? tipo : 'resumo', [nome, icone] = BLOCOS[t], rotulo = String(titulo || '').trim() || nome;
         // O título e o "×" são desenhados pelo CSS (attr): não entram no texto do caderno, nos destaques nem nas frases dos flashcards.
-        return `<aside class="cad-bloco b-${t}" data-bloco="${t}" data-titulo="${esc(rotulo)}"><header contenteditable="false"><span data-ph="${icone}" aria-hidden="true"></span><b data-rotulo="${esc(rotulo)}"></b>${t === 'ia' ? '<small data-rotulo="confira antes de usar"></small>' : ''}<button type="button" class="cad-bloco-x" data-bloco-x aria-label="Tirar este bloco" title="Tirar este bloco"></button></header><div class="cad-bloco-corpo">${corpo || '<p><br></p>'}</div></aside>`;
+        return `<aside class="cad-bloco b-${t}" data-bloco="${t}" data-titulo="${esc(rotulo)}"><header contenteditable="false"><span data-ph="${icone}" aria-hidden="true"></span><b data-rotulo="${esc(rotulo)}"></b>${t === 'ia' ? '<small data-rotulo="confira antes de usar"></small>' : ''}${t === 'chave' ? '<button type="button" class="cad-cornell-x" data-cornell-x aria-label="Recolher ou abrir as perguntas" title="Recolher ou abrir as perguntas"></button>' : ''}<button type="button" class="cad-bloco-x" data-bloco-x aria-label="Tirar este bloco" title="Tirar este bloco"></button></header><div class="cad-bloco-corpo">${corpo || '<p><br></p>'}</div></aside>`;
     }
     const papel = valor => ['liso', 'pautado', 'quadriculado'].includes(valor) ? valor : 'liso';
 

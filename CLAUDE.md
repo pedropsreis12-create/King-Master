@@ -44,6 +44,48 @@ Quando o Pedro mandar uma aula, um resumo, um texto ou uma foto para virar cader
 9. **Termine com uma linha** dizendo onde o conteúdo foi salvo, por exemplo:
    `Salvo em cadernos/matematica/razao-proporcao-e-regra-de-tres/regra-de-tres-simples.md (seção "2026-12-04 · Regra de três").`
 
+## Modo anotação (sessão de estudo)
+
+Ativação: quando eu escrever "iniciar sessão" (ou "começar estudo"),
+seguido opcionalmente da matéria/conteúdo/assunto.
+
+Durante a sessão:
+- Tudo que eu mandar (texto, foto, print, áudio transcrito) é anotação de
+  aula. Responda APENAS "OK". Sem comentários, sem perguntas, sem resumo.
+- Exceção: se eu começar a mensagem com "?", é uma pergunta: responda
+  normalmente e curto, e depois volte a responder só "OK".
+- Não escreva nada nos arquivos durante a sessão; só guarde as anotações
+  na conversa.
+
+Finalização: quando eu escrever "fim da sessão" (ou "terminei"):
+1. Identifique matéria > conteúdo > assunto(s) pelo checklist do site
+   (checklist-data.js). Se não der para saber com certeza, pergunte UMA
+   vez antes de salvar.
+2. Para cada assunto, escreva no caderno dele em
+   cadernos/<materia>/<conteudo>/<assunto>.md (crie se não existir) uma
+   NOVA seção no fim, com a data e o título da aula. Nunca apague nem
+   reescreva o que já existe.
+3. A seção segue o modelo do caderno:
+   - Perguntas-chave
+   - Anotações: tudo o que eu anotei, organizado, com explicação mais
+     clara, títulos, exemplos resolvidos, fórmulas em LaTeX ($...$) e os
+     blocos "Atenção ENEM", "Pegadinha" e "Exemplo resolvido" quando
+     couber.
+   - Resumo (até 5 linhas)
+   - Perguntas de revisão (3 a 5)
+4. Complete o que faltou: compare com os tópicos do assunto no checklist e
+   com o que o ENEM cobra. O que eu não anotei e for importante entra num
+   bloco "Complemento (não estava nas suas anotações)", para eu saber o
+   que é meu e o que foi acrescentado. Não invente fora do assunto.
+5. Se eu mandei foto ou pedi imagem/esquema, salve em cadernos/img/
+   (comprimida, máx. 300 KB; esquemas em SVG).
+6. Atualize cadernos/indice.json, rode o teste dos cadernos e publique
+   (mudança só em cadernos/ pode ir direto para a main).
+7. Responda em no máximo 3 linhas: onde salvou, quantas seções e o que
+   foi completado.
+
+Nada pessoal vai para os cadernos: o repositório é público.
+
 ## Regras gerais do site
 
 - Trabalhe num ramo, não direto na `main` (exceto o caso dos cadernos acima).

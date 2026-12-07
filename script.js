@@ -1722,7 +1722,11 @@ function abrirRegistroSessaoPendente() {
 function trechoDeEstudoAtual() {
     const materia = appData.cycleItems.find(item => String(item.id) === String(document.getElementById('activeSubjectSelect').value));
     const topico = materia?.topicos?.find(item => String(item.id) === String(appData.studySegment?.topicId || ''));
-    return { tipoEstudo: appData.studySegment?.tipo || 'teoria', ...(topico ? { topicId: topico.id, topic: topico.nome, itemId: appData.studySegment?.itemId || '' } : {}), ...(appData.studySegment?.grupo ? { grupo: appData.studySegment.grupo } : {}) };
+    return { tipoEstudo: appData.studySegment?.tipo || 'teoria', ...(topico ? { topicId: topico.id, topic: topico.nome, itemId: appData.studySegment?.itemId || '' } : {}), ...(appData.studySegment?.grupo ? { grupo: appData.studySegment.grupo } : {}), ...(topico && appData.studySegment?.tipo === 'revisao' && appData.studySegment.itens?.length > 1 ? { itens: [...appData.studySegment.itens] } : {}) };
+}
+// Revisão com vários assuntos vira um trecho por assunto, com o tempo dividido.
+function dividirTrechoRevisao(trecho) {
+    return window.KingChecklistCore?.splitReview ? window.KingChecklistCore.splitReview(trecho) : [trecho];
 }
 
 function prepararRegistroSessao(segundos = currentSeconds, origem = 'manual') {
@@ -1734,9 +1738,9 @@ function prepararRegistroSessao(segundos = currentSeconds, origem = 'manual') {
     stopAlarm();
     playPauseBtn.textContent = '▶';
     const criadaEm = Date.now();
-    const nova = { id: `sessao-${criadaEm}-${Math.random().toString(36).slice(2, 8)}`, seconds: segundosProtegidos, ...trechoDeEstudoAtual(), subjectId: document.getElementById('activeSubjectSelect').value, origem, createdAt: criadaEm, scheduleWeekKey: appData.activeScheduleBlock?.weekKey || '', scheduleBlockId: appData.activeScheduleBlock?.blockId || '', scheduleCreditNeeded: false, holdsTimer: false };
+    const trechos = dividirTrechoRevisao({ id: `sessao-${criadaEm}-${Math.random().toString(36).slice(2, 8)}`, seconds: segundosProtegidos, ...trechoDeEstudoAtual(), subjectId: document.getElementById('activeSubjectSelect').value, origem, createdAt: criadaEm, scheduleWeekKey: appData.activeScheduleBlock?.weekKey || '', scheduleBlockId: appData.activeScheduleBlock?.blockId || '', scheduleCreditNeeded: false, holdsTimer: false }), nova = trechos[0];
     // A sessão recém-encerrada sempre abre primeiro. As anteriores continuam protegidas na fila.
-    appData.pendingStudySessions = [nova, ...sincronizarFilaSessoesPendentes()];
+    appData.pendingStudySessions = [...trechos, ...sincronizarFilaSessoesPendentes()];
     appData.pendingStudySession = nova;
     currentSeconds = 0;
     alarmTriggered = false;
@@ -1764,12 +1768,12 @@ function guardarTempoAoTrocarContexto(origem) {
     stopAlarm();
     if (segundos >= 5) {
         const createdAt = Date.now();
-        const pendente = { id: `sessao-${createdAt}-${Math.random().toString(36).slice(2, 8)}`, seconds: segundos, ...trechoDeEstudoAtual(),
+        const trechos = dividirTrechoRevisao({ id: `sessao-${createdAt}-${Math.random().toString(36).slice(2, 8)}`, seconds: segundos, ...trechoDeEstudoAtual(),
             subjectId: document.getElementById('activeSubjectSelect').value, origem, createdAt,
             scheduleWeekKey: appData.activeScheduleBlock?.weekKey || '', scheduleBlockId: appData.activeScheduleBlock?.blockId || '',
-            scheduleCreditNeeded: false, holdsTimer: false, deferredAt: createdAt };
-        appData.pendingStudySessions = [pendente, ...sincronizarFilaSessoesPendentes()];
-        appData.pendingStudySession = pendente;
+            scheduleCreditNeeded: false, holdsTimer: false, deferredAt: createdAt });
+        appData.pendingStudySessions = [...trechos, ...sincronizarFilaSessoesPendentes()];
+        appData.pendingStudySession = trechos[0];
         appData.activeScheduleBlock = null;
         currentSeconds = 0;
         alarmTriggered = false;

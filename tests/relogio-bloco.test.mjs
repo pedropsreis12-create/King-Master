@@ -25,6 +25,6 @@ test('relógio, meta e "Faltam" usam o total do bloco; os trechos continuam sepa
     assert.ok(script.includes('segundosDoBloco() >= target && !alarmTriggered'));
     assert.ok(estudo.includes('rest = Math.ceil(target - segundosDoBloco())'));
     assert.ok(!/currentSeconds = 0; alarmTriggered = false; lastTickTime = now;/.test(estudo), 'guardar trecho não faz a meta tocar de novo');
-    assert.ok(estudo.includes("pendingStudySessions = [...queue(), {"), 'cada trecho continua indo para a fila com seu tipo');
+    assert.ok(estudo.includes("pendingStudySessions = [...queue(), ...Core.splitReview({"), 'cada trecho continua indo para a fila com seu tipo');
     assert.ok(estudo.includes("set('fcSplit', splitText());"));
 });

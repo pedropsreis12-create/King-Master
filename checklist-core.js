@@ -256,6 +256,14 @@
         const minutes = Math.max(0, Math.floor(Number(total) || 0)), n = Math.max(1, Math.floor(count) || 1);
         return Array.from({ length: n }, (_, i) => Math.floor(minutes / n) + (i < minutes % n ? 1 : 0));
     }
+    /* Revisão de vários assuntos: um trecho por assunto, com os segundos divididos igualmente (a soma fecha exata). */
+    function splitReview(entry) {
+        const { itens, ...base } = entry || {}, ids = [...new Set((Array.isArray(itens) ? itens : []).map(String).filter(Boolean))], total = Math.floor(Number(base.seconds) || 0);
+        if (base.tipoEstudo !== 'revisao' || ids.length < 2 || total < ids.length * 5) return [{ ...base, ...(ids[0] && !base.itemId ? { itemId: ids[0] } : {}) }];
+        const grupo = base.grupo || `grupo-${base.id}`, each = Math.floor(total / ids.length), extra = total - each * ids.length;
+        // Só o primeiro trecho fica ligado ao bloco do cronograma, levando o tempo inteiro para conferir se o bloco foi cumprido.
+        return ids.map((itemId, i) => ({ ...base, id: i ? `${base.id}-${i + 1}` : base.id, itemId, seconds: each + (i < extra ? 1 : 0), grupo, ...(i ? { scheduleBlockId: '', scheduleWeekKey: '' } : base.scheduleBlockId ? { blocoSegundos: total } : {}) }));
+    }
     /* Busca por conteúdo ou assunto: o que começa com o texto vem antes. */
     function search(subjects, text, limit = 30) {
         const query = key(text), out = [];
@@ -268,5 +276,5 @@
         }
         return out.sort((a, b) => a.score - b.score).slice(0, limit);
     }
-    return { isExtra, absorb, AUTO_MIN, useSessions, mark, GATE, MIN_QUESTIONS, VERSION, TYPES, STATUS, SUBJECTS, key, subjectKey, parse, list, base, icon, banks, items, setItem, upgrade, status, done, canMaster, level, verify, typeOf, belongs, ofSubject, sum, stats, subjectStats, itemStats, progress, next, split, search };
+    return { isExtra, absorb, AUTO_MIN, useSessions, mark, GATE, MIN_QUESTIONS, VERSION, TYPES, STATUS, SUBJECTS, key, subjectKey, parse, list, base, icon, banks, items, setItem, upgrade, status, done, canMaster, level, verify, typeOf, belongs, ofSubject, sum, stats, subjectStats, itemStats, progress, next, split, splitReview, search };
 });

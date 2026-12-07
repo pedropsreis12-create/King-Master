@@ -163,6 +163,13 @@ body:has(#dashboard.active) .qg-timer { display: none; }
 .fc-items button:hover { background: color-mix(in srgb, var(--text-main) 6%, transparent); }
 .fc-items button.on { background: color-mix(in srgb, var(--c, var(--accent-color)) 18%, transparent); font-weight: 600; }
 .fc-items span:first-child { flex: 1; min-width: 0; }
+/* Revisão: vários assuntos marcados, cada um com sua caixinha. */
+.fc-many button > span:first-of-type { flex: 1; min-width: 0; }
+.fc-check { flex: none; display: grid; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid var(--c, var(--border-strong)); border-radius: 6px; color: #fff; font-size: 12px; line-height: 0; }
+.fc-many button.on .fc-check { background: var(--c, var(--accent-color)); }
+.fc-check svg { width: 1em; height: 1em; }
+#fcItems h3:has(small) { flex-wrap: wrap; justify-content: flex-start; align-items: baseline; gap: 2px 8px; }
+#fcItems h3 small { color: var(--text-muted); font: 500 .82rem var(--km-font); }
 /* Assuntos anexados ao bloco do cronograma. */
 .fc-bloco { max-height: min(200px, 24dvh); margin-bottom: 8px; }
 .fc-bloco button span:first-child small { display: block; color: var(--text-muted); font-size: .74rem; font-weight: 500; }

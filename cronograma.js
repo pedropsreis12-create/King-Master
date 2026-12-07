@@ -622,7 +622,7 @@
         const block = C.findBlock(S(), pending.scheduleWeekKey || C.monday(today()), pending.scheduleBlockId, today()); if (!block) return false;
         if (String(details?.subjectId || '') !== String(block.subjectId)) return false;
         const generic = details?.atividade === 'estudo' ? details.study || {} : details?.simulado || {};
-        const seconds = Number(pending.seconds) || block.duration * 60, completed = seconds >= block.duration * 60;
+        const seconds = Number(pending.blocoSegundos || pending.seconds) || block.duration * 60, completed = seconds >= block.duration * 60;
         block.status = completed ? 'completed' : 'pending'; block.registered = completed;
         block.result = { topic: details?.assunto || block.topic || '', questions: Number(generic.total ?? generic.questoes) || 0, hits: Number(generic.acertos) || 0, errors: Number(generic.erros) || 0, notes: details?.comentario || '', activity: details?.atividade || 'estudo', actualMinutes: Math.round(seconds / 60), completedAt: Date.now(), sessionId: String(pending.id || '') };
         if (pending.scheduleCreditNeeded) {

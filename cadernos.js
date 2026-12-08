@@ -171,8 +171,8 @@
         const secoes = partesArquivo?.secoes || [], alvoArq = s => `arq:${a.arquivo?.assunto || a.item?.id || a.topic.id}#${s.id}`;
         const titulos = [...secoes.flatMap(s => C.render(s.texto, { prefixo: `cad-a-${s.id}` }).titulos), ...(proprio.titulos.length ? [{ nivel: 2, texto: 'Minhas notas', id: 'cad-minhas' }, ...proprio.titulos] : [])].filter(t => t.nivel <= 3);
         const arquivoHtml = secoes.length ? `<section class="cad-arquivo" aria-label="Caderno">${secoes.map(s => { const alvo = alvoArq(s), nota2 = C.anotacao(appData, alvo); return `<div class="cad-sec"><div class="cad-texto markdown-cad" data-alvo="${esc(alvo)}">${C.render(s.texto, { prefixo: `cad-a-${s.id}` }).html}</div>${sobreposto ? (nota2 ? `<aside class="cad-anot"><b>Minha anotação</b><p>${esc(nota2)}</p></aside>` : '') : `<details class="cad-anot"${nota2 ? ' open' : ''}><summary>${B.ph('pencil-line')} ${nota2 ? 'Minha anotação' : 'Anotar nesta parte'}</summary><textarea class="qg-input" data-anot="${esc(alvo)}" rows="3" maxlength="4000" placeholder="Sua anotação fica só na sua conta, sem mudar o caderno.">${esc(nota2)}</textarea></details>`}</div>`; }).join('')}</section>` : (a.arquivo && !partesArquivo ? '<div class="qs-load"><i></i><i></i><i></i></div>' : '');
-        // Página nova: modelo Cornell pronto (pode apagar). Assunto com caderno em arquivo: folha em branco para as minhas notas.
-        const inicial = nota ? proprio.html : secoes.length ? '<p><br></p>' : C.render(C.MODELO).html;
+        // Página nova: folha em branco (os blocos continuam no menu "/").
+        const inicial = nota ? proprio.html : '<p><br></p>';
         const soLer = sobreposto || state.revisao;
         const folha = soLer && !nota ? '' : `<section class="cad-nota">${secoes.length ? `<h2 id="cad-minhas" class="cad-rotulo">Minhas notas</h2>` : ''}<div class="cad-folha papel-${papelAtual()}"><div class="cad-texto markdown-cad ${state.revisao ? 'cad-rev-area' : 'cad-editor'}"${soLer ? '' : ' contenteditable="true" spellcheck="true" data-editor'}${nota ? ` data-alvo="nota:${esc(nota.id)}"` : ''} data-chave="${esc(chaveDe(a))}" aria-label="Minhas notas" aria-multiline="true" role="textbox">${inicial}</div></div>${soLer ? '' : `<p class="cad-dica qg-muted">Digite <kbd>/</kbd> para inserir título, lista, tabela, fórmula, imagem ou um bloco especial. Selecione um trecho para marcar, virar flashcard ou pedir uma explicação.</p>`}</section>`;
         const rascunho = !sobreposto && lerRascunho(rascunhoDe(a));
@@ -185,9 +185,8 @@
     const rascunhoDe = a => a.nota?.id || a.chave;
     const lerRascunho = id => { try { return JSON.parse(localStorage.getItem(chaveRascunho(id)) || 'null'); } catch { return null; } };
     const JANELA_VERSAO = 10 * 60e3;
-    let timerSalvar = 0, modeloMd = null;
+    let timerSalvar = 0;
     const editorAberto = () => box.querySelector('[data-editor]');
-    const comoMarkdown = html => { const d = document.createElement('div'); d.innerHTML = html; return C.paraMarkdown(d); };
     function marcarSalvo(texto) { const el = box.querySelector('[data-salvo]'); if (el) { el.innerHTML = texto === 'Salvo' ? `${B.ph('check')} Salvo` : esc(texto); B.hydrate(el); } }
     function soltarEditor() {
         document.activeElement?.blur?.(); clearTimeout(timerSalvar); timerSalvar = 0;
@@ -201,9 +200,8 @@
         if (!area || !a) return;
         const texto = C.paraMarkdown(area);
         if (!a.nota) {
-            modeloMd ??= comoMarkdown(C.render(C.MODELO).html);
             // Abrir e não escrever nada não cria caderno.
-            if (texto === modeloMd || (!C.temTexto(texto) && !/!\[/.test(texto))) return marcarSalvo('Escreva para criar');
+            if (!C.temTexto(texto) && !/!\[/.test(texto)) return marcarSalvo('Escreva para criar');
         }
         const antes = structuredClone(dados()), criou = !a.nota;
         try {
@@ -1028,7 +1026,7 @@
     /* Cópia dos cadernos antes da mudança para o Caderno novo; "Desfazer" fica 7 dias. */
     function migrarUmaVez() {
         const antes = structuredClone(dados());
-        const migrou = C.migrar(appData), limpou = C.limparMigracao(appData) | C.limparLixeira(appData);
+        const migrou = C.migrar(appData), limpou = C.limparMigracao(appData) | C.limparLixeira(appData) | C.limparModelo(appData);
         if (migrou || limpou) guardar(antes);
     }
     function avisoLixeira() {

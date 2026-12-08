@@ -422,6 +422,35 @@
 
     /* ---------- migração para o caderno novo: cópia antes e "Desfazer" por 7 dias ---------- */
     const FORMATO = 2, DIAS_DESFAZER = 7;
+    /* Tira os blocos do modelo antigo (Perguntas-chave, Anotações, Resumo, Perguntas de revisão) que ficaram VAZIOS.
+       Bloco com qualquer coisa escrita fica como está: nada do aluno se perde. */
+    const DO_MODELO = new Set(['chave', 'notas', 'resumo', 'revisao']);
+    function semModelo(texto) {
+        const linhas = String(texto ?? '').split('\n'), out = [];
+        for (let i = 0; i < linhas.length; i++) {
+            const topo = /^>\s*\[!(\w+)\]/.exec(linhas[i]);
+            if (topo && DO_MODELO.has(topo[1])) {
+                let j = i + 1;
+                while (j < linhas.length && /^>/.test(linhas[j])) j++;
+                const vazio = linhas.slice(i + 1, j).every(l => !l.replace(/^>\s?/, '').replace(/^\s*(?:[-*+]|\d+[.)])?\s*/, '').trim());
+                if (vazio) { i = j - 1; continue; }
+            }
+            out.push(linhas[i]);
+        }
+        return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+    /* Uma vez por conta: limpa o modelo vazio de todos os cadernos já salvos. */
+    function limparModelo(data, now = Date.now()) {
+        const box = ensure(data);
+        if (box.semModelo) return 0;
+        let mudou = 0;
+        for (const item of box.notas) {
+            const novo = semModelo(item.texto);
+            if (typeof item.texto === 'string' && novo !== item.texto.trim()) { item.texto = novo; item.atualizadoEm = now; mudou++; }
+        }
+        box.semModelo = now;
+        return mudou || 1;
+    }
     function migrar(data, now = Date.now()) {
         const box = ensure(data);
         if (box.formato >= FORMATO) return false;
@@ -579,7 +608,7 @@
     return { STATUS, CORES, MAX_VERSOES, MAX_IMAGEM, key, slug, ensure, nota, chave, doAssunto, criar, salvar, versoes, restaurar, apagar, revisei,
         destaques, destacar, apagarDestaques, faixas, inicio, anotar, anotacao, urlImagem, inline, render, sumario, lerArquivo, paraMarkdown,
         temTexto, fonteIa, periodo, estudados, word, backup, tamanho, arvore, porChave, trecho, buscar, abriu, recentes,
-        FORMATO, DIAS_DESFAZER, apagarTudo, podeRecuperar, recuperarTudo, limparLixeira, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, blocoHtml, papel,
+        FORMATO, DIAS_DESFAZER, apagarTudo, podeRecuperar, recuperarTudo, limparLixeira, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, semModelo, limparModelo, blocoHtml, papel,
         LINK_CADERNO, ligacoesDe, citadoEm, chaveDaNota, visivelNaRevisao,
         CANETA, tracos, addTraco, apagarTraco, desfazerTraco, assinatura, blocoDoTraco, caminho, largura };
 });

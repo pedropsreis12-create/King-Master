@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261208-v46';
+const CACHE_VERSION = 'king-master-20261208-v47';
 const APP_SHELL = [
     './',
     './index.html',

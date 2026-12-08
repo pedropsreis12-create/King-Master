@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 210" font-family="Arial, sans-serif" font-size="14">
+<rect width="640" height="210" fill="#fff"/>
+<g text-anchor="middle">
+<rect x="10" y="10" width="200" height="34" fill="#dbeafe" stroke="#1e3a8a"/><text x="110" y="32" font-weight="bold">Classe dos milhões</text>
+<rect x="220" y="10" width="200" height="34" fill="#dcfce7" stroke="#14532d"/><text x="320" y="32" font-weight="bold">Classe dos milhares</text>
+<rect x="430" y="10" width="200" height="34" fill="#fef3c7" stroke="#78350f"/><text x="530" y="32" font-weight="bold">Classe das unidades simples</text>
+<g fill="#f8fafc" stroke="#334155">
+<rect x="10" y="50" width="66" height="60"/><rect x="77" y="50" width="66" height="60"/><rect x="144" y="50" width="66" height="60"/>
+<rect x="220" y="50" width="66" height="60"/><rect x="287" y="50" width="66" height="60"/><rect x="354" y="50" width="66" height="60"/>
+<rect x="430" y="50" width="66" height="60"/><rect x="497" y="50" width="66" height="60"/><rect x="564" y="50" width="66" height="60"/>
+</g>
+<g font-size="11">
+<text x="43" y="72">9ª ordem</text><text x="43" y="88">centena</text><text x="43" y="102">de milhão</text>
+<text x="110" y="72">8ª ordem</text><text x="110" y="88">dezena</text><text x="110" y="102">de milhão</text>
+<text x="177" y="72">7ª ordem</text><text x="177" y="88">unidade</text><text x="177" y="102">de milhão</text>
+<text x="253" y="72">6ª ordem</text><text x="253" y="88">centena</text><text x="253" y="102">de milhar</text>
+<text x="320" y="72">5ª ordem</text><text x="320" y="88">dezena</text><text x="320" y="102">de milhar</text>
+<text x="387" y="72">4ª ordem</text><text x="387" y="88">unidade</text><text x="387" y="102">de milhar</text>
+<text x="463" y="72">3ª ordem</text><text x="463" y="88">centena</text>
+<text x="530" y="72">2ª ordem</text><text x="530" y="88">dezena</text>
+<text x="597" y="72">1ª ordem</text><text x="597" y="88">unidade</text>
+</g>
+<g font-size="26" font-weight="bold" fill="#1e293b">
+<text x="43" y="148">3</text><text x="110" y="148">4</text><text x="177" y="148">5</text>
+<text x="253" y="148">2</text><text x="320" y="148">0</text><text x="387" y="148">7</text>
+<text x="463" y="148">6</text><text x="530" y="148">1</text><text x="597" y="148">8</text>
+</g>
+<text x="320" y="190" font-size="15">345 207 618 → cada classe junta 3 ordens (lemos da esquerda para a direita)</text>
+</g>
+</svg>

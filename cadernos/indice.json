@@ -1,4 +1,35 @@
 {
   "v": 1,
-  "cadernos": []
+  "cadernos": [
+    {
+      "assunto": "mat-01.9",
+      "arquivo": "cadernos/matematica/fundamentos-da-matematica/fracoes.md",
+      "titulo": "Frações",
+      "materia": "Matemática",
+      "conteudo": "Fundamentos da Matemática",
+      "secoes": 1,
+      "tamanho": 2315,
+      "atualizadoEm": "2026-12-08"
+    },
+    {
+      "assunto": "mat-01.7",
+      "arquivo": "cadernos/matematica/fundamentos-da-matematica/multiplos-e-divisores.md",
+      "titulo": "Múltiplos e Divisores",
+      "materia": "Matemática",
+      "conteudo": "Fundamentos da Matemática",
+      "secoes": 1,
+      "tamanho": 2583,
+      "atualizadoEm": "2026-12-08"
+    },
+    {
+      "assunto": "mat-01.1",
+      "arquivo": "cadernos/matematica/fundamentos-da-matematica/sistema-de-numeracao-decimal.md",
+      "titulo": "Sistema de Numeração Decimal",
+      "materia": "Matemática",
+      "conteudo": "Fundamentos da Matemática",
+      "secoes": 1,
+      "tamanho": 2116,
+      "atualizadoEm": "2026-12-08"
+    }
+  ]
 }

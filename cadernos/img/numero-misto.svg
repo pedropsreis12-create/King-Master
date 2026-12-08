@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" font-family="Arial, sans-serif" font-size="16">
+<rect width="640" height="300" fill="#fff"/>
+<text x="20" y="28" font-weight="bold">Número misto 2 ¾ = 2 inteiros + ¾ (cada pizza cortada em 4)</text>
+<g stroke="#334155" stroke-width="2">
+<circle cx="80" cy="95" r="45" fill="#fdba74"/><line x1="35" y1="95" x2="125" y2="95"/><line x1="80" y1="50" x2="80" y2="140"/>
+<circle cx="200" cy="95" r="45" fill="#fdba74"/><line x1="155" y1="95" x2="245" y2="95"/><line x1="200" y1="50" x2="200" y2="140"/>
+<path d="M320 95 L320 50 A45 45 0 1 1 275 95 Z" fill="#fdba74"/><circle cx="320" cy="95" r="45" fill="none"/><line x1="275" y1="95" x2="365" y2="95"/><line x1="320" y1="50" x2="320" y2="140"/>
+</g>
+<text x="140" y="165" text-anchor="middle">4/4 + 4/4 = 8/4</text><text x="320" y="165" text-anchor="middle">3/4</text>
+<text x="400" y="100" font-size="20">= 11/4 (11 pedaços de ¼)</text>
+<text x="20" y="210" font-weight="bold">Macete: (denominador × inteiro + numerador) / mesmo denominador</text>
+<g font-size="22">
+<text x="40" y="255">2 ¾</text><text x="100" y="255">→</text>
+<text x="140" y="255">(4 × 2 + 3) / 4</text><text x="320" y="255">=</text>
+<text x="350" y="255">(8 + 3) / 4</text><text x="480" y="255">=</text><text x="510" y="255" font-weight="bold" fill="#b91c1c">11/4</text>
+</g>
+<text x="140" y="285" font-size="13" fill="#475569">① multiplica   ② soma o numerador   ③ mantém o 4 embaixo</text>
+</svg>

@@ -106,8 +106,9 @@
     const lerPref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
     const guardarPref = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* só nesta visita */ } };
     const ajuste = {
-        largura: LARGURAS[lerPref('qg_caderno_largura', 'larga')] ? lerPref('qg_caderno_largura', 'larga') : 'larga',
-        letra: Math.min(TAMANHOS.length - 1, Math.max(0, Number.parseInt(lerPref('qg_caderno_letra', '1'), 10) || 0)),
+        // Tela simples: largura e tamanho da letra fixos (os botões saíram).
+        largura: 'larga',
+        letra: 1,
         cornell: lerPref('qg_caderno_cornell', 'aberto') === 'fechado',
         expandido: lerPref('qg_caderno_expandido', '0') === '1'
     };
@@ -133,24 +134,22 @@
         else if (alvo.matches('[data-cad-expandir]')) { ajuste.expandido = !ajuste.expandido; guardarPref('qg_caderno_expandido', ajuste.expandido ? '1' : '0'); }
         aplicarAjustes();
     }
-    const ajustesHtml = () => `<div class="cad-ajustes" role="group" aria-label="Largura da folha e tamanho da letra"><span class="cad-larg">${Object.entries(LARGURAS).map(([id, [nome]]) => `<button type="button" data-largura="${id}" aria-pressed="${ajuste.largura === id}" title="Folha ${nome.toLowerCase()}">${nome}</button>`).join('')}</span><span class="cad-letra"><button type="button" data-letra="-1" aria-label="Letra menor" title="Letra menor">A−</button><button type="button" data-letra="1" aria-label="Letra maior" title="Letra maior">A+</button></span></div>`;
-    const PAPEIS = [['liso', 'Liso'], ['pautado', 'Pautado'], ['quadriculado', 'Quadriculado']];
-    const papelAtual = () => C.papel(dados().papel);
+    const papelAtual = () => 'liso'; // estilo de página saiu: folha lisa sempre
     function cabecalho(a) {
-        const nota = a.nota, revis = nota?.revisadoEm || [], rel = (nota?.relacionados || []).map(id => dados().notas.find(n => n.id === id)).filter(Boolean);
+        const nota = a.nota, rel = (nota?.relacionados || []).map(id => dados().notas.find(n => n.id === id)).filter(Boolean);
         return `<header class="cad-cab" ${window.KingMaterias?.color(a.subject) || ''}>
             <button type="button" class="qg-btn light cad-lista-btn" data-cad-expandir aria-pressed="${ajuste.expandido}" title="${ajuste.expandido ? 'Abrir' : 'Fechar'} a lista de cadernos">${B.ph('sidebar-simple')} <span data-lista-txt>${ajuste.expandido ? 'Abrir lista' : 'Fechar lista'}</span></button>
             <button type="button" class="qg-pill cad-voltar" data-cad="voltar">${B.ph('caret-left')} Cadernos</button>
             <small>${B.icon(a.subject.subject, 20)} ${esc(a.subject.subject)} · ${esc(a.topic.nome)}${a.item ? ` · ${esc(a.item.nome)}` : ''}</small>
             <h1>${esc(tituloDe(a))}</h1>
-            <div class="qg-row">${nota ? `<span class="qg-pill${nota.status === 'revisado' ? ' cad-ok' : ''}">${C.STATUS[nota.status] || 'Rascunho'}</span>` : ''}${nota?.fonte ? `<span class="qg-pill">${B.ph('books')} ${esc(nota.fonte)}</span>` : ''}${a.arquivo?.atualizadoEm ? `<span class="qg-pill">Arquivo de ${UI.br(a.arquivo.atualizadoEm)}</span>` : ''}${revis.length ? `<span class="qg-pill" title="${esc(revis.map(UI.br).join(', '))}">Revisado ${revis.length}× · último ${UI.br(revis.at(-1))}</span>` : ''}</div>
+            <div class="qg-row">${nota ? `<span class="qg-pill${nota.status === 'revisado' ? ' cad-ok' : ''}">${C.STATUS[nota.status] || 'Rascunho'}</span>` : ''}${nota?.fonte ? `<span class="qg-pill">${B.ph('books')} ${esc(nota.fonte)}</span>` : ''}</div>
             ${rel.length ? `<p class="cad-rel">Relacionados: ${rel.map(n => `<button type="button" class="qs-link" data-rel="${esc(n.id)}">${esc(n.titulo)}</button>`).join(' · ')}</p>` : ''}
         </header>`;
     }
     function barra(a) {
-        return `<div class="cad-barra">${contadorCartoes(a)}<div class="cad-papel" role="group" aria-label="Fundo do papel">${PAPEIS.map(([id, nome]) => `<button type="button" data-papel="${id}" aria-pressed="${papelAtual() === id}" title="Papel ${nome.toLowerCase()}"><i class="pp-${id}" aria-hidden="true"></i><span class="sr-only">Papel ${nome.toLowerCase()}</span></button>`).join('')}</div>${ajustesHtml()}
+        return `<div class="cad-barra">${contadorCartoes(a)}
             <span class="cad-salvo" data-salvo aria-live="polite">${a.nota ? `${B.ph('check')} Salvo` : 'Escreva para criar'}</span>
-            <div class="qg-row cad-botoes"><button type="button" class="qg-btn light" data-caneta aria-pressed="${caneta.on}" title="Escrever com a caneta (S Pen). O dedo continua rolando.">${B.ph('pencil-simple')} Caneta</button><button type="button" class="qg-btn light cad-so-icone" data-cad="foco" aria-label="Tela cheia" title="Tela cheia">${B.ph(state.foco ? 'x' : 'arrows-out')}</button>${state.revisao ? `<button type="button" class="qg-btn light" data-cad="revisar" aria-pressed="true">${B.ph('eye')} Sair da revisão</button>` : `<button type="button" class="qg-btn light" data-cad="revisar"${a.nota || a.arquivo ? '' : ' disabled title="Escreva o caderno primeiro"'}>${B.ph('eye-slash')} Modo revisão</button>`}<button type="button" class="qg-btn" data-cad="revisei">${B.ph('check')} Revisei</button>
+            <div class="qg-row cad-botoes">${state.revisao ? `<button type="button" class="qg-btn light" data-cad="revisar" aria-pressed="true">${B.ph('eye')} Sair da revisão</button>` : `<button type="button" class="qg-btn light" data-cad="revisar"${a.nota || a.arquivo ? '' : ' disabled title="Escreva o caderno primeiro"'}>${B.ph('eye-slash')} Modo revisão</button>`}<button type="button" class="qg-btn" data-cad="revisei">${B.ph('check')} Revisei</button>
             <details class="cad-mais"><summary class="qg-btn light">Mais ${B.ph('caret-down')}</summary><div>
             <button type="button" class="qs-link" data-cad="detalhes">${B.ph('pencil-simple')} Título, fonte e situação</button>
             <button type="button" class="qs-link" data-cad="questoes">${B.ph('lightning')} Gerar questões do meu caderno</button>
@@ -174,9 +173,9 @@
         // Página nova: folha em branco (os blocos continuam no menu "/").
         const inicial = nota ? proprio.html : '<p><br></p>';
         const soLer = sobreposto || state.revisao;
-        const folha = soLer && !nota ? '' : `<section class="cad-nota">${secoes.length ? `<h2 id="cad-minhas" class="cad-rotulo">Minhas notas</h2>` : ''}<div class="cad-folha papel-${papelAtual()}"><div class="cad-texto markdown-cad ${state.revisao ? 'cad-rev-area' : 'cad-editor'}"${soLer ? '' : ' contenteditable="true" spellcheck="true" data-editor'}${nota ? ` data-alvo="nota:${esc(nota.id)}"` : ''} data-chave="${esc(chaveDe(a))}" aria-label="Minhas notas" aria-multiline="true" role="textbox">${inicial}</div></div>${soLer ? '' : `<p class="cad-dica qg-muted">Digite <kbd>/</kbd> para inserir título, lista, tabela, fórmula, imagem ou um bloco especial. Selecione um trecho para marcar, virar flashcard ou pedir uma explicação.</p>`}</section>`;
+        const folha = soLer && !nota ? '' : `<section class="cad-nota">${secoes.length ? `<h2 id="cad-minhas" class="cad-rotulo">Minhas notas</h2>` : ''}<div class="cad-folha papel-${papelAtual()}"><div class="cad-texto markdown-cad ${state.revisao ? 'cad-rev-area' : 'cad-editor'}"${soLer ? '' : ' contenteditable="true" spellcheck="true" data-editor'}${nota ? ` data-alvo="nota:${esc(nota.id)}"` : ''} data-chave="${esc(chaveDe(a))}" aria-label="Minhas notas" aria-multiline="true" role="textbox">${inicial}</div></div>${soLer ? '' : `<p class="cad-dica qg-muted">Digite <kbd>/</kbd> para inserir algo. Selecione um trecho para marcar.</p>`}</section>`;
         const rascunho = !sobreposto && lerRascunho(rascunhoDe(a));
-        return `${cabecalho(a)}${sobreposto ? '' : barra(a)}${sobreposto ? '' : painelHtml(a)}${rascunho && !state.revisao ? `<div class="cad-migra" role="status">${B.ph('clock')}<p>Há um rascunho deste aparelho, de ${new Date(rascunho.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}, que não chegou a ser salvo.</p><button type="button" class="qs-link" data-cad="rascunho-usar">Recuperar</button><button type="button" class="qs-link" data-cad="rascunho-fora">Descartar</button></div>` : ''}${titulos.length > 1 ? `<details class="cad-sumario"${titulos.length <= 12 ? ' open' : ''}><summary>Sumário</summary><ol>${titulos.map(t => `<li class="n${t.nivel}"><a href="#${esc(t.id)}" data-ir="${esc(t.id)}">${esc(t.texto)}</a></li>`).join('')}</ol></details>` : ''}
+        return `${cabecalho(a)}${sobreposto ? '' : barra(a)}${sobreposto ? '' : painelHtml(a)}${rascunho && !state.revisao ? `<div class="cad-migra" role="status">${B.ph('clock')}<p>Há um rascunho deste aparelho, de ${new Date(rascunho.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}, que não chegou a ser salvo.</p><button type="button" class="qs-link" data-cad="rascunho-usar">Recuperar</button><button type="button" class="qs-link" data-cad="rascunho-fora">Descartar</button></div>` : ''}${titulos.filter(t => t.nivel <= 2).length > 1 ? `<details class="cad-sumario"><summary>Sumário</summary><ol>${titulos.filter(t => t.nivel <= 2).map(t => `<li class="n${t.nivel}"><a href="#${esc(t.id)}" data-ir="${esc(t.id)}">${esc(t.texto)}</a></li>`).join('')}</ol></details>` : ''}
             ${state.revisao ? revisaoTopoHtml() : ''}<article class="cad-corpo">${arquivoHtml}${folha}${state.revisao ? '' : citadoHtml(a)}</article>${state.revisao ? revisaoFimHtml() : ''}<input type="file" accept="image/*" data-cad-imagem hidden>${state.msg ? `<p class="cad-msg" role="status">${esc(state.msg)}</p>` : ''}`;
     }
 

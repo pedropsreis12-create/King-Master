@@ -191,7 +191,7 @@ test('editor direto na página: sem modo Editar, salva sozinho, menu "/" com os 
     assert.match(tela, /\['enem', 'exemplo', 'pegadinha', 'formula', 'resumo'\]/);
     for (const f of ['data-f="bold"', 'data-f="italic"', 'data-f="cor:', 'data-f="borracha"', 'data-f="flash"', 'data-f="explicar"']) assert.ok(tela.includes(f), f);
     assert.doesNotMatch(tela, /C\.render\(C\.MODELO\)/, 'página nova começa em branco');
-    assert.match(tela, /data-papel=/);
+    assert.doesNotMatch(tela, /data-papel="/, 'estilo de página saiu');
     // Nosso próprio salvamento não redesenha a página embaixo do cursor.
     assert.match(tela, /if \(!salvandoAqui && !timerSalvar/);
 });

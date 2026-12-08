@@ -9,10 +9,12 @@ vm.runInNewContext(`${ler('cadernos-core.js')}; this.C = KingCadernosCore;`, sco
 const { C } = scope;
 const js = ler('cadernos.js'), css = ler('cadernos.css');
 
-test('largura da folha: Média 52rem, Larga 72rem (padrão) e Total, lembrada no aparelho', () => {
-    assert.match(js, /media: \['Média', '52rem'\], larga: \['Larga', '72rem'\], total: \['Total', '100%'\]/);
-    assert.match(js, /lerPref\('qg_caderno_largura', 'larga'\)/);
-    assert.match(js, /guardarPref\('qg_caderno_largura'/);
+test('tela simples: largura Larga (72rem) e letra fixas, sem botões de largura, letra, papel ou caneta', () => {
+    assert.match(js, /larga: \['Larga', '72rem'\]/);
+    assert.match(js, /largura: 'larga',\s*letra: 1,/);
+    assert.match(js, /const papelAtual = \(\) => 'liso';/);
+    for (const resto of ['data-largura="', 'data-letra="', 'data-papel="', 'data-caneta aria', 'data-cad="foco"', 'Arquivo de ', 'Revisado ${']) assert.ok(!js.includes(resto), resto);
+    assert.match(js, /<details class="cad-sumario"><summary>/, 'sumário começa fechado');
     assert.match(css, /\.cad-folha \{[^}]*max-width:var\(--cad-largura,72rem\)/);
     assert.match(css, /\.cad-dica \{[^}]*max-width:var\(--cad-largura,72rem\)/);
     assert.doesNotMatch(css, /max-width:46rem|max-width:60rem/);
@@ -21,13 +23,10 @@ test('largura da folha: Média 52rem, Larga 72rem (padrão) e Total, lembrada no
     assert.match(css, /\.cad-layout\.expandido:not\(\.foco\) \.cad-lista \{ display:none; \}/);
 });
 
-test('letra A−/A+ muda o tamanho e a altura da linha do papel pautado juntos', () => {
-    assert.match(js, /data-letra="-1"[^>]*>A−/);
-    assert.match(js, /data-letra="1"[^>]*>A\+/);
+test('letra fixa: tamanho e altura da linha continuam vindo do mesmo ajuste', () => {
     assert.match(js, /setProperty\('--cad-linha'/);
     assert.match(css, /\.cad-folha \{ --linha:var\(--cad-linha,28px\);/);
     assert.match(css, /\.cad-editor \{[^}]*font-size:var\(--cad-letra,1\.02rem\);[^}]*line-height:var\(--linha,28px\)/);
-    assert.match(js, /lerPref\('qg_caderno_letra'/);
     assert.match(js, /redesenharTinta\(\);\n    \}\n    function mudarAjuste/);
 });
 

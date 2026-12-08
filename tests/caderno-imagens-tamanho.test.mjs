@@ -15,5 +15,5 @@ test('toda imagem SVG dos cadernos tem largura e altura, e só encolhe (nunca cr
         assert.match(topo, /\sheight="\d+"/, `${nome} sem height`);
     }
     const css = fs.readFileSync(new URL('../cadernos.css', import.meta.url), 'utf8');
-    assert.match(css, /\.markdown-cad img \{[^}]*max-width:100%;[^}]*height:auto;/);
+    assert.match(css, /\.markdown-cad img \{[^}]*max-width:min\(100%, 520px\);[^}]*max-height:420px;[^}]*height:auto;/);
 });

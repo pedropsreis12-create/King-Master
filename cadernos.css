@@ -67,7 +67,8 @@
 .markdown-cad pre { padding:12px; border-radius:10px; background:var(--hover-bg); overflow:auto; }
 .markdown-cad pre code { padding:0; background:none; }
 .markdown-cad hr { border:0; border-top:1px solid var(--border-color); margin:1.4em 0; }
-.markdown-cad img { display:block; max-width:100%; height:auto; margin:10px auto; border-radius:10px; }
+/* Imagem com teto fixo: não cresce quando a tela ou a folha aumentam; só encolhe para caber no celular. */
+.markdown-cad img { display:block; width:auto; max-width:min(100%, 520px); max-height:420px; height:auto; object-fit:contain; margin:10px auto; border-radius:10px; }
 .markdown-cad figure { margin:12px 0; text-align:center; }
 .markdown-cad figcaption { color:var(--text-muted); font-size:.75rem; }
 .markdown-cad .cad-tabela { overflow:auto; margin:.8em 0; }

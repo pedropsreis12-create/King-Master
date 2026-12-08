@@ -1,5 +1,12 @@
 /* Caderno de Revisão: lista à esquerda, leitura à direita (uma de cada vez no celular e no tablet em pé). */
-.cad-layout { display:grid; grid-template-columns:minmax(240px,300px) minmax(0,1fr); gap:16px; align-items:start; }
+.cad-layout { display:grid; grid-template-columns:minmax(240px,300px) 22px minmax(0,1fr); gap:8px; align-items:start; }
+/* Setinha entre a lista e o caderno: abre e fecha a lista. */
+.cad-seta { position:sticky; top:90px; align-self:start; width:22px; height:56px; padding:0; border:1px solid var(--border-color); border-radius:8px; background:var(--card-bg, transparent); color:var(--text-muted); font-size:1.1rem; font-weight:700; line-height:1; cursor:pointer; }
+.cad-seta::before { content:'‹'; }
+.cad-seta[aria-pressed="true"]::before { content:'›'; }
+.cad-seta:hover { background:var(--hover-bg); color:var(--accent-color); }
+.cad-seta:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+.cad-layout.foco .cad-seta { display:none; }
 .cad-lista,.cad-leitura { min-width:0; padding:18px; border:1px solid var(--border-color); border-radius:18px; background:var(--card-bg); }
 .cad-lista { position:sticky; top:12px; max-height:calc(100vh - 40px); overflow:auto; }
 .cad-busca input { width:100%; }
@@ -387,13 +394,10 @@ mark.cad-lacuna.vista mark.cad-lacuna { color:inherit; text-shadow:none; backgro
 .cad-layout.larg-total .cad-folha, .cad-layout.larg-total .cad-dica { max-width:none; }
 .cad-layout.larg-total.foco { padding-inline:24px; }
 .cad-layout.larg-total.foco .cad-leitura { max-width:none; }
-/* Lista lateral fechada: o caderno ocupa toda a largura da tela. */
-.cad-lista-btn { float:right; min-height:44px; margin:0 0 8px 12px; padding:0 14px; font-size:.86rem; }
-.cad-lista-btn[aria-pressed="true"] { background:rgba(var(--accent-rgb),.14); color:var(--accent-color); }
-html body > main:has(#caderno-revisao.active .cad-layout.expandido:not(.foco)) > * { max-width:none; }
-.cad-layout.expandido:not(.foco) { grid-template-columns:minmax(0,1fr); }
+/* O Caderno ocupa toda a largura da tela (sem sobra à direita), com a lista aberta ou fechada. */
+html body > main:has(#caderno-revisao.active) > * { max-width:none; }
+.cad-layout.expandido:not(.foco) { grid-template-columns:22px minmax(0,1fr); }
 .cad-layout.expandido:not(.foco) .cad-lista { display:none; }
-.cad-layout.foco .cad-lista-btn { display:none; }
 /* Cornell: Perguntas-chave estreita (22%, entre 150 e 240px). */
 .cad-cornell { grid-template-columns:clamp(150px,22%,240px) minmax(0,1fr); }
 .cad-cornell-x { display:none; }
@@ -414,7 +418,8 @@ html body > main:has(#caderno-revisao.active .cad-layout.expandido:not(.foco)) >
 /* Tablet em pé e celular: perguntas em cima das anotações. */
 @media (max-width:900px), (orientation:portrait) and (max-width:1100px) {
     .cad-cornell, .cad-layout.cornell-fechado .cad-cornell { grid-template-columns:minmax(0,1fr); gap:0; }
-    .cad-lista-btn { display:none !important; }
+    .cad-seta { display:none !important; }
+    .cad-layout.expandido:not(.foco) { grid-template-columns:minmax(0,1fr); }
     .cad-layout.painel-lista.expandido:not(.foco) .cad-lista { display:block; }
     .cad-cornell-x::before { content:'▴'; }
     .cad-layout.cornell-fechado .cad-cornell-x::before { content:'▾'; }
@@ -422,7 +427,7 @@ html body > main:has(#caderno-revisao.active .cad-layout.expandido:not(.foco)) >
     .cad-layout.cornell-fechado .cad-cornell .b-chave > header { flex-direction:row; }
     .cad-layout.cornell-fechado .cad-cornell .b-chave::after { writing-mode:horizontal-tb; transform:none; }
 }
-@media print { .cad-ajustes, .cad-lista-btn, .cad-cornell-x { display:none !important; } .cad-layout.cornell-fechado .cad-cornell .b-chave > .cad-bloco-corpo { position:static; width:auto; height:auto; clip-path:none; visibility:visible; } }
+@media print { .cad-ajustes, .cad-seta, .cad-cornell-x { display:none !important; } .cad-layout.cornell-fechado .cad-cornell .b-chave > .cad-bloco-corpo { position:static; width:auto; height:auto; clip-path:none; visibility:visible; } }
 /* Apagar todos os cadernos (com cópia por 7 dias). */
 .cad-apagar-tudo { color:var(--bad) !important; }
 .cad-lixeira { border-color:color-mix(in srgb,var(--bad) 35%,var(--border-color)); }

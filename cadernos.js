@@ -52,11 +52,6 @@
     }
 
     /* ---------- lista ---------- */
-    function recentesHtml() {
-        const lista = C.recentes(appData).map(r => C.porChave(appData, r.chave, opcoes())).filter(Boolean);
-        if (!lista.length) return '';
-        return `<section class="cad-recentes" aria-label="Continuar de onde parei"><h2>Continuar de onde parei</h2><div>${lista.map(a => `<button type="button" class="cad-recente" data-abrir="${esc(a.chave)}" ${window.KingMaterias?.color(a.subject) || ''}>${B.icon(a.subject.subject, 26)}<span><b>${esc(tituloDe(a))}</b><small>${esc(a.subject.subject)} · ${esc(a.topic.nome)}</small></span></button>`).join('')}</div></section>`;
-    }
     /* Todas as matérias > conteúdos > assuntos; o ponto cheio mostra quem já tem caderno. */
     function arvoreHtml() {
         const sel = atual(), aberto = id => state.abertos.has(id) || (sel && (id === `m${sel.subject.id}` || id === `c${sel.topic.id}`));
@@ -74,7 +69,7 @@
     const buscando = () => state.busca.trim().length >= 2;
     function listaHtml() {
         return `<div class="cad-busca"><input class="qg-input" type="search" data-cad-busca value="${esc(state.busca)}" placeholder="Buscar em todos os cadernos" aria-label="Buscar no texto de todos os cadernos"></div>
-            <div class="cad-lugar">${buscando() ? resultadosHtml() : `${recentesHtml()}${arvoreHtml()}`}</div>
+            <div class="cad-lugar">${buscando() ? resultadosHtml() : arvoreHtml()}</div>
             <div class="qg-row cad-acoes"><button type="button" class="qg-pill" data-cad="semana">${B.ph('calendar-blank')} Revisão da semana</button><button type="button" class="qg-pill" data-cad="mes">${B.ph('calendar-blank')} Revisão do mês</button><button type="button" class="qg-pill" data-cad="backup">${B.ph('upload-simple')} Backup (JSON)</button>${dados().notas.length ? `<button type="button" class="qg-pill cad-apagar-tudo" data-cad="apagar-tudo">${B.ph('trash')} Apagar todos os cadernos</button>` : ''}</div>`;
     }
     /* Busca no texto de todos os cadernos: o do aluno e os em arquivo (cada arquivo é lido uma vez). */
@@ -95,7 +90,7 @@
     function trocarLista() {
         const lugar = box.querySelector('.cad-lugar');
         if (!lugar) return;
-        lugar.innerHTML = buscando() ? resultadosHtml() : `${recentesHtml()}${arvoreHtml()}`;
+        lugar.innerHTML = buscando() ? resultadosHtml() : arvoreHtml();
         B.hydrate(lugar);
     }
 
@@ -107,7 +102,7 @@
     const guardarPref = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* só nesta visita */ } };
     const ajuste = {
         // Tela simples: largura e tamanho da letra fixos (os botões saíram).
-        largura: 'larga',
+        largura: 'total',
         letra: 1,
         cornell: lerPref('qg_caderno_cornell', 'aberto') === 'fechado',
         expandido: lerPref('qg_caderno_expandido', '0') === '1'
@@ -123,7 +118,7 @@
         lay.classList.toggle('expandido', ajuste.expandido);
         box.querySelectorAll('[data-largura]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.largura === ajuste.largura)));
         box.querySelectorAll('[data-letra]').forEach(b => { b.disabled = b.dataset.letra === '-1' ? ajuste.letra === 0 : ajuste.letra === TAMANHOS.length - 1; });
-        box.querySelectorAll('[data-cad-expandir]').forEach(b => { b.setAttribute('aria-pressed', String(ajuste.expandido)); b.title = `${ajuste.expandido ? 'Abrir' : 'Fechar'} a lista de cadernos`; const t = b.querySelector('[data-lista-txt]'); if (t) t.textContent = ajuste.expandido ? 'Abrir lista' : 'Fechar lista'; });
+        box.querySelectorAll('[data-cad-expandir]').forEach(b => { b.setAttribute('aria-pressed', String(ajuste.expandido)); b.title = `${ajuste.expandido ? 'Abrir' : 'Fechar'} a lista`; b.setAttribute('aria-label', `${ajuste.expandido ? 'Abrir' : 'Fechar'} a lista de cadernos`); const t = b.querySelector('[data-lista-txt]'); if (t) t.textContent = ajuste.expandido ? 'Abrir lista' : 'Fechar lista'; });
         box.querySelectorAll('[data-cornell-x]').forEach(b => b.setAttribute('aria-expanded', String(!ajuste.cornell)));
         redesenharTinta();
     }
@@ -138,7 +133,6 @@
     function cabecalho(a) {
         const nota = a.nota, rel = (nota?.relacionados || []).map(id => dados().notas.find(n => n.id === id)).filter(Boolean);
         return `<header class="cad-cab" ${window.KingMaterias?.color(a.subject) || ''}>
-            <button type="button" class="qg-btn light cad-lista-btn" data-cad-expandir aria-pressed="${ajuste.expandido}" title="${ajuste.expandido ? 'Abrir' : 'Fechar'} a lista de cadernos">${B.ph('sidebar-simple')} <span data-lista-txt>${ajuste.expandido ? 'Abrir lista' : 'Fechar lista'}</span></button>
             <button type="button" class="qg-pill cad-voltar" data-cad="voltar">${B.ph('caret-left')} Cadernos</button>
             <small>${B.icon(a.subject.subject, 20)} ${esc(a.subject.subject)} · ${esc(a.topic.nome)}${a.item ? ` · ${esc(a.item.nome)}` : ''}</small>
             <h1>${esc(tituloDe(a))}</h1>
@@ -1003,7 +997,7 @@
         const a = atual();
         if (!a) { state.painel = 'lista'; partesArquivo = null; }
         esconderBarra(); fecharMenu();
-        box.innerHTML = `${avisoMigracao()}${avisoLixeira()}<div class="cad-layout painel-${state.painel}${state.foco ? ' foco' : ''}"><aside class="cad-lista">${listaHtml()}</aside><main class="cad-leitura">${a ? leituraHtml(a) : `<div class="cad-boasvindas"><h1>Caderno de Revisão</h1><p class="qg-muted">Um caderno para cada assunto do seu checklist. Toque em qualquer assunto na lista: a página abre na hora e o caderno é criado quando você começa a escrever.</p>${recentesHtml()}</div>`}</main></div>`;
+        box.innerHTML = `${avisoMigracao()}${avisoLixeira()}<div class="cad-layout painel-${state.painel}${state.foco ? ' foco' : ''}"><aside class="cad-lista">${listaHtml()}</aside><button type="button" class="cad-seta" data-cad-expandir aria-pressed="${ajuste.expandido}" aria-label="${ajuste.expandido ? 'Abrir' : 'Fechar'} a lista de cadernos" title="${ajuste.expandido ? 'Abrir' : 'Fechar'} a lista"></button><main class="cad-leitura">${a ? leituraHtml(a) : `<div class="cad-boasvindas"><h1>Caderno de Revisão</h1><p class="qg-muted">Um caderno para cada assunto do seu checklist. Toque em qualquer assunto na lista: a página abre na hora e o caderno é criado quando você começa a escrever.</p></div>`}</main></div>`;
         B.hydrate(box); aplicarAjustes();
         if (!a) { if (caneta.on) ligarCaneta(false); return; }
         if (a.arquivo && !partesArquivo) { carregarPartes(a); return; }

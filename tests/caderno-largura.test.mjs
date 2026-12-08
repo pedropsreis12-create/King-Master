@@ -11,7 +11,7 @@ const js = ler('cadernos.js'), css = ler('cadernos.css');
 
 test('tela simples: largura Larga (72rem) e letra fixas, sem botões de largura, letra, papel ou caneta', () => {
     assert.match(js, /larga: \['Larga', '72rem'\]/);
-    assert.match(js, /largura: 'larga',\s*letra: 1,/);
+    assert.match(js, /largura: 'total',\s*letra: 1,/, 'sem sobra à direita: folha na largura toda');
     assert.match(js, /const papelAtual = \(\) => 'liso';/);
     for (const resto of ['data-largura="', 'data-letra="', 'data-papel="', 'data-caneta aria', 'data-cad="foco"', 'Arquivo de ', 'Revisado ${']) assert.ok(!js.includes(resto), resto);
     assert.match(js, /<details class="cad-sumario"><summary>/, 'sumário começa fechado');
@@ -45,13 +45,17 @@ test('o botão de recolher não vai para o texto salvo nem para o PDF/Word', () 
     assert.doesNotMatch(md, /cornell-x/);
     assert.match(js, /script, \.cad-cornell-x'\)/);
     assert.match(js, /\.katex-mathml, \.cad-bloco-x, \.cad-cornell-x,/);
-    assert.match(css, /@media print \{ .cad-ajustes, .cad-lista-btn, \.cad-cornell-x \{ display:none !important; \}/);
+    assert.match(css, /@media print \{ .cad-ajustes, .cad-seta, \.cad-cornell-x \{ display:none !important; \}/);
 });
 
-test('botão Fechar/Abrir lista no topo do caderno: fechada, o caderno usa toda a largura e o site lembra', () => {
-    assert.match(js, /class="qg-btn light cad-lista-btn" data-cad-expandir/);
-    assert.match(js, /ajuste\.expandido \? 'Abrir lista' : 'Fechar lista'/);
+test('setinha ao lado da lista abre e fecha a lista; o caderno usa toda a largura e o site lembra', () => {
+    assert.ok(!js.includes('cad-lista-btn'), 'botão Fechar lista saiu do topo');
+    assert.match(js, /<\/aside><button type="button" class="cad-seta" data-cad-expandir aria-pressed="\$\{ajuste\.expandido\}"/);
+    assert.match(css, /\.cad-layout \{ display:grid; grid-template-columns:minmax\(240px,300px\) 22px minmax\(0,1fr\);/);
+    assert.match(css, /\.cad-layout\.expandido:not\(\.foco\) \{ grid-template-columns:22px minmax\(0,1fr\); \}/);
+    assert.match(css, /\.cad-seta::before \{ content:'‹'; \}\n\.cad-seta\[aria-pressed="true"\]::before \{ content:'›'; \}/);
+    assert.match(css, /\.cad-seta \{ display:none !important; \}\n\s*\.cad-layout\.expandido:not\(\.foco\) \{ grid-template-columns:minmax\(0,1fr\); \}/, 'no celular não há setinha');
     assert.match(js, /guardarPref\('qg_caderno_expandido', ajuste\.expandido \? '1' : '0'\)/);
-    assert.ok(css.includes("html body > main:has(#caderno-revisao.active .cad-layout.expandido:not(.foco)) > * { max-width:none; }"));
+    assert.ok(css.includes("html body > main:has(#caderno-revisao.active) > * { max-width:none; }"));
     assert.match(css, /\.cad-layout\.painel-lista\.expandido:not\(\.foco\) \.cad-lista \{ display:block; \}/);
 });

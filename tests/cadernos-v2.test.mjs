@@ -100,7 +100,7 @@ test('atalho "Abrir caderno" no Hoje, cronômetro, Sessão do dia, Matérias e M
     assert.match(ler('materias.js'), /data-mt="caderno"/);
     const tela = ler('cadernos.js');
     assert.doesNotMatch(tela, /data-cad="novo"|cadNovo/);
-    assert.match(tela, /Continuar de onde parei/);
+    assert.doesNotMatch(tela, /Continuar de onde parei|recentesHtml/, 'a lista "Continuar de onde parei" saiu');
     assert.match(tela, /async function abrirConteudo\(subjectId, topicId, itemId = ''\)/);
 });
 

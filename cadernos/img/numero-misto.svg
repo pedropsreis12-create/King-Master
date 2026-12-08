@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" font-family="Arial, sans-serif" font-size="16">
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" font-family="Arial, sans-serif" font-size="16">
 <rect width="640" height="300" fill="#fff"/>
 <text x="20" y="28" font-weight="bold">Número misto 2 ¾ = 2 inteiros + ¾ (cada pizza cortada em 4)</text>
 <g stroke="#334155" stroke-width="2">

@@ -6,9 +6,14 @@
     const { esc } = UI, LABEL = { esqueci: 'Esqueci', esforco: 'Lembrei com esforço', facil: 'Lembrei fácil' }, WORDS = ['item', 'itens'];
     const log = () => appData.studyLogging, today = () => dataLocalISO(), plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const key = text => normalizarRevisaoTexto(text);
+    /* Agenda de revisão: dias da semana e minutos de cada um. Sem agenda salva, todo dia com o limite (como antes). */
+    const agendaOn = () => Boolean(log().reviewAgenda?.dias);
+    const week = () => Core.agenda(log().reviewAgenda, log().reviewMinutes);
+    const extra = () => { const value = log().reviewAgenda?.extra; return value && typeof value === 'object' ? value : {}; };
     function budget() {
         const boost = log().reviewBoost;
-        return boost?.until >= today() && boost.minutes ? Core.limit(boost.minutes) : Core.limit(log().reviewMinutes);
+        if (boost?.until >= today() && boost.minutes) return Core.limit(boost.minutes);
+        return agendaOn() ? Core.dayLimit(today(), week(), extra()) : Core.limit(log().reviewMinutes);
     }
 
     /* ---------- o que vence ---------- */
@@ -33,7 +38,7 @@
     function entries() {
         const list = [], now = today();
         const add = (kind, id, due, subject, name, topic) => list.push({ kind, id, key: `${kind}-${id}`, due, subject, topic, weight: weightOf(subject, name), performance: accuracy(topic), minutes: Core.MINUTES[kind] });
-        for (const item of appData.revisoesItems) if (revisaoEstaAtiva(item) && item.dataAlvo) { const subject = subjectOf(item); add('review', item.id, dueOf(item), subject, item.materia, topicOf(item, subject)); if (!item.respostas?.length && intervalOf(item) === 1) list.at(-1).minutes = Core.FLASH_MINUTES; }
+        for (const item of appData.revisoesItems) if (revisaoEstaAtiva(item) && item.dataAlvo) { const subject = subjectOf(item); add('review', item.id, dueOf(item), subject, item.materia, topicOf(item, subject)); if (!item.respostas?.length && intervalOf(item) === 1) list.at(-1).minutes = Core.FLASH_MINUTES; if (item.dataManual) list.at(-1).manual = true; }
         for (const item of obterItensCadernoErros()) if (!Err.won(item)) { const subject = subjectOf(item); add('error', item.id, item.proximaRevisao || now, subject, item.materia, topicOf(item, subject)); }
         // Flashcards: vencidos e os novos do dia (limite de novos), 1 min cada.
         if (Cards && Cards.ensure(appData).version >= 2) {
@@ -56,7 +61,11 @@
     }
     function view() {
         const all = entries(), done = spent(), options = { today: today(), budget: budget(), spent: done.minutes };
-        return { budget: options.budget, done, doneToday: done.count, ...Core.build(all, options), forecast: Core.forecast(all, options) };
+        if (!agendaOn()) return { budget: options.budget, done, doneToday: done.count, ...Core.build(all, options), forecast: Core.forecast(all, options) };
+        // Com agenda: o que cai num dia sem revisão (ou passa dos minutos dele) vai para o próximo dia marcado.
+        const plan = { today: options.today, week: week(), extra: extra(), spent: done.minutes }, placed = Core.place(all, { ...plan, fit: true }).dates;
+        const moved = all.map(entry => { const date = placed.get(entry.key); return date && date > (entry.due < options.today ? options.today : entry.due) ? { ...entry, due: date } : entry; });
+        return { budget: options.budget, agenda: true, done, doneToday: done.count, next: Core.nextDay(options.today, plan.week, plan.extra, false), ...Core.build(moved, options), forecast: Core.week7(all, plan) };
     }
 
     /* ---------- avaliar ---------- */
@@ -73,11 +82,13 @@
         if (Core.locked(item, dueOf(item), today())) return null;
         const before = structuredClone({ revisoesItems: appData.revisoesItems, cycleItems: appData.cycleItems });
         const now = Date.now(), current = intervalOf(item), answers = item.respostas || [], result = Core.next(current, answer, answers);
-        const date = result.mastered ? '' : Core.level(window.KingReviewTrailCore.dueDate(today(), result.interval, dataProvaParaTrilha()), load(item.id), budget(), today());
+        let date = result.mastered ? '' : Core.level(window.KingReviewTrailCore.dueDate(today(), result.interval, dataProvaParaTrilha()), load(item.id), budget(), today());
+        if (date && agendaOn()) date = Core.nextDay(date, week(), extra()) || date;
         const weak = answer === 'facil' ? [] : [...new Set([...[].concat(forgot || []).filter(Boolean).map(text => String(text).trim().slice(0, 160)), ...(item.topicosFracos || [])])].slice(0, 5);
         const shared = { intervaloDias: result.interval, respostas: [...answers, answer].slice(-20), topicosFracos: weak, tempoGastoSeg: (Number(item.tempoGastoSeg) || 0) + Math.max(0, Math.round(seconds)) };
         item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: answer, em: now, dataAlvo: item.dataAlvo, segundos: Math.round(seconds), intervalo: current, proximo: result.interval }].slice(-20);
         item.atualizadoEm = now;
+        delete item.dataManual;
         const topic = topicOf(item), link = item.origem === 'trilha' ? encontrarAssuntoDaTrilha(item) : null, active = link && window.KingReviewTrailCore.active(link.topic);
         if (active && active.numero === Number(item.trilhaEtapa)) {
             const step = window.KingReviewTrailCore.adapt(link.topic, { weak: result.weak, mastered: result.mastered, date, interval: result.interval, today: today() });
@@ -403,16 +414,172 @@
 
     /* ---------- tela Sessão do dia ---------- */
     function forecastHtml(data) {
+        if (data.agenda) return weekHtml(data);
         const max = Math.max(data.budget, ...data.forecast.map(day => day.minutes));
         return `<section class="rv-forecast"><h2>Próximos 7 dias</h2><div class="rv-days">${data.forecast.map((day, i) => `<div class="${day.over ? 'over' : ''}" title="${plural(day.count, ...WORDS)}, ${day.minutes} min"><b>${day.count}</b><span><i style="height:${day.minutes / max * 100}%"${day.count ? '' : ' hidden'}></i></span><small>${i ? new Date(`${day.date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') : 'hoje'}</small></div>`).join('')}</div>${data.forecast.some(day => day.over) ? `<p class="qg-muted">Em âmbar: mais de ${data.budget} min.</p>` : ''}</section>`;
     }
+    /* ---------- agenda de revisão ---------- */
+    const DAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    const dayName = iso => { const days = Core.daysBetween(today(), iso); return days === 0 ? 'hoje' : days === 1 ? 'amanhã' : new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }); };
+    const short = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+    function weekHtml(data) {
+        const max = Math.max(1, ...data.forecast.map(day => Math.max(day.minutes, day.limit)));
+        return `<div class="rv-forecast rv-week"><div class="qg-row"><h2 class="qg-sp">Próximos 7 dias</h2><button type="button" class="qg-btn light" data-rv-home="spread">${B.ph('arrows-clockwise')} Redistribuir</button><button type="button" class="qg-btn light" data-rv-home="organize">${B.ph('sparkle')} Organizar minhas revisões</button></div><div class="rv-days">${data.forecast.map((day, i) => `<div class="${day.over ? 'over' : ''}${day.off ? ' off' : ''}" title="${day.off ? 'Sem revisão' : `${plural(day.count, ...WORDS)}, ${day.minutes} de ${day.limit} min`}"><b>${day.off ? '–' : day.count}</b><span><i style="height:${Math.min(100, day.minutes / max * 100)}%"${day.minutes ? '' : ' hidden'}></i>${day.off ? '' : `<em style="bottom:${day.limit / max * 100}%"></em>`}</span><small>${i ? short(day.date) : 'hoje'}</small><small class="rv-cap">${day.off ? 'folga' : `${day.limit} min`}</small></div>`).join('')}</div>${data.forecast.some(day => day.over) ? '<p class="qg-muted rv-week-note">Em âmbar: passou dos minutos do dia (datas suas). O que não couber vai para o próximo dia marcado.</p>' : ''}</div>`;
+    }
+    function saveAgenda(dias, keepExtra = true) {
+        const now = today(), old = extra(), kept = keepExtra ? Object.fromEntries(Object.entries(old).filter(([date]) => date >= now)) : {};
+        log().reviewAgenda = { dias: Object.fromEntries(Array.from({ length: 7 }, (_, d) => [d, Math.max(0, Math.round(Number(dias[d]) || 0))])), extra: kept };
+        return save();
+    }
+    function openAgenda() {
+        const current = week(), mins = [0, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120];
+        const node = UI.modal('rvAgenda', 'Dias de revisão', `<p class="qg-muted">Marque os dias em que você quer revisar e quantos minutos cabem em cada um. O que não couber vai para o próximo dia marcado.</p><div class="rv-agenda">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label class="rv-agenda-row"><input type="checkbox" data-ag-on="${d}"${current[d] ? ' checked' : ''}><span>${DAY_NAMES[d]}</span><select class="qg-input" data-ag-min="${d}" aria-label="Minutos de ${DAY_NAMES[d]}"${current[d] ? '' : ' disabled'}>${UI.options(mins.filter(Boolean).map(n => [n, `${n} min`]), current[d] || Core.limit(log().reviewMinutes))}</select></label>`).join('')}</div>${agendaOn() ? '<button type="button" class="qs-link" data-ag="reset">Voltar ao normal (todo dia, mesmo limite)</button>' : ''}`, '<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn" data-ag="save">Salvar</button>');
+        node.addEventListener('change', event => { const d = event.target.dataset.agOn; if (d !== undefined) node.querySelector(`[data-ag-min="${d}"]`).disabled = !event.target.checked; });
+        node.addEventListener('click', event => {
+            const action = event.target.closest('[data-ag]')?.dataset.ag;
+            if (action === 'reset') { delete log().reviewAgenda; save(); node.close(); refresh(); showToast('Revisão em todos os dias de novo.'); }
+            if (action === 'save') {
+                const dias = {};
+                for (let d = 0; d < 7; d++) dias[d] = node.querySelector(`[data-ag-on="${d}"]`).checked ? Number(node.querySelector(`[data-ag-min="${d}"]`).value) : 0;
+                if (!Object.values(dias).some(Boolean)) return showToast('Marque pelo menos um dia.', true);
+                if (!saveAgenda(dias)) return;
+                node.close(); refresh(); showToast('Dias de revisão salvos.');
+            }
+        });
+    }
+    /* Remarca revisões (nunca apaga). Dá para desfazer. */
+    function applyMoves(changes, { message, extraDays = null } = {}) {
+        const list = changes.filter(change => change.to && change.to >= today()), before = structuredClone({ items: appData.revisoesItems, agenda: log().reviewAgenda ?? null });
+        const count = appData.revisoesItems.length;
+        let moved = 0;
+        for (const change of list) {
+            const item = appData.revisoesItems.find(entry => Number(entry.id) === Number(change.id));
+            if (!item || item.dataManual || !revisaoEstaAtiva(item)) continue;
+            item.dataAlvo = change.to; item.atualizadoEm = Date.now(); moved++;
+            item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: 'reagendada', via: 'agenda', em: Date.now(), dataAlvo: change.to }].slice(-20);
+            if (item.origem === 'trilha') window.KingReviewTrailCore?.reschedule(encontrarAssuntoDaTrilha(item)?.topic, change.to);
+        }
+        if (extraDays && Object.keys(extraDays).length) { if (!agendaOn()) saveAgenda(week(), false); log().reviewAgenda.extra = { ...extra(), ...extraDays }; }
+        if (appData.revisoesItems.length !== count) { appData.revisoesItems = before.items; throw new Error('Nenhuma revisão pode sumir.'); }
+        if (!save()) { appData.revisoesItems = before.items; if (before.agenda) log().reviewAgenda = before.agenda; else delete log().reviewAgenda; return 0; }
+        refresh();
+        mostrarDesfazer(message || `${plural(moved, 'revisão remarcada', 'revisões remarcadas')}.`, () => { appData.revisoesItems = before.items; if (before.agenda) log().reviewAgenda = before.agenda; else delete log().reviewAgenda; save(); refresh(); });
+        return moved;
+    }
+    function spread() {
+        const changes = Core.redistribute(entries(), { today: today(), week: week(), extra: extra(), spent: spent().minutes });
+        if (!changes.length) return showToast('Tudo já cabe nos minutos de cada dia.');
+        applyMoves(changes, { message: `${plural(changes.length, 'revisão espalhada', 'revisões espalhadas')} pelos dias marcados.` });
+    }
+    /* ---------- datas de revisão de um conteúdo (calendário) ---------- */
+    function sameTopic(item, base) {
+        if (base.topicId && item.topicId) return String(item.topicId) === String(base.topicId);
+        return key(item.assunto) === key(base.assunto) && String(item.materiaIds?.[0] || item.materia) === String(base.materiaIds?.[0] || base.materia);
+    }
+    function datesOf(base) {
+        const list = appData.revisoesItems.filter(item => revisaoEstaAtiva(item) && item.dataAlvo && sameTopic(item, base)), out = new Map();
+        for (const item of list) { const date = dueOf(item); if (!out.has(date) || item.dataManual) out.set(date, { item, manual: Boolean(item.dataManual) }); }
+        return out;
+    }
+    let datesMonth = 0;
+    function calendarHtml(base) {
+        const marks = datesOf(base), now = today(), [y, m] = now.split('-').map(Number), first = new Date(y, m - 1 + datesMonth, 1, 12), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+        const iso = d => `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const cells = [...Array(first.getDay()).fill('<span></span>'), ...Array.from({ length: days }, (_, i) => { const date = iso(i + 1), mark = marks.get(date), past = date < now; return `<button type="button" class="rv-cal-day${mark ? mark.manual ? ' manual' : ' auto' : ''}${date === now ? ' today' : ''}" data-cal="${date}"${past ? ' disabled' : ''} aria-pressed="${Boolean(mark?.manual)}" aria-label="${new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}${mark ? mark.manual ? ', você escolheu' : ', o site marcou' : ''}">${i + 1}</button>`; })];
+        return `<div class="qg-row rv-cal-head"><button type="button" class="qg-round" data-cal-move="-1" aria-label="Mês anterior"${datesMonth <= 0 ? ' disabled' : ''}>${B.ph('caret-left')}</button><b class="qg-sp">${first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button type="button" class="qg-round" data-cal-move="1" aria-label="Próximo mês"${datesMonth >= 5 ? ' disabled' : ''}>${B.ph('caret-right')}</button></div><div class="rv-cal">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<small>${d}</small>`).join('')}${cells.join('')}</div><p class="rv-cal-legend"><span><i class="auto"></i> o site marcou</span><span><i class="manual"></i> você escolheu</span></p><p class="qg-muted">Toque num dia para marcar uma revisão sua. Toque de novo para tirar. As datas que você escolhe nunca são remarcadas.</p>`;
+    }
+    /* Marca ou tira uma data escolhida à mão. Datas do site viram suas quando tocadas. */
+    function toggleDate(base, date) {
+        if (!date || date < today()) return null;
+        const mark = datesOf(base).get(date);
+        if (mark?.manual) {
+            const item = mark.item;
+            if (item.origem === 'agenda-manual' && !item.respostas?.length) appData.revisoesItems = appData.revisoesItems.filter(entry => entry !== item);
+            else delete item.dataManual;
+            save(); return 'out';
+        }
+        if (mark) { mark.item.dataManual = true; save(); return 'mine'; }
+        appData.revisoesItems.push(normalizarItemRevisao({ id: Date.now() + Math.floor(Math.random() * 1000), materia: base.materia, materiaIds: base.materiaIds, assunto: base.assunto, topicId: base.topicId, motivos: ['reforcar'], origem: 'agenda-manual', dataEstudo: today(), dataAlvo: date, dataManual: true, status: 'pendente', criadoEm: Date.now() }));
+        save(); return 'in';
+    }
+    function openDates(id) {
+        const base = appData.revisoesItems.find(entry => Number(entry.id) === Number(id));
+        if (!base) return;
+        const snapshot = { assunto: base.assunto, materia: base.materia, materiaIds: base.materiaIds, topicId: base.topicId };
+        datesMonth = 0;
+        const node = UI.modal('rvDates', `Datas de revisão: ${base.assunto}`, `<div data-cal-box>${calendarHtml(snapshot)}</div>`, '<button type="button" class="qg-btn" data-close>Pronto</button>');
+        B.hydrate(node);
+        node.addEventListener('click', event => {
+            const day = event.target.closest('[data-cal]'), move = event.target.closest('[data-cal-move]');
+            if (move) datesMonth = Math.max(0, Math.min(5, datesMonth + Number(move.dataset.calMove)));
+            else if (day) toggleDate(snapshot, day.dataset.cal);
+            else return;
+            node.querySelector('[data-cal-box]').innerHTML = calendarHtml(snapshot); B.hydrate(node);
+            node.querySelector(day ? `[data-cal="${day.dataset.cal}"]` : `[data-cal-move="${move.dataset.calMove}"]`)?.focus();
+        });
+        node.addEventListener('king-close', refresh);
+    }
+    /* ---------- Organizar minhas revisões (IA, 2 semanas) ---------- */
+    function organizeInput() {
+        const now = today(), last = Core.addDays(now, 13), wk = week(), ex = extra();
+        const list = entries().filter(entry => entry.kind === 'review' && entry.due && entry.due <= last).map(entry => { const item = appData.revisoesItems.find(row => Number(row.id) === Number(entry.id)); return { id: String(entry.id), assunto: item?.assunto || '', materia: item?.materia || '', data: entry.due < now ? now : entry.due, atrasada: entry.due < now, minutos: entry.minutes, manual: Boolean(entry.manual) }; });
+        const dias = Array.from({ length: 14 }, (_, i) => { const date = Core.addDays(now, i); return { data: date, semana: DAY_NAMES[Core.weekday(date)], minutos: Core.dayLimit(date, wk, ex) }; });
+        return { hoje: now, dias, revisoes: list };
+    }
+    let proposalState = null;
+    async function organize() {
+        const input = organizeInput();
+        if (!input.revisoes.length) return showToast('Nenhuma revisão nas próximas 2 semanas.');
+        let raw = null, local = false;
+        const node = UI.modal('rvOrganize', 'Organizar minhas revisões', `<p class="qg-muted">${B.ph('sparkle')} A IA está montando uma proposta para as próximas 2 semanas…</p>`, '<button type="button" class="qg-btn light" data-close>Cancelar</button>', true);
+        B.hydrate(node);
+        try {
+            await window.kingGeminiReady;
+            if (!window.kingGemini?.organizarRevisoes) throw new Error('sem ia');
+            raw = await window.kingGemini.organizarRevisoes(input);
+        } catch { local = true; }
+        if (!document.body.contains(node)) return;
+        const items = input.revisoes.map(row => ({ id: row.id, due: row.data, manual: row.manual }));
+        let result = local ? null : Core.proposal(raw, items, { today: input.hoje });
+        if (!result) { local = true; const changes = Core.redistribute(entries(), { today: input.hoje, week: week(), extra: extra(), spent: spent().minutes }).filter(change => change.to <= Core.addDays(input.hoje, 13)); result = { changes, extra: {} }; }
+        proposalState = { input, changes: result.changes, extra: result.extra, local, edit: false };
+        drawProposal(node);
+    }
+    function drawProposal(node) {
+        const st = proposalState, moved = new Map(st.changes.map(change => [String(change.id), change.to]));
+        const dayOf = row => moved.get(row.id) || row.data, days = st.input.dias.map(day => ({ ...day, minutos: Object.prototype.hasOwnProperty.call(st.extra, day.data) ? st.extra[day.data] : day.minutos }));
+        const html = days.map(day => { const list = st.input.revisoes.filter(row => dayOf(row) === day.data), used = list.reduce((n, row) => n + row.minutos, 0); return list.length || day.minutos ? `<section class="rv-prop-day${used > day.minutos ? ' over' : ''}"><h3>${esc(dayName(day.data))} <small>${used} de ${day.minutos} min</small></h3>${list.length ? `<ul>${list.map(row => `<li class="${moved.has(row.id) ? 'moved' : ''}${row.manual ? ' manual' : ''}"><b>${esc(row.assunto)}</b> <small>${esc(row.materia)}${moved.has(row.id) ? ` · antes: ${esc(dayName(row.data))}` : ''}${row.manual ? ' · data sua' : ''}</small>${st.edit && !row.manual ? `<select class="qg-input" data-prop="${esc(row.id)}" aria-label="Dia de ${esc(row.assunto)}">${UI.options(days.map(d => [d.data, dayName(d.data)]), dayOf(row))}</select>` : ''}</li>`).join('')}</ul>` : '<p class="qg-muted">Livre.</p>'}</section>` : ''; }).join('');
+        node.querySelector('.king-modal-body').innerHTML = `<p class="qg-muted">${st.local ? 'A IA não respondeu agora; esta proposta foi feita pelo próprio site.' : 'Proposta da IA para as próximas 2 semanas.'} ${plural(st.changes.length, 'revisão muda', 'revisões mudam')} de dia. Nenhuma é apagada; as datas que você escolheu ficam onde estão.</p><div class="rv-prop">${html}</div>`;
+        node.querySelector('.king-modal-footer').innerHTML = `<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn light" data-prop-do="edit" aria-pressed="${st.edit}">${B.ph('pencil-simple')} Ajustar</button><button type="button" class="qg-btn" data-prop-do="apply">Aplicar</button>`;
+        B.hydrate(node);
+        if (node.dataset.wired) return;
+        node.dataset.wired = '1';
+        node.addEventListener('change', event => {
+            const id = event.target.dataset.prop;
+            if (!id) return;
+            const row = byIdOf(id), list = proposalState.changes.filter(change => String(change.id) !== id);
+            if (row && event.target.value !== row.data) list.push({ id: row.id, from: row.data, to: event.target.value });
+            proposalState.changes = list; drawProposal(node);
+        });
+        node.addEventListener('click', event => {
+            const action = event.target.closest('[data-prop-do]')?.dataset.propDo;
+            if (action === 'edit') { proposalState.edit = !proposalState.edit; drawProposal(node); }
+            if (action === 'apply') {
+                const changes = proposalState.changes.map(change => ({ id: Number(change.id), from: change.from, to: change.to }));
+                node.close();
+                if (!changes.length && !Object.keys(proposalState.extra).length) return showToast('Nada mudou.');
+                applyMoves(changes, { message: `Proposta aplicada: ${plural(changes.length, 'revisão remarcada', 'revisões remarcadas')}.`, extraDays: proposalState.extra });
+            }
+        });
+    }
+    const byIdOf = id => proposalState?.input.revisoes.find(row => row.id === String(id));
     /* Conteúdos marcados: adiar ou tirar sem precisar abrir a sessão. */
     const marked = () => appData.revisoesItems.filter(item => revisaoEstaAtiva(item) && item.dataAlvo).map(item => { const subject = subjectOf(item); return { item, subject, topic: topicOf(item, subject), due: dueOf(item) }; }).sort((a, b) => a.due.localeCompare(b.due));
     const when = due => { const days = Core.daysBetween(today(), due); return days < 0 ? `${plural(-days, 'dia', 'dias')} de atraso` : days === 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`; };
     let allMarked = false;
     function planHtml() {
         const list = marked(), shown = allMarked ? list : list.slice(0, 6);
-        return list.length ? `<section class="rv-plan"><h2>Conteúdos marcados <span>${list.length}</span></h2>${shown.map(({ item, subject, topic, due }) => `<article ${color(subject)}>${picture({ subject, topic }, 36)}<span><b>${esc(item.assunto)}</b><small class="${due < today() ? 'late' : ''}">${esc(item.materia)} · ${when(due)}</small></span><button type="button" class="qg-round" data-rv-home="now" data-id="${item.id}" aria-label="Revisar ${esc(item.assunto)} agora" title="Revisar agora">${B.ph('play')}</button><button type="button" class="qg-round" data-rv-home="later" data-id="${item.id}" aria-label="Adiar ${esc(item.assunto)} 1 dia" title="Adiar 1 dia">${B.ph('clock')}</button><button type="button" class="qg-round" data-rv-home="out" data-id="${item.id}" aria-label="Tirar a revisão de ${esc(item.assunto)}" title="Tirar">${B.ph('trash')}</button></article>`).join('')}${list.length > 6 ? `<button type="button" class="qs-link" data-rv-home="all">${allMarked ? 'Mostrar menos' : `Ver os ${list.length}`}</button>` : ''}</section>` : '';
+        return list.length ? `<section class="rv-plan"><h2>Conteúdos marcados <span>${list.length}</span></h2>${shown.map(({ item, subject, topic, due }) => `<article ${color(subject)}>${picture({ subject, topic }, 36)}<span><b>${esc(item.assunto)}</b><small class="${due < today() ? 'late' : ''}">${esc(item.materia)} · ${when(due)}</small></span><button type="button" class="qg-round" data-rv-home="now" data-id="${item.id}" aria-label="Revisar ${esc(item.assunto)} agora" title="Revisar agora">${B.ph('play')}</button><button type="button" class="qg-round${item.dataManual ? ' rv-manual' : ''}" data-rv-home="dates" data-id="${item.id}" aria-label="Datas de revisão de ${esc(item.assunto)}" title="Datas de revisão">${B.ph('calendar-blank')}</button><button type="button" class="qg-round" data-rv-home="later" data-id="${item.id}" aria-label="Adiar ${esc(item.assunto)} 1 dia" title="Adiar 1 dia">${B.ph('clock')}</button><button type="button" class="qg-round" data-rv-home="out" data-id="${item.id}" aria-label="Tirar a revisão de ${esc(item.assunto)}" title="Tirar">${B.ph('trash')}</button></article>`).join('')}${list.length > 6 ? `<button type="button" class="qs-link" data-rv-home="all">${allMarked ? 'Mostrar menos' : `Ver os ${list.length}`}</button>` : ''}</section>` : '';
     }
     function removeReview(id) {
         const item = appData.revisoesItems.find(entry => Number(entry.id) === Number(id));
@@ -436,10 +603,11 @@
         data.today.forEach(entry => { counts[entry.kind]++; });
         const late = data.today.filter(entry => entry.due < today()).length;
         const clean = backlog.alert && !(log().reviewBoost?.until >= today()), friday = Core.friday(today());
-        box.innerHTML = `<div class="rv-hero">${data.today.length ? `<div class="rv-stack">${data.today.slice(0, 4).map(entry => `<span ${color(entry.subject)}>${picture(entry, 46)}</span>`).join('')}</div><h1>${plural(data.today.length, 'cartão', 'cartões')}, cerca de ${data.minutes} min</h1><div class="qg-row rv-kinds">${[['review', 'brain', 'conteúdo', 'conteúdos'], ['error', 'arrow-counter-clockwise', 'erro', 'erros'], ['card', 'cards', 'flashcard', 'flashcards']].filter(([kind]) => counts[kind]).map(([kind, icon, one, many]) => `<span class="qg-pill">${B.ph(icon)} ${plural(counts[kind], one, many)}</span>`).join('')}${late ? `<span class="qg-pill bad">${plural(late, 'atrasado', 'atrasados')}</span>${data.overflow.length ? `<span class="qg-pill">${plural(data.overflow.length, 'fica', 'ficam')} para amanhã</span>` : ''}` : ''}</div><button type="button" class="qg-btn qs-go" data-rv-home="start">${B.ph('play')} Começar sessão</button>` : `<span class="rv-ok">${B.ph('check-circle')}</span><h1>${data.overflow.length ? 'Limite de hoje cumprido' : data.done.count ? 'Sessão de hoje feita' : 'Nada para revisar hoje'}</h1>${data.overflow.length ? `<p class="qg-muted">${plural(data.overflow.length, 'item fica', 'itens ficam')} para amanhã.</p><button type="button" class="qg-btn light" data-rv-home="more">Fazer mais ${data.budget} min</button>` : ''}`}</div>
+        const off = data.agenda && !data.budget && !data.today.length;
+        box.innerHTML = `${data.agenda ? `<section class="rv-top">${weekHtml(data)}</section>` : ''}<div class="rv-hero">${off ? `<span class="rv-ok">${B.ph('calendar-blank')}</span><h1>Hoje não é dia de revisão</h1><p class="qg-muted">${data.next ? `Próxima: ${dayName(data.next)}.` : 'Marque pelo menos um dia na agenda.'}</p>` : data.today.length ? `<div class="rv-stack">${data.today.slice(0, 4).map(entry => `<span ${color(entry.subject)}>${picture(entry, 46)}</span>`).join('')}</div><h1>${plural(data.today.length, 'cartão', 'cartões')}, cerca de ${data.minutes} min</h1><div class="qg-row rv-kinds">${[['review', 'brain', 'conteúdo', 'conteúdos'], ['error', 'arrow-counter-clockwise', 'erro', 'erros'], ['card', 'cards', 'flashcard', 'flashcards']].filter(([kind]) => counts[kind]).map(([kind, icon, one, many]) => `<span class="qg-pill">${B.ph(icon)} ${plural(counts[kind], one, many)}</span>`).join('')}${late ? `<span class="qg-pill bad">${plural(late, 'atrasado', 'atrasados')}</span>${data.overflow.length ? `<span class="qg-pill">${plural(data.overflow.length, 'fica', 'ficam')} para amanhã</span>` : ''}` : ''}</div><button type="button" class="qg-btn qs-go" data-rv-home="start">${B.ph('play')} Começar sessão</button>` : `<span class="rv-ok">${B.ph('check-circle')}</span><h1>${data.overflow.length ? 'Limite de hoje cumprido' : data.done.count ? 'Sessão de hoje feita' : 'Nada para revisar hoje'}</h1>${data.overflow.length ? `<p class="qg-muted">${plural(data.overflow.length, 'item fica', 'itens ficam')} para amanhã.</p><button type="button" class="qg-btn light" data-rv-home="more">Fazer mais ${data.budget} min</button>` : ''}`}</div>
             ${data.done.count ? `<p class="rv-done qg-muted">Hoje você já revisou ${plural(data.done.count, ...WORDS)}.</p>` : ''}
             ${clean ? `<section class="qs-resume"><div class="qg-sp"><b>As revisões acumularam por 3 dias</b><br><small>Sessão de limpeza: ${friday === today() ? 'hoje à tarde' : 'sexta à tarde'}, cerca de ${data.overdueMinutes} min.</small></div>${friday === today() ? '<button type="button" class="qg-btn" data-rv-home="clean">Começar limpeza</button>' : '<button type="button" class="qg-btn light" data-rv-home="schedule">Marcar na agenda</button>'}</section>` : ''}
-            <div class="rv-cols"><div>${forecastHtml(data)}<div class="qg-row"><label class="rv-limit">Limite por dia <select class="qg-input" data-rv-limit>${UI.options([10, 15, 20, 25, 30, 40, 60].map(n => [n, `${n} min`]), Core.limit(log().reviewMinutes))}</select></label><button type="button" class="qs-link" data-rv-home="add">${B.ph('plus')} Revisar um conteúdo depois</button></div></div>${planHtml()}</div>`;
+            <div class="rv-cols"><div>${data.agenda ? '' : forecastHtml(data)}<div class="qg-row">${data.agenda ? '' : `<label class="rv-limit">Limite por dia <select class="qg-input" data-rv-limit>${UI.options([10, 15, 20, 25, 30, 40, 60].map(n => [n, `${n} min`]), Core.limit(log().reviewMinutes))}</select></label>`}<button type="button" class="qs-link" data-rv-home="agenda">${B.ph('calendar-blank')} ${data.agenda ? 'Dias de revisão' : 'Escolher os dias de revisão'}</button><button type="button" class="qs-link" data-rv-home="add">${B.ph('plus')} Revisar um conteúdo depois</button></div></div>${planHtml()}</div>`;
         B.hydrate(box);
     }
     function cleanEvent() {
@@ -461,6 +629,10 @@
         if (action === 'more') start({ list: Core.build(entries(), { today: today(), budget: budget() }).today, title: 'Mais revisões' });
         if (action === 'schedule') cleanEvent();
         if (action === 'add') abrirModalRevisao();
+        if (action === 'agenda') openAgenda();
+        if (action === 'dates') openDates(id);
+        if (action === 'spread') spread();
+        if (action === 'organize') organize();
     });
     box.addEventListener('change', event => { if (event.target.matches('[data-rv-limit]')) { log().reviewMinutes = Core.limit(event.target.value); saveAppData(); render(); } });
 
@@ -537,6 +709,6 @@
     function refresh() { render(); renderMap(); window.KingErros?.render(); window.KingMaterias?.render(); window.KingHoje?.render?.(); atualizarIndicadoresNavegacao(); }
     window.addEventListener('king-master-section', event => { if (event.detail === 'revisoes') render(); if (event.detail === 'mapa-memoria') renderMap(); });
     window.addEventListener('king-master-data-changed', () => { if (!run) { render(); renderMap(); } });
-    window.KingRevisoes = { dueOf, render, renderMap, view, rate, rateTopic, start, startError, mini, strength, mapRows };
+    window.KingRevisoes = { applyMoves, saveAgenda, openAgenda, openDates, toggleDate, spread, organize, dueOf, render, renderMap, view, rate, rateTopic, start, startError, mini, strength, mapRows };
     render(); renderMap();
 })();

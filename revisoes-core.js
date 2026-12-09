@@ -70,5 +70,80 @@
     const locked = (item, due, today) => Boolean(lastGrade(item) && due && due > today);
     /* Questões do banco: a nota sai do acerto. */
     const gradeOf = (right, total) => !total || right <= 0 ? 'esqueci' : right >= total ? 'facil' : 'esforco';
-    return { FIRST_INTERVAL, FORGOT_INTERVAL, LADDER, LEGACY_FIRST, LEGACY_BEFORE, FLASH_MINUTES, UNDO_MS, legacy, lastGrade, locked, gradeOf, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, mix, build, forecast, backlog, friday };
+    /* ---------- agenda de revisão: dias da semana e minutos de cada um ---------- */
+    // 0 = domingo … 6 = sábado. Dia com 0 min: não tem revisão.
+    const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    const weekday = iso => new Date(`${iso}T12:00:00`).getDay();
+    const dayMinutes = value => { const n = Math.round(Number(value)); return n > 0 ? Math.min(240, Math.max(5, n)) : 0; };
+    /* Sem agenda salva: todo dia com o limite de sempre (como antes). */
+    function agenda(raw, fallback) {
+        const base = limit(fallback), dias = raw && typeof raw === 'object' ? raw.dias : null;
+        return Array.from({ length: 7 }, (_, d) => dias && dias[d] !== undefined && dias[d] !== null && dias[d] !== '' ? dayMinutes(dias[d]) : base);
+    }
+    /* Minutos de um dia: a exceção daquele dia (proposta aceita) vale mais que a semana. */
+    function dayLimit(iso, week, extra = {}) {
+        if (extra && Object.prototype.hasOwnProperty.call(extra, iso)) return Math.max(0, Math.min(240, Math.round(Number(extra[iso]) || 0)));
+        return week[weekday(iso)] || 0;
+    }
+    /* Próximo dia com revisão a partir de "iso" (ele mesmo conta se inclusive). Até 4 semanas; sem nenhum dia marcado, null. */
+    function nextDay(iso, week, extra = {}, inclusive = true) {
+        for (let i = inclusive ? 0 : 1; i <= 28; i++) { const date = addDays(iso, i); if (dayLimit(date, week, extra) > 0) return date; }
+        return null;
+    }
+    /* Onde cada revisão cai de verdade: nunca antes de hoje, nunca num dia sem revisão.
+       Com "fit", respeita os minutos de cada dia: o que não couber vai para o próximo dia marcado.
+       Datas escolhidas à mão (manual) ficam onde estão e ocupam o dia primeiro. */
+    function place(entries, { today, week, extra = {}, spent = 0, fit = true } = {}) {
+        const dates = new Map(), load = {}, add = (date, entry) => { dates.set(entry.key, date); load[date] = (load[date] || 0) + minutes([entry]); };
+        const used = date => (load[date] || 0) + (date === today ? Math.max(0, spent) : 0);
+        for (const entry of entries) if (entry.manual && entry.due) add(entry.due < today ? today : entry.due, entry);
+        // Conteúdos primeiro, depois erros, depois flashcards (que se ajeitam sozinhos).
+        const rank = entry => entry.kind === 'review' ? 0 : entry.kind === 'error' ? 1 : 2;
+        for (const entry of order(entries.filter(entry => !entry.manual && entry.due)).sort((a, b) => rank(a) - rank(b))) {
+            const start = entry.due < today ? today : entry.due;
+            let date = nextDay(start, week, extra, true);
+            if (!date) { add(start, entry); continue; }
+            if (fit) for (let guard = 0; guard < 120; guard++) {
+                const cap = dayLimit(date, week, extra), empty = used(date) === 0 || (date === today && !load[date] && used(date) < cap);
+                if (used(date) + minutes([entry]) <= cap || empty) break;
+                const after = nextDay(date, week, extra, false);
+                if (!after) break;
+                date = after;
+            }
+            add(date, entry);
+        }
+        return { dates, load };
+    }
+    /* Próximos dias como vão ficar (o excesso já empurrado). Com fit:false, como estão marcados. */
+    function week7(entries, { today, week, extra = {}, spent = 0, days = 7, fit = true } = {}) {
+        const { dates, load } = place(entries, { today, week, extra, spent, fit }), all = [...dates.values()];
+        return Array.from({ length: days }, (_, i) => {
+            const date = addDays(today, i), cap = dayLimit(date, week, extra), total = load[date] || 0;
+            return { date, minutes: total, limit: cap, off: cap === 0, over: cap > 0 && total > cap, count: all.filter(value => value === date).length };
+        });
+    }
+    /* "Redistribuir": novas datas só das revisões automáticas, cabendo nos minutos de cada dia. Nada é apagado. */
+    function redistribute(entries, options) {
+        const { dates } = place(entries, { ...options, fit: true });
+        return entries.filter(entry => entry.kind === 'review' && !entry.manual && entry.due && dates.get(entry.key) && dates.get(entry.key) !== (entry.due < options.today ? options.today : entry.due)).map(entry => ({ id: entry.id, from: entry.due, to: dates.get(entry.key) }));
+    }
+    /* Proposta da IA para as próximas 2 semanas: só remarca, nunca apaga; datas à mão não mudam.
+       raw = { dias: [{ data, minutos, ids: [...] }] }. Devolve as mudanças válidas e os minutos de cada dia. */
+    function proposal(raw, items, { today, days = 14 } = {}) {
+        const last = addDays(today, days - 1), byId = new Map(items.map(item => [String(item.id), item])), changes = [], extra = {}, seen = new Set();
+        for (const day of Array.isArray(raw?.dias) ? raw.dias : []) {
+            const date = String(day?.data || '');
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today || date > last) continue;
+            if (day.minutos !== undefined && day.minutos !== null) extra[date] = Math.max(0, Math.min(240, Math.round(Number(day.minutos) || 0)));
+            if (extra[date] === 0) continue; // dia sem revisão não recebe assunto
+            for (const id of Array.isArray(day.ids) ? day.ids : []) {
+                const item = byId.get(String(id));
+                if (!item || item.manual || seen.has(String(id))) continue;
+                seen.add(String(id));
+                if (item.due !== date) changes.push({ id: item.id, from: item.due, to: date });
+            }
+        }
+        return { changes, extra };
+    }
+    return { FIRST_INTERVAL, FORGOT_INTERVAL, LADDER, LEGACY_FIRST, LEGACY_BEFORE, FLASH_MINUTES, UNDO_MS, legacy, lastGrade, locked, gradeOf, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, mix, build, forecast, backlog, friday, WEEKDAYS, weekday, agenda, dayLimit, nextDay, place, week7, redistribute, proposal };
 });

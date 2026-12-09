@@ -36,6 +36,32 @@
             ${times.length ? `<h3>Tempo por questão</h3><div class="dp-rows dp-times" style="--goal:${TARGET / maxTime * 100}%">${times.map(t => `<div class="dp-row" data-tip="${esc(t.name)}|Média de ${Q.clock(t.average)} por questão. Meta: ${Q.clock(TARGET)}." ${color(t.name)}>${B.icon(t.name, 30)}<span class="dp-name">${esc(t.name)}</span><span class="dp-track"><i class="${Q.level(t.average)}" style="width:${t.average / maxTime * 100}%"></i></span><b>${Q.clock(t.average)}</b></div>`).join('')}</div><p class="qg-muted qg-sm">Linha: meta de 3 minutos.</p>` : ''}
             ${topics.length ? `<h3>Por conteúdo</h3><div class="dp-rows">${topics.map(x => `<div class="dp-row" data-tip="${esc(x.name)}|${esc(x.subject)}: ${x.hits} certas de ${x.questions} (${x.pct}%)" ${color(x.subject)}>${B.icon(x.subject, 26)}<span class="dp-name">${esc(x.name)}</span><span class="dp-track"><i style="width:${x.pct}%"></i></span><b>${x.pct}%</b><small>${x.hits} de ${x.questions}</small></div>`).join('')}</div>${s.topics.length > 5 ? `<button type="button" class="qs-link" data-dp="topics">${state.allTopics ? 'Mostrar menos' : `Ver os ${s.topics.length}`}</button>` : ''}` : ''}</section>`;
     }
+    /* ---------- metas do Flexível: análise da semana e do mês ---------- */
+    const F = () => window.KingFlexCore, CC = () => window.KingCronogramaCore;
+    const flexReady = () => F() && CC() && appData.studySchedule?.flex && Object.keys(appData.studySchedule.flex.metas || {}).length;
+    const studiedOf = key => F().studiedFromHistory(appData.historyItems || [], appData.cycleItems || [], key, item => dataHistoricoISO(item));
+    const nameOfId = id => appData.cycleItems.find(x => String(x.id) === String(id))?.subject || 'Matéria apagada';
+    const mins = m => hm(Math.round(m) * 60);
+    function metaRows(a) {
+        return `<div class="dp-rows dp-metas">${a.linhas.filter(l => l.meta).map(l => { const name = nameOfId(l.id), pct = l.meta ? Math.min(100, l.feito / l.meta * 100) : 100; return `<div class="dp-row${l.bateu ? ' ok' : ''}" data-tip="${esc(name)}|${mins(l.feito)} de ${l.meta ? mins(l.meta) : 'sem meta'}${l.reposicao ? `, com ${mins(l.reposicao)} de reposição` : ''}" ${color(name)}>${B.icon(name, 26)}<span class="dp-name">${esc(name)}</span><div class="dp-track"><i style="width:${pct}%"></i></div><b>${mins(l.feito)} / ${l.meta ? mins(l.meta) : '–'}</b><small class="dp-meta-tag">${l.bateu ? (l.acima ? `acima da meta (+${mins(l.acima)})` : 'meta batida') : l.meta ? `faltam ${mins(l.falta)}` : 'sem meta'}${l.repoeProxima ? ` · repõe ${mins(l.repoeProxima)}` : ''}${l.perdoado ? ` · ${mins(l.perdoado)} perdoado` : ''}</small></div>`; }).join('')}</div>`;
+    }
+    function metasHtml(today) {
+        if (!flexReady() || state.period === 'tudo') return '';
+        if (state.period === 'semana') {
+            const key = CC().monday(today), a = F().analiseSemana(appData.studySchedule, key, studiedOf(key)), pend = Object.entries(appData.studySchedule.flex.reposicao?.[key] || {});
+            if (!a.linhas.length) return '';
+            return `<section class="dp-q"><p class="qg-kick">Bati as metas da semana?</p><h2>${a.linhas.filter(l => l.bateu).length} de ${a.linhas.filter(l => l.meta).length} matérias com a meta batida (${mins(a.feitoMetas)} de ${mins(a.meta)}).</h2>${metaRows(a)}
+                <div class="dp-facts">${a.mais ? `<span>Mais estudada: <b>${esc(nameOfId(a.mais.id))}</b></span>` : ''}${a.menos && a.menos.id !== a.mais?.id ? `<span>Menos estudada: <b>${esc(nameOfId(a.menos.id))}</b></span>` : ''}${a.linhas.some(l => !l.meta) ? `<span>Sem meta: ${a.linhas.filter(l => !l.meta).map(l => `<b>${esc(nameOfId(l.id))}</b> ${mins(l.feito)}`).join(", ")}</span>` : ""}${pend.length ? `<span>Reposição desta semana: ${pend.map(([id, m]) => `<b>${esc(nameOfId(id))}</b> ${mins(m)}`).join(', ')}</span>` : ''}</div></section>`;
+        }
+        const assuntos = appData.cycleItems.reduce((n, s) => n + (s.topicos || []).reduce((k, t) => k + window.KingChecklistCore.items(t).filter(i => i.feito && i.feitoEm && dataLocalISO(new Date(i.feitoEm)).slice(0, 7) === today.slice(0, 7)).length, 0), 0);
+        const m = F().analiseMes(appData.studySchedule, { mes: today.slice(0, 7), studiedOf, assuntos, nomes: Object.fromEntries(appData.cycleItems.map(s => [s.id, s.subject])), today });
+        if (!m.semanas.length) return '';
+        const short = key => new Date(`${key}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        return `<section class="dp-q"><p class="qg-kick">Como foi o mês?</p><h2>${mins(m.minutos)} de estudo e ${m.assuntos} ${m.assuntos === 1 ? 'assunto concluído' : 'assuntos concluídos'}.</h2>
+            <ul class="dp-resumo">${m.resumo.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+            <h3>Semanas lado a lado</h3><div class="dp-semanas">${m.semanas.map(w => `<div><b>${short(w.weekKey)}</b><span class="qg-bar"><i style="width:${w.meta ? Math.min(100, w.feitoMetas / w.meta * 100) : 0}%"></i></span><small>${mins(w.feitoMetas)} de ${mins(w.meta)} da meta</small><small>${w.linhas.filter(l => l.bateu).length}/${w.linhas.filter(l => l.meta).length} metas</small></div>`).join('')}</div>
+            <h3>Semanas com a meta batida</h3><div class="dp-rows">${m.materias.map(r => { const name = nameOfId(r.id); return `<div class="dp-row" data-tip="${esc(name)}|Meta batida em ${r.batidas} de ${r.semanas} semanas" ${color(name)}>${B.icon(name, 26)}<span class="dp-name">${esc(name)}</span><div class="dp-track"><i style="width:${r.pct}%"></i></div><b>${r.pct}%</b></div>`; }).join('')}</div></section>`;
+    }
     const subjectOfDisc = disc => disc && appData.cycleItems.find(subject => window.KingQuestoesBanco.discDaMateria(subject).includes(disc))?.subject;
     function weakRows() {
         const rows = [];
@@ -51,7 +77,7 @@
     function render() {
         if (!document.getElementById('historico').classList.contains('active')) return;
         const all = entries(), today = dataLocalISO(), first = all.reduce((min, e) => e.date < min ? e.date : min, today), r = Core.range(state.period, today, first);
-        const html = `<div class="qg-row dp-top"><h1 class="qg-sp">Desempenho</h1><div class="qs-seg" role="group" aria-label="Período">${Object.entries(Core.PERIODS).map(([id, label]) => `<button type="button" data-dp="period" data-id="${id}" aria-pressed="${id === state.period}">${label}</button>`).join('')}</div></div>${studiedHtml(all, r)}${rightHtml(all, r)}${weakHtml(r)}`;
+        const html = `<div class="qg-row dp-top"><h1 class="qg-sp">Desempenho</h1><div class="qs-seg" role="group" aria-label="Período">${Object.entries(Core.PERIODS).map(([id, label]) => `<button type="button" data-dp="period" data-id="${id}" aria-pressed="${id === state.period}">${label}</button>`).join('')}</div></div>${studiedHtml(all, r)}${metasHtml(today)}${rightHtml(all, r)}${weakHtml(r)}`;
         if (html === state.signature) return;
         state.signature = html; box.innerHTML = html; B.hydrate(box);
     }

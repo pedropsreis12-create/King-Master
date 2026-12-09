@@ -441,3 +441,6 @@
 .ax-prev em { color: var(--text-muted); font-size: .8rem; font-style: normal; }
 #crAnexar .king-modal-footer { flex-wrap: wrap; }
 @media (max-width: 560px) { #crAnexar .king-modal-footer .qg-btn { flex: 1 1 calc(50% - 8px); justify-content: center; } }
+.fx-day > header { position: relative; }
+.fx-clear { position: absolute; top: 0; right: 0; min-width: 32px; min-height: 32px; display: grid; place-items: center; color: var(--text-muted); }
+.fx-clear:hover { color: var(--bad, #c0392b); }

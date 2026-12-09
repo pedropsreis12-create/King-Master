@@ -115,7 +115,7 @@
         return `<span class="fx-anexo">${(item.conteudos || []).map(c => `<span class="fx-chip">${esc(topicName(subject, c.topicId))} · ${plural(c.assuntos.length)}</span>`).join('')}${m ? `<span class="fx-chip mat" title="${esc(`${F.MATERIAIS[m.tipo]}${m.titulo ? `: ${m.titulo}` : ''}${m.pagina ? `, p. ${m.pagina}` : ''}`)}" aria-label="${esc(F.MATERIAIS[m.tipo])}">${B.ph(MAT_ICON[m.tipo])}</span>` : ''}${item.nota ? `<span class="fx-chip mat" title="${esc(item.nota)}" aria-label="Tem nota">${B.ph('note-pencil')}</span>` : ''}</span>`;
     }
     const studiedWeek = (key = state.week) => F.studiedFromHistory(appData.historyItems || [], appData.cycleItems || [], key, item => dataHistoricoISO(item));
-    const flexProgress = () => F.progress(flexWeek(), studiedWeek(), { today: today(), metas: S().flex.metas });
+    const flexProgress = () => F.progress(flexWeek(), studiedWeek(), { today: today(), metas: F.metasDaSemana(S(), state.week) });
     function cardHtml(item, day, p) {
         const info = p.itens[item.id] || { feito: 0, falta: item.duration, estado: 'pendente' };
         if (F.isAtividade(item)) {
@@ -125,7 +125,7 @@
                 <button type="button" class="fx-check" data-fx="toggle" aria-pressed="${done}" aria-label="${done ? 'Desmarcar' : 'Concluir'}">${B.ph('check')}</button></li>`;
         }
         const subject = subjectOf(item.subjectId), pct = Math.min(100, info.feito / item.duration * 100);
-        const text = info.estado === 'feito' ? 'Feito' : info.estado === 'faltou' ? `Faltou ${hm(info.falta)}` : info.feito ? `Faltam ${hm(info.falta)}` : '';
+        const text = info.estado === 'feito' ? 'Feito' : info.estado === 'faltou' ? `${hm(info.falta)} não feito, volta como sugestão` : info.feito ? `Faltam ${hm(info.falta)}` : '';
         return `<li class="fx-card${info.estado === 'feito' ? ' ok' : ''}${info.estado === 'faltou' ? ' late' : ''}" data-id="${esc(item.id)}" data-day="${day}" ${color(subject)} tabindex="0" role="button" aria-label="${esc(`${subject?.subject || 'Matéria'}, ${hm(item.duration)}${text ? `, ${text}` : ''}${item.conteudos?.length ? `, ${item.conteudos.map(c => topicName(subject, c.topicId)).join(', ')}` : ''}`)}">
             <span class="fx-ico">${subject ? B.icon(subject.subject, 34) : B.picture('books', 34)}</span>
             <span class="fx-txt"><b>${esc(subject?.subject || 'Matéria apagada')}</b><small>${hm(item.duration)}${text ? ` · ${text}` : ''}${item.vemDe ? ` · veio de ${esc(DAY_SHORT[C.dayOf(item.vemDe) - 1].toLowerCase())}` : ''}</small>${anexoHtml(item)}<span class="qg-bar"><i style="width:${pct}%"></i></span></span>
@@ -135,17 +135,17 @@
         const date = C.dateOf(state.week, d), list = w.days[d], study = list.filter(x => !F.isAtividade(x)).reduce((n, x) => n + x.duration, 0);
         // Estudou além do planejado nesse dia: uma linha só, com o total e as matérias.
         const more = Object.entries(p.extras[d] || {}), extra = more.length ? `<li class="fx-extra" title="${esc(more.map(([id, min]) => `${subjectOf(id)?.subject || 'outra matéria'}: ${hm(min)}`).join(', '))}">${B.ph('plus')}<span>${hm(more.reduce((n, [, min]) => n + min, 0))} a mais (${esc(more.map(([id]) => subjectOf(id)?.subject || 'outra').join(', '))})</span></li>` : '';
-        return `<section class="fx-day${date === today() ? ' now' : ''}${d === 7 ? ' sun' : ''}" data-day="${d}"><header><span>${DAY_SHORT[d - 1]} <b>${Number(date.slice(8))}</b></span><small>${study ? `${hm(study)} de estudo` : d === 7 ? 'Livre' : 'Sem estudo'}</small></header>
+        return `<section class="fx-day${date === today() ? ' now' : ''}${d === 7 ? ' sun' : ''}" data-day="${d}"><header><span>${DAY_SHORT[d - 1]} <b>${Number(date.slice(8))}</b></span><small>${study ? `${hm(study)} de estudo` : (w.limpos || []).map(Number).includes(d) ? 'Dia limpo' : d === 7 ? 'Livre' : 'Sem estudo'}</small>${study && date >= today() ? `<button type="button" class="qs-link fx-clear" data-cr="clear" data-day="${d}" aria-label="Limpar ${esc(DAY_SHORT[d - 1])}" title="Limpar dia">${B.ph('trash')}</button>` : ''}</header>
             <ol class="fx-list" data-day="${d}">${list.map(item => cardHtml(item, d, p)).join('')}${extra}</ol>
             ${past() ? '' : `<button type="button" class="fx-add" data-cr="new" data-day="${d}">${B.ph('plus')} Adicionar</button>`}</section>`;
     }
     function flexSideHtml(p) {
-        const metas = S().flex.metas, subjects = (appData.cycleItems || []).filter(s => metas[s.id] || p.semana[s.id]);
+        const metas = F.metasDaSemana(S(), state.week), repo = S().flex.reposicao?.[state.week] || {}, subjects = (appData.cycleItems || []).filter(s => metas[s.id] || p.semana[s.id]);
         const goal = Object.values(metas).reduce((a, b) => a + b, 0), done = Object.values(p.semana).reduce((a, b) => a + b, 0);
         return `<aside class="cr-side"><header><h2>Metas da semana</h2><p class="qg-muted">${hm(done)} de ${hm(goal)}</p></header>
             <div class="cr-metas">${subjects.map(s => {
                 const g = metas[s.id] || 0, f = Math.round(p.semana[s.id] || 0), pct = g ? Math.min(100, f / g * 100) : 100;
-                return `<button type="button" class="cr-meta${g && f >= g ? ' full' : ''}" data-cr="metas" ${color(s)}>${B.icon(s.subject, 26)}<span class="qg-sp"><span class="cr-mrow"><b>${esc(s.subject)}</b><small>${hm(f)} de ${g ? hm(g) : '—'} esta semana</small></span><span class="qg-bar"><i style="width:${pct}%"></i></span></span></button>`;
+                return `<button type="button" class="cr-meta${g && f >= g ? ' full' : ''}" data-cr="metas" ${color(s)}>${B.icon(s.subject, 26)}<span class="qg-sp"><span class="cr-mrow"><b>${esc(s.subject)}</b><small>${hm(f)} de ${g ? hm(g) : '—'} esta semana${repo[s.id] ? ` · inclui ${hm(repo[s.id])} de reposição` : ''}${g && f > g ? ' · acima da meta' : ''}</small></span><span class="qg-bar"><i style="width:${pct}%"></i></span></span></button>`;
             }).join('') || '<p class="qg-muted">Nenhuma meta ainda.</p>'}</div>
             <button type="button" class="qg-btn light" data-cr="metas">${B.ph('target')} Editar metas</button></aside>`;
     }
@@ -175,6 +175,20 @@
         mostrarDesfazer(`${typeof message === 'function' ? message(r) : message}${extra}`, () => { appData.studySchedule = JSON.parse(before); saveAppData(); render(); refreshOthers(); });
     }
     const refreshOthers = () => { window.KingHoje?.render?.(); };
+    /* Limpar dia: tira todos os blocos de estudo do dia; o tempo volta para o saldo da semana. Com confirmação e Desfazer. */
+    function clearDay(day) {
+        const date = C.dateOf(state.week, day);
+        const node = UI.modal('crClear', `Limpar ${DAY_SHORT[day - 1].toLowerCase()}?`, '<p>Todos os blocos de estudo desse dia saem. O tempo deles volta para a meta da semana e vai para os outros dias. Nada do que você já estudou é apagado.</p>', '<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn" data-clear-ok>Limpar dia</button>');
+        node.querySelector('[data-clear-ok]').addEventListener('click', () => {
+            const before = JSON.stringify({ sched: appData.studySchedule, plans: appData.dayPlans || [] });
+            const r = F.limparDia(S(), { weekKey: state.week, day, today: today(), studied: studiedWeek(), ctx: ctx() });
+            node.close();
+            if (!r.ok) return showToast(r.message, true);
+            appData.dayPlans = (appData.dayPlans || []).filter(plan => plan.id !== date);
+            saveAppData(); render(); refreshOthers();
+            mostrarDesfazer(`Dia limpo: ${hm(r.minutos)} voltaram para a semana.`, () => { const old = JSON.parse(before); appData.studySchedule = old.sched; appData.dayPlans = old.plans; saveAppData(); render(); refreshOthers(); });
+        });
+    }
 
     /* ---------- editar ---------- */
     function openEdit(id, preset = {}) {
@@ -557,6 +571,7 @@
         const action = button.dataset.cr;
         if (action === 'prev' || action === 'next') { state.week = C.addDays(state.week, action === 'prev' ? -7 : 7); render(); }
         if (action === 'today') goCurrentWeek();
+        if (action === 'clear') clearDay(Number(button.dataset.day));
         if (action === 'day') { state.day = Number(button.dataset.day); render(); }
         if (action === 'new') { if (flexMode()) openFlexEdit(null, Number(button.dataset.day) || state.day); else openEdit(null); }
         if (action === 'more') openMore();

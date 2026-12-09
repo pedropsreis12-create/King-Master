@@ -2147,7 +2147,7 @@ function renderizarHistorico() {
         grupos[chave].total += Number(item.tempoSegundos) || 0;
     });
     const { icon, ph, hydrate } = window.KingBase;
-    const corDe = sessao => { const materia = appData.cycleItems.find(item => String(item.id) === String(sessao.subjectId || '')) || appData.cycleItems.find(item => normalizarRevisaoTexto(item.subject) === normalizarRevisaoTexto(sessao.materia)); return materia ? window.KingMaterias.color(materia) : 'data-subject-color="outra"'; };
+    const corDe = sessao => { const materia = appData.cycleItems.find(item => String(item.id) === String(sessao.subjectId || '')) || appData.cycleItems.find(item => normalizarRevisaoTexto(item.subject) === normalizarRevisaoTexto(sessao.materia)); return materia && window.KingMaterias ? window.KingMaterias.color(materia) : 'data-subject-color="outra"'; };
     cont.innerHTML = Object.entries(grupos).map(([chave, grupo]) => {
         const data = dataISOParaLocal(chave);
         const titulo = data ? data.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Sem data';

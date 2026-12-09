@@ -175,7 +175,7 @@ test('tela: botão de modo no topo, micro-animação só com transform/opacity e
     const js = ler('cronograma.js'), css = ler('cronograma.css');
     assert.match(js, /data-cr="mode"/);
     assert.match(js, /Distribuir pela semana/);
-    assert.match(js, /esta semana<\/small>/);
+    assert.match(js, /esta semana(<\/small>|\$\{repo\[s\.id\])/);
     assert.match(js, /Passar para outro dia/);
     const anim = css.match(/@keyframes atv-pop \{[^\n]+/)[0];
     assert.doesNotMatch(anim.replace(/transform|opacity|scale|rotate|\d|%|[{}():;.,\s-]|deg|keyframes|atv|pop|@/g, ''), /./, 'só transform');

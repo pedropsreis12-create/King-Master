@@ -160,13 +160,13 @@
         const from = weekKey === C.monday(today) ? C.dayOf(today) : weekKey < C.monday(today) ? 8 : 1;
         if (from > 7) return { ok: false, message: 'Semana passada: só para consulta.' };
         const resto = {};
-        for (const [id, min] of Object.entries(flex.metas)) {
+        for (const [id, min] of Object.entries(metasDaSemana(schedule, weekKey))) {
             let feito = 0;
             for (const d of days()) if (d < from) feito += Number(studied[d]?.[id]) || 0;
             if (min - feito > 0) resto[id] = min - feito;
         }
         const cap = {};
-        for (const d of days()) cap[d] = d < from ? 0 : Number((limites || flex.limites || LIMITES)[d]) || 0;
+        for (const d of days()) cap[d] = d < from || (w.limpos || []).map(Number).includes(d) ? 0 : Number((limites || flex.limites || LIMITES)[d]) || 0;
         // Bloco com conteúdo escolhido à mão fica onde está e desconta da meta e do dia.
         const ocupados = {};
         for (const d of days()) if (d >= from) w.days[d] = w.days[d].filter(x => {
@@ -403,6 +403,98 @@
         return { topicId: c.topicId, itemId: c.assuntos[0] || '' };
     }
 
+    /* ---------- meta semanal manda (Parte 3) ---------- */
+    const REPOSICAO_MAX = 0.3;
+    /* Meta da semana = meta normal + reposição da semana anterior (no máximo 30% da normal). */
+    function metasDaSemana(schedule, weekKey) {
+        const flex = ensure(schedule).flex, extra = flex.reposicao?.[weekKey] || {}, out = { ...flex.metas };
+        for (const [id, min] of Object.entries(extra)) if (out[id] !== undefined) out[id] = out[id] + (Number(min) || 0);
+        return out;
+    }
+    const somaSemana = studied => { const out = {}; for (const d of days()) for (const [id, min] of Object.entries(studied[d] || {})) out[id] = (out[id] || 0) + (Number(min) || 0); return out; };
+    /* O que não foi feito volta como sugestão em outro dia (de hoje em diante), enquanto a meta da matéria não for batida.
+       Nada vira pendência: só completa os dias que vêm com o que ainda falta. Dia limpo não recebe nada. */
+    function ressugerir(schedule, { weekKey, today = today0(), studied = {}, limites, ctx } = {}) {
+        const flex = ensure(schedule).flex, w = week(schedule, weekKey, today);
+        const from = weekKey === C.monday(today) ? C.dayOf(today) : weekKey < C.monday(today) ? 8 : 1;
+        if (from > 7) return { ok: false, added: [] };
+        const limpos = new Set((w.limpos || []).map(Number)), metas = metasDaSemana(schedule, weekKey), feito = {}, futuro = {}, cap = {}, ocupados = {};
+        for (const d of days()) for (const [id, min] of Object.entries(studied[d] || {})) if (d < from) feito[id] = (feito[id] || 0) + (Number(min) || 0);
+        for (const d of days()) {
+            const study = (w.days[d] || []).filter(x => !isAtividade(x));
+            cap[d] = d < from || limpos.has(d) ? 0 : Math.max(0, (Number((limites || flex.limites || LIMITES)[d]) || 0) - study.reduce((n, x) => n + x.duration, 0));
+            if (d >= from) for (const x of study) { futuro[x.subjectId] = (futuro[x.subjectId] || 0) + x.duration; (ocupados[d] ||= []).push(x.subjectId); }
+        }
+        const resto = {};
+        for (const [id, meta] of Object.entries(metas)) { const falta = Math.round(meta - (feito[id] || 0) - (futuro[id] || 0)); if (falta >= PASSO) resto[id] = falta; }
+        const { dias } = distribuir(resto, cap, ocupados), added = [];
+        for (const d of days()) for (const p of dias[d]) { const x = studyItem(p.subjectId, p.duration, { volta: true }); w.days[d].push(x); added.push(x); }
+        if (ctx && added.length) preencherLista(w, added, ctx);
+        return { ok: true, added };
+    }
+    /* Limpar dia: tira todos os blocos de estudo do dia; o tempo volta para o saldo da semana (vai para os outros dias). */
+    function limparDia(schedule, { weekKey, day, today = today0(), studied = {}, ctx } = {}) {
+        const w = week(schedule, weekKey, today), d = Math.min(7, Math.max(1, Number(day) || 0));
+        if (!d || C.dateOf(weekKey, d) < today) return { ok: false, message: 'Só dá para limpar hoje ou um dia que ainda vem.' };
+        const tirados = w.days[d].filter(x => !isAtividade(x));
+        if (!tirados.length) return { ok: false, message: 'Esse dia já está sem estudo.' };
+        w.days[d] = w.days[d].filter(isAtividade);
+        w.limpos = [...new Set([...(w.limpos || []), d])];
+        const r = ressugerir(schedule, { weekKey, today, studied, ctx });
+        return { ok: true, tirados, minutos: tirados.reduce((n, x) => n + x.duration, 0), espalhados: r.added || [] };
+    }
+    /* Fechar a semana: quem ficou abaixo da meta ganha reposição na próxima, até 30% da meta normal.
+       O que passar disso é perdoado (aparece só na análise). Acima da meta não dá crédito. */
+    function fecharSemana(schedule, { weekKey, studied = {}, em = Date.now() } = {}) {
+        const flex = ensure(schedule).flex;
+        flex.fechadas ||= {}; flex.reposicao ||= {};
+        if (flex.fechadas[weekKey]) return flex.fechadas[weekKey];
+        const metas = metasDaSemana(schedule, weekKey), feitoSemana = somaSemana(studied), materias = {}, proxima = C.addDays(weekKey, 7), repor = {};
+        for (const [id, meta] of Object.entries(metas)) {
+            const normal = Number(flex.metas[id]) || 0, feito = Math.round(feitoSemana[id] || 0), falta = Math.max(0, Math.round(meta - feito));
+            const reposicao = Math.min(falta, Math.round(normal * REPOSICAO_MAX / PASSO) * PASSO);
+            materias[id] = { meta, feito, falta, reposicao, perdoado: falta - reposicao, acima: Math.max(0, feito - meta), bateu: feito >= meta };
+            if (reposicao > 0) repor[id] = reposicao;
+        }
+        if (Object.keys(repor).length) flex.reposicao[proxima] = { ...(flex.reposicao[proxima] || {}), ...repor };
+        return (flex.fechadas[weekKey] = { em, materias });
+    }
+    /* Ao abrir uma semana nova: fecha a anterior (se ela foi montada no Flexível) e põe a reposição nos dias que vêm. */
+    function fecharPendentes(schedule, { today = today0(), studiedOf, ctx } = {}) {
+        const flex = ensure(schedule).flex, atual = C.monday(today), anterior = C.addDays(atual, -7);
+        if (!flex.weeks[anterior] || flex.fechadas?.[anterior] || !Object.keys(flex.metas).length) return null;
+        const fechada = fecharSemana(schedule, { weekKey: anterior, studied: studiedOf(anterior) });
+        if (flex.weeks[atual] && flex.reposicao?.[atual]) ressugerir(schedule, { weekKey: atual, today, studied: studiedOf(atual), ctx });
+        return { weekKey: anterior, ...fechada };
+    }
+    /* Análise de uma semana: meta × feito por matéria, reposição pendente, mais e menos estudadas. */
+    function analiseSemana(schedule, weekKey, studied = {}) {
+        const flex = ensure(schedule).flex, fechada = flex.fechadas?.[weekKey], metas = metasDaSemana(schedule, weekKey), soma = somaSemana(studied);
+        const ids = [...new Set([...Object.keys(metas), ...Object.keys(soma)])];
+        const linhas = ids.map(id => {
+            const f = fechada?.materias?.[id], meta = f ? f.meta : Number(metas[id]) || 0, feito = f ? f.feito : Math.round(soma[id] || 0);
+            return { id, meta, feito, falta: Math.max(0, meta - feito), acima: meta ? Math.max(0, feito - meta) : 0, bateu: meta > 0 && feito >= meta, reposicao: Number(flex.reposicao?.[weekKey]?.[id]) || 0, perdoado: f?.perdoado || 0, repoeProxima: f?.reposicao || 0 };
+        }).filter(l => l.meta || l.feito).sort((a, b) => b.feito - a.feito);
+        const comMeta = linhas.filter(l => l.meta);
+        return { weekKey, fechada: Boolean(fechada), linhas, mais: linhas[0] || null, menos: comMeta.length ? [...comMeta].sort((a, b) => a.feito / a.meta - b.feito / b.meta)[0] : null, total: linhas.reduce((n, l) => n + l.feito, 0), feitoMetas: comMeta.reduce((n, l) => n + Math.min(l.feito, l.meta), 0), meta: comMeta.reduce((n, l) => n + l.meta, 0) };
+    }
+    /* Análise do mês: semanas lado a lado, % de semanas com meta batida por matéria, horas, assuntos concluídos e 3 linhas. */
+    function analiseMes(schedule, { mes, studiedOf, assuntos = 0, nomes = {}, today = today0() } = {}) {
+        const primeiro = `${mes}-01`, [y, m] = mes.split('-').map(Number), ultimo = C.iso(new Date(y, m, 0, 12));
+        const semanas = [];
+        for (let k = C.monday(primeiro); k <= ultimo; k = C.addDays(k, 7)) if (k <= C.monday(today) && (ensure(schedule).flex.weeks[k] || ensure(schedule).flex.fechadas?.[k])) semanas.push(analiseSemana(schedule, k, studiedOf(k)));
+        const por = {};
+        for (const s of semanas) for (const l of s.linhas) if (l.meta) { const r = por[l.id] ||= { id: l.id, semanas: 0, batidas: 0, feito: 0, meta: 0 }; r.semanas++; r.feito += l.feito; r.meta += l.meta; if (l.bateu) r.batidas++; }
+        const materias = Object.values(por).map(r => ({ ...r, pct: Math.round(r.batidas / r.semanas * 100) })).sort((a, b) => b.pct - a.pct || b.feito - a.feito);
+        const minutos = semanas.reduce((n, s) => n + s.total, 0), nome = id => nomes[id] || 'uma matéria';
+        const bem = materias.find(r => r.pct >= 75), atras = [...materias].reverse().find(r => r.pct < 50);
+        const resumo = !semanas.length ? [] : [
+            bem ? `Foi bem: ${nome(bem.id)} bateu a meta em ${bem.batidas} de ${bem.semanas} semanas.` : `Foi bem: ${Math.round(minutos / 60)} h de estudo no mês${assuntos ? ` e ${assuntos} assuntos concluídos` : ''}.`,
+            atras ? `Ficou para trás: ${nome(atras.id)} (${atras.batidas} de ${atras.semanas} semanas com a meta batida).` : 'Ficou para trás: nenhuma matéria abaixo da metade das semanas.',
+            atras ? `Ajustar: reserve mais tempo para ${nome(atras.id)} ou baixe a meta dela para algo que caiba (${Math.round(atras.feito / atras.semanas)} min por semana é o que tem saído).` : bem ? `Ajustar: dá para subir um pouco a meta de ${nome(bem.id)}.` : 'Ajustar: mantenha as metas e veja de novo na semana que vem.'
+        ];
+        return { mes, semanas, materias, minutos, assuntos, resumo };
+    }
     /* ---------- leitura para outras telas ---------- */
     // Blocos do dia no formato do cronograma com horário (sem start), para a tela Hoje.
     function dayBlocks(schedule, date, studiedWeek = {}, today = today0()) {
@@ -414,5 +506,5 @@
 
     return { MODES, ATIVIDADES, GALERIA, buscarIcones, CORES, LIMITES, lista, atividade, isAtividade, criarAtividade, metasDoModelo, ensure, setMode, setMeta, distribuir,
         week, rebuild, add, edit, move, remove, progress, studiedFromHistory, carry, dayBlocks, plannedBySubject,
-        MATERIAIS, NOTA_MAX, limparAnexo, limparConteudos, limparMaterial, proximos, proximo, anexar, preencher, separar, foco, usadosNaSemana, quantos };
+        MATERIAIS, NOTA_MAX, limparAnexo, limparConteudos, limparMaterial, proximos, proximo, anexar, preencher, separar, foco, usadosNaSemana, quantos, REPOSICAO_MAX, metasDaSemana, ressugerir, limparDia, fecharSemana, fecharPendentes, analiseSemana, analiseMes };
 });

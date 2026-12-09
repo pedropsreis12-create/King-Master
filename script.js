@@ -892,7 +892,7 @@ function ajustarQuestoesDaSessao(sessao, sinal) {
     }));
 }
 
-function mostrarDesfazer(mensagem, desfazer) {
+function mostrarDesfazer(mensagem, desfazer, prazoMs = 8000) {
     document.getElementById('undoBar')?.remove();
     const barra = document.createElement('div');
     barra.id = 'undoBar';
@@ -903,7 +903,7 @@ function mostrarDesfazer(mensagem, desfazer) {
     const botao = document.createElement('button');
     botao.type = 'button';
     botao.textContent = 'Desfazer';
-    const prazo = setTimeout(() => barra.remove(), 8000);
+    const prazo = setTimeout(() => barra.remove(), prazoMs);
     botao.addEventListener('click', () => { clearTimeout(prazo); barra.remove(); desfazer(); });
     barra.append(texto, botao);
     document.body.append(barra);

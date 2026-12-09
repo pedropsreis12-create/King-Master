@@ -327,6 +327,26 @@
 
     /* ---------- texto para a IA (só o dos cadernos) ---------- */
     const semImagens = texto => String(texto || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/<[^>]+>/g, '');
+    /* Sessão do dia: as Perguntas de revisão e as Perguntas-chave do caderno viram as perguntas;
+       o resto do caderno (Anotações, Resumo...) é a resposta, que só aparece depois de tentar. */
+    function perguntasRevisao(texto) {
+        const grupos = { revisao: [], chave: [] }, resposta = [];
+        let tipo = null;
+        for (const linha of String(texto || '').split(/\r?\n/)) {
+            const citado = /^\s*>/.test(linha), dentro = citado ? linha.replace(/^\s*>\s?/, '') : linha;
+            const cabeca = citado && dentro.match(/^\[!(\w+)\]/);
+            if (cabeca) tipo = cabeca[1].toLowerCase(); else if (!citado) tipo = null;
+            if (tipo === 'revisao' || tipo === 'chave') {
+                if (cabeca) continue;
+                const pergunta = dentro.replace(/^\s*(?:[-*+]|\d+[.)])\s*/, '').trim();
+                if (pergunta.replace(/[?\s.]/g, '').length >= 3 && !grupos[tipo].includes(pergunta)) grupos[tipo].push(pergunta.slice(0, 300));
+            } else resposta.push(linha);
+        }
+        const md = resposta.join('\n').trim();
+        // Só os títulos dos blocos (o modelo vazio) não contam como resposta.
+        const semTitulos = md.replace(/^\s*>\s*\[!\w+\][^\n]*$/gm, '');
+        return { perguntas: [...grupos.revisao, ...grupos.chave].slice(0, 12), resposta: temTexto(semTitulos) ? md.slice(0, 8000) : '' };
+    }
     const temTexto = texto => semImagens(texto).replace(/[#>*_`|\-\s]/g, '').length >= 30;
     function fonteIa(partes, limite = 12000) {
         const usadas = [], vazias = [];
@@ -608,7 +628,7 @@
     return { STATUS, CORES, MAX_VERSOES, MAX_IMAGEM, key, slug, ensure, nota, chave, doAssunto, criar, salvar, versoes, restaurar, apagar, revisei,
         destaques, destacar, apagarDestaques, faixas, inicio, anotar, anotacao, urlImagem, inline, render, sumario, lerArquivo, paraMarkdown,
         temTexto, fonteIa, periodo, estudados, word, backup, tamanho, arvore, porChave, trecho, buscar, abriu, recentes,
-        FORMATO, DIAS_DESFAZER, apagarTudo, podeRecuperar, recuperarTudo, limparLixeira, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, semModelo, limparModelo, blocoHtml, papel,
+        FORMATO, DIAS_DESFAZER, perguntasRevisao, apagarTudo, podeRecuperar, recuperarTudo, limparLixeira, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, semModelo, limparModelo, blocoHtml, papel,
         LINK_CADERNO, ligacoesDe, citadoEm, chaveDaNota, visivelNaRevisao,
         CANETA, tracos, addTraco, apagarTraco, desfazerTraco, assinatura, blocoDoTraco, caminho, largura };
 });

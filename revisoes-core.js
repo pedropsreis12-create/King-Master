@@ -1,6 +1,12 @@
 /* Sessão do dia: minutos, montagem, previsão e intervalos. Sem tela. */
 (function (root, factory) { const api = factory(); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingRevisoesCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
-    const FIRST_INTERVAL = 7, FORGOT_INTERVAL = 3, MASTER_INTERVAL = 60, MAX_INTERVAL = 365, ANSWERS = ['esqueci', 'esforco', 'facil'];
+    // Assunto novo: 1 dia (revisão relâmpago), depois 3, depois 7; daí cresce com Com esforço e Fácil. Esqueci volta para 1 dia.
+    const FIRST_INTERVAL = 1, FORGOT_INTERVAL = 1, LADDER = [1, 3, 7], MIN_GROWN = 3, MASTER_INTERVAL = 60, MAX_INTERVAL = 365, ANSWERS = ['esqueci', 'esforco', 'facil'];
+    // Revisões criadas antes da mudança (dez/2026) continuam como estavam: a de 24h aparece em 7 dias.
+    const LEGACY_FIRST = 7, LEGACY_BEFORE = 1796776800000;
+    const legacy = item => { const made = Number(item?.criadoEm) || Number(item?.id) || 0; return made > 0 && made < LEGACY_BEFORE; };
+    // Primeira revisão (relâmpago): ~5 min.
+    const FLASH_MINUTES = 5;
     const MINUTES = { review: 6, error: 4, card: 1 };
     const limit = value => Math.max(5, Math.min(90, Math.round(Number(value) || 20)));
     // Meio dia arredonda para o par: 7 → 18 → 45 → 112.
@@ -12,8 +18,9 @@
         if (!ANSWERS.includes(answer)) throw new Error('Resposta de revisão inválida.');
         const current = Math.max(1, Number(interval) || FIRST_INTERVAL);
         if (answer === 'esqueci') return { interval: FORGOT_INTERVAL, mastered: false, weak: true };
+        if (current < LADDER.at(-1)) return { interval: LADDER.find(days => days > current), mastered: false, weak: false };
         const mastered = answer === 'facil' && current >= MASTER_INTERVAL && previous.at(-1) === 'facil';
-        return { interval: Math.min(MAX_INTERVAL, answer === 'facil' ? round(current * 2.5) : Math.max(FORGOT_INTERVAL, round(current * 1.2))), mastered, weak: false };
+        return { interval: Math.min(MAX_INTERVAL, answer === 'facil' ? round(current * 2.5) : Math.max(MIN_GROWN, round(current * 1.2))), mastered, weak: false };
     }
     /* Dia cheio: usa o vizinho mais vazio, nunca antes de amanhã. */
     function level(date, load, budget, today) {
@@ -53,5 +60,15 @@
         return { days: list, alert: [0, 1, 2].every(back => list.includes(addDays(today, -back))) };
     }
     const friday = today => { const day = new Date(`${today}T12:00:00`).getDay(); return addDays(today, (5 - day + 7) % 7); };
-    return { FIRST_INTERVAL, FORGOT_INTERVAL, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, mix, build, forecast, backlog, friday };
+    /* Nota dada fica gravada: dá para desfazer só nos primeiros segundos (clique errado). */
+    const UNDO_MS = 10000;
+    function lastGrade(item) {
+        const entry = [...(item?.historicoRevisoes || [])].reverse().find(row => ANSWERS.includes(row.acao));
+        return entry ? { answer: entry.acao, at: Number(entry.em) || 0, next: entry.proximo } : null;
+    }
+    /* Já tem nota e a próxima data ainda não chegou: a revisão abre só para ler. */
+    const locked = (item, due, today) => Boolean(lastGrade(item) && due && due > today);
+    /* Questões do banco: a nota sai do acerto. */
+    const gradeOf = (right, total) => !total || right <= 0 ? 'esqueci' : right >= total ? 'facil' : 'esforco';
+    return { FIRST_INTERVAL, FORGOT_INTERVAL, LADDER, LEGACY_FIRST, LEGACY_BEFORE, FLASH_MINUTES, UNDO_MS, legacy, lastGrade, locked, gradeOf, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, mix, build, forecast, backlog, friday };
 });

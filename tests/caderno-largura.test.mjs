@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const ler = nome => fs.readFileSync(new URL(`../${nome}`, import.meta.url), 'utf8');
+// Sem depender do fim de linha do Windows (CRLF) ou do Linux (LF).
+const ler = nome => fs.readFileSync(new URL(`../${nome}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const scope = { Date, Math, Number, String, Array, Object, JSON, RegExp, Set, Map, Promise };
 vm.runInNewContext(`${ler('cadernos-core.js')}; this.C = KingCadernosCore;`, scope);
 const { C } = scope;

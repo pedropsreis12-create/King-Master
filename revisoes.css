@@ -265,3 +265,17 @@
 .rv-plan .qg-round { flex: none; width: 40px; height: 40px; }
 @media (max-width: 1000px) { .rv-cols { grid-template-columns: minmax(0, 1fr); } .rv-plan { margin-top: 6px; } }
 @media (max-width: 480px) { .rv-plan article { gap: 8px; } }
+
+/* Revisão com perguntas de verdade: do caderno, do banco (ENEM primeiro) ou da IA. Resposta só depois de tentar. */
+.rv-qs { margin: 4px 0 16px; padding-left: 1.4em; display: grid; gap: 10px; line-height: 1.5; }
+.rv-qs b { font-weight: 600; }
+.rv-qs p { margin: 6px 0 0; padding: 8px 12px; border-left: 3px solid var(--ok, var(--accent-color)); color: var(--text-main); white-space: pre-wrap; }
+.rv-from { display: flex; align-items: center; gap: 6px; margin: -6px 0 10px; }
+.rv-answer { margin: 8px 0 16px; overflow-wrap: anywhere; }
+.rv-answer img { max-width: 100%; height: auto; }
+/* Nota gravada: a revisão fica só para leitura até a próxima data. */
+.rv-graded { display: flex; align-items: flex-start; gap: 8px; margin: 18px 0 6px; padding: 12px 14px; border-radius: 12px; background: var(--qg-up); border: 1px solid var(--border-color); line-height: 1.45; }
+.rv-graded.facil { border-color: color-mix(in srgb, var(--ok, #2e9d5b) 50%, var(--border-color)); }
+.rv-graded.esforco { border-color: color-mix(in srgb, var(--warn, #c98a12) 50%, var(--border-color)); }
+.rv-graded.esqueci { border-color: color-mix(in srgb, var(--bad) 50%, var(--border-color)); }
+.rv-graded + .qg-muted { margin: 0 0 12px; }

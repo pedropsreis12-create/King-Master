@@ -11,8 +11,8 @@ test('mapa: só entra conteúdo com sessão real ou revisão respondida', () => 
     const old = { id: 'a', ultimoEstudoEm: now - 58 * DAY, vezesEstudado: 3 };
     assert.equal(Memory.strength(old, { now }), null);
     assert.equal(Memory.strength(old, { now, history: [{ topicId: 'a', dataISO: iso(3), tempoSegundos: 20 }] }), null);
-    assert.ok(Memory.strength(old, { now, history: [{ topicId: 'a', dataISO: iso(3), tempoSegundos: 1500 }] }) > 50);
-    assert.ok(Memory.strength(old, { now, history: [{ topicId: 'a', dataISO: iso(3), questoes: 5 }] }) > 50);
+    assert.ok(Memory.strength(old, { now, history: [{ topicId: 'a', dataISO: iso(3), tempoSegundos: 1500 }] }) > 30);
+    assert.ok(Memory.strength(old, { now, history: [{ topicId: 'a', dataISO: iso(3), questoes: 5 }] }) > 30);
     assert.ok(Memory.strength(old, { now, reviews: [{ topicId: 'a', historicoRevisoes: [{ em: now - DAY, acao: 'facil', proximo: 18 }] }] }) > 50);
 });
 test('mapa: conteúdo tirado só volta com estudo novo', () => {

@@ -1092,6 +1092,7 @@
         const antes = structuredClone(dados());
         if (a.nota) C.revisei(appData, a.nota.id, hoje());
         const resultado = window.KingRevisoes?.rateTopic?.(a.subject.id, a.topic.id, resposta);
+        if (resultado?.locked) { state.msg = `Este conteúdo já foi revisado e a nota ficou gravada. Próxima revisão: ${UI.br(resultado.date)}.`; state.revisao = false; render(); return true; }
         if (!resultado && !guardar(antes)) return false;
         state.msg = resultado?.date ? `Revisão registrada. Próxima: ${UI.br(resultado.date)}.` : resultado?.mastered ? 'Revisão registrada. Conteúdo dominado!' : 'Revisão registrada.';
         state.revisao = false;

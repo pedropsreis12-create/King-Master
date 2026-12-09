@@ -15,9 +15,12 @@ const { KingRevisoesCore: Rev, KingHojeCore: Hoje, KingProgressCore: P, KingDese
 const read = file => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const html = read('index.html'), script = read('script.js');
 
-test('revisões: intervalos 7, 18, 45 e 112 e dominado só com dois fáceis longos', () => {
+test('revisões: assunto novo 1, 3, 7; depois 18, 45 e 112; Esqueci volta para 1 dia; dominado só com dois fáceis longos', () => {
+    assert.deepEqual([1, 3].map(n => Rev.next(n, 'facil').interval), [3, 7]);
+    assert.deepEqual([1, 3].map(n => Rev.next(n, 'esforco').interval), [3, 7]);
     assert.deepEqual([7, 18, 45].map(n => Rev.next(n, 'facil').interval), [18, 45, 112]);
-    assert.deepEqual(Rev.next(45, 'esqueci'), { interval: 3, mastered: false, weak: true });
+    assert.deepEqual(Rev.next(45, 'esqueci'), { interval: 1, mastered: false, weak: true });
+    assert.equal(Rev.next(7, 'esforco').interval, 8);
     assert.equal(Rev.next(60, 'facil', ['facil']).mastered, true);
     assert.equal(Rev.next(60, 'facil', ['esforco']).mastered, false);
 });

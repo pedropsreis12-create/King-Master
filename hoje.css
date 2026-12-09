@@ -267,3 +267,11 @@ html.fc-open .qg-timer { display: none; }
 .hj-opt:hover, .hj-opt:focus-visible { border-color: var(--c); background: var(--s, var(--card-bg)); }
 .hj-opt > span:not([data-ph]):not(.qg-ico) { display: grid; min-width: 0; }
 .hj-opt small { color: var(--text-muted); }
+
+/* Parte 4: vários assuntos no cronômetro */
+.fc-others { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+.fc-others .qg-pill { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; }
+.fc-others .qg-pill button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.fc-more { margin-top: 4px; }
+.es-group { display: grid; gap: 10px; padding: 12px 16px; border: 1px dashed var(--border-color); border-radius: 14px; }
+.es-group .qg-row { flex-wrap: wrap; gap: 8px; align-items: center; }

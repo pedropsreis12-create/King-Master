@@ -42,5 +42,6 @@ test('o cronômetro usa a divisão ao guardar e encerrar', () => {
     assert.match(estudo, /pode marcar vários/);
     assert.match(estudo, /tipo: data\.fcType, itens: \[\]/);
     assert.equal(script.match(/dividirTrechoRevisao\(\{/g)?.length, 2);
-    assert.match(script, /studySegment\.itens\?\.length > 1 \? \{ itens:/);
+    assert.match(script, /studySegment\.itens\?\.length > 1 && !\(appData\.studySegment\.marcados\?\.length > 1\) \? \{ itens:/);
+    assert.match(script, /studySegment\.marcados\.length > 1 \? \{ marcados:/);
 });

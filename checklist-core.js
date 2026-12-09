@@ -73,12 +73,12 @@
         if (topic?.id !== undefined) for (const entry of history || []) {
             const seconds = Math.max(0, Number(entry?.tempoSegundos) || 0);
             if (!seconds || !entry.itemId || String(entry.topicId) !== String(topic.id)) continue;
-            const row = time.get(String(entry.itemId)) || { seconds: 0, count: 0 };
-            row.seconds += seconds; row.count++;
+            const row = time.get(String(entry.itemId)) || { seconds: 0, count: 0, whole: 0 };
+            row.seconds += seconds; row.count++; row.whole = Math.max(row.whole || 0, Number(entry.trechoSegundos) || 0);
             time.set(String(entry.itemId), row);
         }
         return list.map(item => {
-            const row = time.get(String(item.id)) || { seconds: 0, count: 0 }, choice = manual(item), enough = row.seconds >= limit;
+            const row = time.get(String(item.id)) || { seconds: 0, count: 0, whole: 0 }, choice = manual(item), enough = row.seconds >= limit || row.whole >= limit;
             return { ...item, feito: choice ?? enough, auto: choice === null && enough, tempo: row.seconds, sessoes: row.count };
         });
     }
@@ -256,13 +256,22 @@
         const minutes = Math.max(0, Math.floor(Number(total) || 0)), n = Math.max(1, Math.floor(count) || 1);
         return Array.from({ length: n }, (_, i) => Math.floor(minutes / n) + (i < minutes % n ? 1 : 0));
     }
-    /* Revisão de vários assuntos: um trecho por assunto, com os segundos divididos igualmente (a soma fecha exata). */
+    /* Vários assuntos (teoria, questões ou revisão): um trecho por assunto, com os segundos divididos igualmente (a soma fecha exata).
+       marcados: [{ topicId, itemId }] (itemId vazio = o conteúdo inteiro), podem ser de conteúdos diferentes da mesma matéria.
+       itens: formato antigo (só revisão, assuntos do mesmo conteúdo). Cada pedaço leva trechoSegundos (o trecho inteiro). */
     function splitReview(entry) {
-        const { itens, ...base } = entry || {}, ids = [...new Set((Array.isArray(itens) ? itens : []).map(String).filter(Boolean))], total = Math.floor(Number(base.seconds) || 0);
-        if (base.tipoEstudo !== 'revisao' || ids.length < 2 || total < ids.length * 5) return [{ ...base, ...(ids[0] && !base.itemId ? { itemId: ids[0] } : {}) }];
-        const grupo = base.grupo || `grupo-${base.id}`, each = Math.floor(total / ids.length), extra = total - each * ids.length;
+        const { itens, marcados, ...base } = entry || {}, total = Math.floor(Number(base.seconds) || 0), seen = new Set();
+        const old = base.tipoEstudo === 'revisao' ? (Array.isArray(itens) ? itens : []).map(String).filter(Boolean).map(itemId => ({ topicId: String(base.topicId || ''), itemId })) : [];
+        const list = (Array.isArray(marcados) && marcados.length ? marcados.map(m => ({ topicId: String(m?.topicId || base.topicId || ''), itemId: String(m?.itemId || '') })) : old).filter(m => m.topicId && !seen.has(`${m.topicId}|${m.itemId}`) && seen.add(`${m.topicId}|${m.itemId}`));
+        if (list.length < 2 || total < list.length * 5) return [{ ...base, ...(list[0] ? { topicId: list[0].topicId, itemId: list[0].itemId || base.itemId || '' } : {}) }];
+        const grupo = base.grupo || `grupo-${base.id}`, each = Math.floor(total / list.length), extra = total - each * list.length;
         // Só o primeiro trecho fica ligado ao bloco do cronograma, levando o tempo inteiro para conferir se o bloco foi cumprido.
-        return ids.map((itemId, i) => ({ ...base, id: i ? `${base.id}-${i + 1}` : base.id, itemId, seconds: each + (i < extra ? 1 : 0), grupo, ...(i ? { scheduleBlockId: '', scheduleWeekKey: '' } : base.scheduleBlockId ? { blocoSegundos: total } : {}) }));
+        return list.map((m, i) => ({ ...base, id: i ? `${base.id}-${i + 1}` : base.id, topicId: m.topicId, ...(m.topicId === String(base.topicId) ? {} : { topic: '' }), itemId: m.itemId, seconds: each + (i < extra ? 1 : 0), grupo, trecho: base.id, trechoSegundos: total, divididoEm: list.length, ...(i ? { scheduleBlockId: '', scheduleWeekKey: '' } : base.scheduleBlockId ? { blocoSegundos: total } : {}) }));
+    }
+    /* Questões de um trecho dividido: acertos no total, repartidos igualmente (acerto nunca passa das questões). */
+    function splitHits(questions, hits, count) {
+        const q = split(questions, count), h = split(Math.min(hits, questions), count);
+        return q.map((n, i) => ({ questoes: n, acertos: Math.min(n, h[i]) }));
     }
     /* Busca por conteúdo ou assunto: o que começa com o texto vem antes. */
     function search(subjects, text, limit = 30) {
@@ -276,5 +285,5 @@
         }
         return out.sort((a, b) => a.score - b.score).slice(0, limit);
     }
-    return { isExtra, absorb, AUTO_MIN, useSessions, mark, GATE, MIN_QUESTIONS, VERSION, TYPES, STATUS, SUBJECTS, key, subjectKey, parse, list, base, icon, banks, items, setItem, upgrade, status, done, canMaster, level, verify, typeOf, belongs, ofSubject, sum, stats, subjectStats, itemStats, progress, next, split, splitReview, search };
+    return { splitHits, isExtra, absorb, AUTO_MIN, useSessions, mark, GATE, MIN_QUESTIONS, VERSION, TYPES, STATUS, SUBJECTS, key, subjectKey, parse, list, base, icon, banks, items, setItem, upgrade, status, done, canMaster, level, verify, typeOf, belongs, ofSubject, sum, stats, subjectStats, itemStats, progress, next, split, splitReview, search };
 });

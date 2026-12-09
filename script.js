@@ -1620,6 +1620,8 @@ function registrarSessao(segundos, detalhes = null) {
     const historico = criarItemHistoricoRegistro({ segundos, materia: nome, assunto, cor, tipo, comentario, atividade, data: dataISOParaLocal(detalhes?.dataISO) });
     if (['teoria', 'questoes', 'revisao'].includes(detalhes?.tipoEstudo)) historico.tipoEstudo = detalhes.tipoEstudo;
     if (detalhes?.itemId) historico.itemId = String(detalhes.itemId);
+    // Trecho dividido entre vários assuntos: o tamanho do trecho inteiro vale para a marcação automática.
+    if (Number(detalhes?.trechoSegundos) > 0) Object.assign(historico, { trechoSegundos: Math.round(Number(detalhes.trechoSegundos)), divididoEm: Math.max(1, Math.round(Number(detalhes.divididoEm) || 1)) });
     Object.assign(historico, { questoes, acertos, erros, brancos: Math.max(0, Number(detalhes?.simulado?.brancos) || 0), sourceSessionId, subjectId: materia?.id || '' });
     appData.historyItems.push(historico);
     if (materia && questoes) { materia.questoes = Number(materia.questoes || 0) + questoes; materia.acertos = Number(materia.acertos || 0) + acertos; materia.erros = Number(materia.erros || 0) + erros; }
@@ -1722,7 +1724,7 @@ function abrirRegistroSessaoPendente() {
 function trechoDeEstudoAtual() {
     const materia = appData.cycleItems.find(item => String(item.id) === String(document.getElementById('activeSubjectSelect').value));
     const topico = materia?.topicos?.find(item => String(item.id) === String(appData.studySegment?.topicId || ''));
-    return { tipoEstudo: appData.studySegment?.tipo || 'teoria', ...(topico ? { topicId: topico.id, topic: topico.nome, itemId: appData.studySegment?.itemId || '' } : {}), ...(appData.studySegment?.grupo ? { grupo: appData.studySegment.grupo } : {}), ...(topico && appData.studySegment?.tipo === 'revisao' && appData.studySegment.itens?.length > 1 ? { itens: [...appData.studySegment.itens] } : {}) };
+    return { tipoEstudo: appData.studySegment?.tipo || 'teoria', ...(topico ? { topicId: topico.id, topic: topico.nome, itemId: appData.studySegment?.itemId || '' } : {}), ...(appData.studySegment?.grupo ? { grupo: appData.studySegment.grupo } : {}), ...(topico && appData.studySegment?.tipo === 'revisao' && appData.studySegment.itens?.length > 1 && !(appData.studySegment.marcados?.length > 1) ? { itens: [...appData.studySegment.itens] } : {}), ...(topico && Array.isArray(appData.studySegment?.marcados) && appData.studySegment.marcados.length > 1 ? { marcados: appData.studySegment.marcados.map(m => ({ topicId: String(m.topicId || ''), itemId: String(m.itemId || '') })).filter(m => materia.topicos.some(t => String(t.id) === m.topicId)) } : {}) };
 }
 // Revisão com vários assuntos vira um trecho por assunto, com o tempo dividido.
 function dividirTrechoRevisao(trecho) {

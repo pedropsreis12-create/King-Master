@@ -13,7 +13,8 @@ test('cronômetro: cada peça existe uma vez só e fica dentro da tela cheia', (
 });
 test('cronômetro: mostra quanto falta, quando termina e o assunto que está sendo estudado', () => {
     for (const part of ['Faltam', 'termina às', 'Tempo livre', 'Tempo cumprido', 'data-fc-item']) assert.ok(js.includes(part), part);
-    assert.match(js, /if \(seg\.itemId\) cut\(\);/);
+    // Vários assuntos nos três tipos: marcar não corta o tempo (ele é dividido no fim).
+    assert.match(js, /if \(id\) \{ toggleMark\(topicNow, id\);/);
     assert.ok(css.includes('.fc.run .fc-play::before'));
     assert.doesNotMatch(html.slice(html.indexOf('id="estudoFoco"'), html.indexOf('id="inputSeconds"')) + js, /descanso<|Descanso/);
 });

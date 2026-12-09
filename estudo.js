@@ -6,8 +6,25 @@
     if (!Number(appData.saturdayGoalMinutes)) { appData.saturdayGoalMinutes = 180; if (Number(appData.dailyGoalMinutes) === 240) appData.dailyGoalMinutes = 300; }
     const segment = () => { if (!appData.studySegment || typeof appData.studySegment !== 'object') appData.studySegment = {}; const seg = appData.studySegment; if (!Core.TYPES[seg.tipo]) seg.tipo = 'teoria'; return seg; };
     const subjectId = () => $('activeSubjectSelect').value;
-    // Na revisão dá para marcar vários assuntos do mesmo conteúdo; nos outros tipos vale só um.
-    const picked = seg => seg.tipo === 'revisao' && Array.isArray(seg.itens) && seg.itens.length ? seg.itens.map(String) : seg.itemId ? [String(seg.itemId)] : [];
+    /* Vários assuntos nos três tipos (teoria, questões, revisão), até de conteúdos diferentes da mesma matéria.
+       seg.marcados: [{ topicId, itemId }] (itemId vazio = o conteúdo inteiro). Sem marcados: vale topicId/itemId (um só). */
+    function marks(seg) {
+        if (Array.isArray(seg.marcados) && seg.marcados.length) return seg.marcados.map(m => ({ topicId: String(m.topicId || ''), itemId: String(m.itemId || '') }));
+        if (seg.tipo === 'revisao' && Array.isArray(seg.itens) && seg.itens.length) return seg.itens.map(id => ({ topicId: String(seg.topicId || ''), itemId: String(id) }));
+        return seg.topicId ? [{ topicId: String(seg.topicId), itemId: String(seg.itemId || '') }] : [];
+    }
+    const picked = seg => marks(seg).filter(m => String(m.topicId) === String(seg.topicId || '')).map(m => m.itemId).filter(Boolean);
+    const markKey = m => `${m.topicId}|${m.itemId}`;
+    /* Marca ou desmarca. O conteúdo inteiro e os assuntos dele não ficam juntos. Nunca corta o tempo: no fim ele é dividido. */
+    function toggleMark(topicId, itemId) {
+        const seg = segment(), list = marks(seg), mark = { topicId: String(topicId), itemId: String(itemId || '') }, has = list.some(m => markKey(m) === markKey(mark));
+        let next = has ? list.filter(m => markKey(m) !== markKey(mark)) : [...list.filter(m => m.topicId !== mark.topicId || (mark.itemId ? m.itemId : false)), mark];
+        if (!next.length) next = [{ topicId: String(topicId), itemId: '' }];
+        Object.assign(seg, { marcados: next, topicId: next[0].topicId, itemId: next[0].itemId, itens: [] });
+        saveAppData(); render(true);
+    }
+    /* "Estados Físicos + 2 assuntos" */
+    function markName(m) { const { topic } = M.find(subjectId(), m.topicId), item = itemOf(topic, m.itemId); return item?.nome || topic?.nome || ''; }
     const current = () => M.find(subjectId(), segment().topicId);
     const itemOf = (topic, itemId) => topic && itemId ? Core.items(topic).find(item => String(item.id) === String(itemId)) : null;
     const goal = (date = new Date()) => Math.max(1, Number(date.getDay() === 6 ? appData.saturdayGoalMinutes : appData.dailyGoalMinutes) || 300) * 60;
@@ -103,24 +120,24 @@
     }
     function render(force) {
         tick();
-        const { subject, topic } = current(), seg = segment(), item = itemOf(topic, seg.itemId), list = parts(), marked = picked(seg), many = seg.tipo === 'revisao', more = marked.length - 1;
+        const { subject, topic } = current(), seg = segment(), item = itemOf(topic, seg.itemId), list = parts(), all = marks(seg), marked = picked(seg), many = true, more = all.length - 1, others = all.filter(m => m.topicId !== String(seg.topicId || '')), whole = all.some(m => m.topicId === String(seg.topicId || '') && !m.itemId);
         // Bloco do cronograma com assuntos anexados (só vale para a mesma matéria).
         const bloco = seg.bloco && subject && String(seg.bloco.subjectId) === String(subject.id) ? seg.bloco : null;
         const doBloco = bloco ? (bloco.conteudos || []).flatMap(c => { const t = M.find(subject.id, c.topicId).topic; return t ? Core.items(t).filter(i => c.assuntos.includes(String(i.id))).map(i => ({ t, i })) : []; }) : [];
         const link = /^https?:\/\//i.test(bloco?.material?.url || '') ? bloco.material.url : '';
-        const key = JSON.stringify([subject?.id, topic?.id, item?.id, seg.tipo, currentMode, isRunning, list.length, marked.join(','), currentSeconds >= 5, $('inputHours').value, $('inputMinutes').value, bloco?.id, doBloco.map(x => x.i.feito)]);
+        const key = JSON.stringify([subject?.id, topic?.id, item?.id, seg.tipo, currentMode, isRunning, list.length, marked.join(','), currentSeconds >= 5, $('inputHours').value, $('inputMinutes').value, bloco?.id, doBloco.map(x => x.i.feito), all.map(markKey).join(',')]);
         if (key === painted && !force) return;
         painted = key;
         focus.dataset.mode = currentMode;
         B.paint(focus, subject?.subject || '', subject ? corSegura(subject.color) : '');
-        $('fcTopic').innerHTML = subject ? `${topic ? M.topicIcon(subject, topic, 52) : B.icon(subject.subject, 52)}<span><span class="fc-title">${esc(item?.nome || topic?.nome || subject.subject)}${item && more > 0 ? ` + ${more} ${more === 1 ? 'assunto' : 'assuntos'}` : ''}</span><small>${esc(item ? `${subject.subject}, ${topic.nome}` : topic ? subject.subject : 'Sem conteúdo específico')}</small><span class="fc-links">${topic && window.KingCadernos ? `<button type="button" class="qs-link fc-cad" data-fc-caderno data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" data-item="${esc(item?.id || '')}">${B.ph('note-pencil')} Abrir caderno</button>` : ''}${link ? `<a class="qs-link fc-cad" href="${esc(link)}" target="_blank" rel="noopener">${B.ph('link-simple')} Abrir material</a>` : ''}</span></span>` : '<span><span class="fc-title">Escolha o assunto</span><small>O tempo vai para a matéria certa.</small></span>';
+        $('fcTopic').innerHTML = subject ? `${topic ? M.topicIcon(subject, topic, 52) : B.icon(subject.subject, 52)}<span><span class="fc-title">${esc((all[0] && markName(all[0])) || item?.nome || topic?.nome || subject.subject)}${more > 0 ? ` + ${more} ${more === 1 ? 'assunto' : 'assuntos'}` : ''}</span><small>${esc(item ? `${subject.subject}, ${topic.nome}` : topic ? subject.subject : 'Sem conteúdo específico')}</small><span class="fc-links">${topic && window.KingCadernos ? `<button type="button" class="qs-link fc-cad" data-fc-caderno data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" data-item="${esc(item?.id || '')}">${B.ph('note-pencil')} Abrir caderno</button>` : ''}${link ? `<a class="qs-link fc-cad" href="${esc(link)}" target="_blank" rel="noopener">${B.ph('link-simple')} Abrir material</a>` : ''}</span></span>` : '<span><span class="fc-title">Escolha o assunto</span><small>O tempo vai para a matéria certa.</small></span>';
         $('fcTypes').innerHTML = Object.entries(Core.TYPES).map(([id, label]) => `<button type="button" class="${seg.tipo === id ? 'on' : ''}" data-fc-type="${id}" aria-pressed="${seg.tipo === id}">${label}</button>`).join('');
         $('fcAlarm').innerHTML = goalHtml();
         const items = topic && currentMode === 'estudo' ? Core.items(topic) : [], scroll = $('fcItems').querySelector('.fc-items:not(.fc-bloco)')?.scrollTop || 0;
         const mine = currentMode === 'estudo' ? doBloco : [];
-        $('fcItems').hidden = !items.length && !mine.length;
-        $('fcItems').innerHTML = (mine.length ? `<h3>Deste bloco</h3><div class="fc-items fc-bloco">${mine.map(({ t, i }) => { const on = String(t.id) === String(topic?.id) && String(i.id) === String(item?.id); return `<button type="button" class="${on ? 'on' : ''}" data-fc-bt="${esc(t.id)}" data-fc-bi="${esc(i.id)}" aria-pressed="${on}"><span>${esc(i.nome)}<small>${esc(t.nome)}</small></span>${i.feito ? `<span data-ph="check-circle" title="Já estudado"></span>` : ''}</button>`; }).join('')}</div>` : '') + (items.length ? `<h3>${many ? 'O que você está revisando <small>(pode marcar vários)</small>' : 'O que você está estudando'}</h3><div class="fc-items${many ? ' fc-many' : ''}">${items.map(entry => { const on = marked.includes(String(entry.id)); return `<button type="button" class="${on ? 'on' : ''}" data-fc-item="${esc(entry.id)}" aria-pressed="${on}">${many ? `<i class="fc-check">${on ? B.ICONS.check : ''}</i>` : ''}<span>${esc(entry.nome)}</span>${entry.feito ? `<span data-ph="check-circle" title="Já estudado"></span>` : ''}</button>`; }).join('')}</div>` : '');
-        if (items.length) $('fcItems').lastElementChild.scrollTop = scroll;
+        $('fcItems').hidden = !items.length && !mine.length && !(topic && currentMode === 'estudo');
+        $('fcItems').innerHTML = (mine.length ? `<h3>Deste bloco</h3><div class="fc-items fc-bloco">${mine.map(({ t, i }) => { const on = String(t.id) === String(topic?.id) && String(i.id) === String(item?.id); return `<button type="button" class="${on ? 'on' : ''}" data-fc-bt="${esc(t.id)}" data-fc-bi="${esc(i.id)}" aria-pressed="${on}"><span>${esc(i.nome)}<small>${esc(t.nome)}</small></span>${i.feito ? `<span data-ph="check-circle" title="Já estudado"></span>` : ''}</button>`; }).join('')}</div>` : '') + (items.length ? `<h3>${seg.tipo === 'revisao' ? 'O que você está revisando' : 'O que você está estudando'} <small>(pode marcar vários)</small></h3><div class="fc-items fc-many"><button type="button" class="${whole ? 'on' : ''}" data-fc-whole aria-pressed="${whole}"><i class="fc-check">${whole ? B.ICONS.check : ''}</i><span>O conteúdo inteiro</span></button>${items.map(entry => { const on = marked.includes(String(entry.id)); return `<button type="button" class="${on ? 'on' : ''}" data-fc-item="${esc(entry.id)}" aria-pressed="${on}">${many ? `<i class="fc-check">${on ? B.ICONS.check : ''}</i>` : ''}<span>${esc(entry.nome)}</span>${entry.feito ? `<span data-ph="check-circle" title="Já estudado"></span>` : ''}</button>`; }).join('')}</div>` : '') + (topic && currentMode === 'estudo' ? `${others.length ? `<h3>De outros conteúdos</h3><div class="fc-others">${others.map(m => `<span class="qg-pill">${esc(markName(m))}<button type="button" data-fc-off="${esc(markKey(m))}" aria-label="Tirar ${esc(markName(m))}">${B.ph('x')}</button></span>`).join('')}</div>` : ''}<button type="button" class="qs-link fc-more" data-fc-more>${B.ph('plus')} Assunto de outro conteúdo</button>` : '');
+        if (items.length) $('fcItems').querySelector('.fc-items:not(.fc-bloco)').scrollTop = scroll;
         $('fcParts').textContent = list.length ? `${list.length} ${list.length === 1 ? 'trecho guardado' : 'trechos guardados'}: ${hm(list.reduce((n, p) => n + p.seconds, 0))}` : '';
         $('fcSwitch').hidden = currentMode !== 'estudo';
         $('fcSwitch').querySelector('b').textContent = subject ? 'Trocar assunto' : 'Escolher assunto';
@@ -131,7 +148,7 @@
     function setSegment(subject, topic = '', item = '', tipo = '') {
         const hit = M.find(subject, topic);
         $('activeSubjectSelect').value = hit.subject ? String(hit.subject.id) : String(subject || '');
-        Object.assign(segment(), { topicId: hit.topic?.id || '', itemId: hit.topic && item ? item : '', itens: [] }, Core.TYPES[tipo] ? { tipo } : {});
+        Object.assign(segment(), { topicId: hit.topic?.id || '', itemId: hit.topic && item ? item : '', itens: [], marcados: [] }, Core.TYPES[tipo] ? { tipo } : {});
         saveAppData(); render(true);
     }
     /* Guarda o trecho que está correndo e segue contando no próximo, sem parar o relógio. */
@@ -184,11 +201,11 @@
     /* ---------- resumo: um cartão para cronômetro e registro manual ---------- */
     const rowName = row => { const { subject, topic } = M.find(row.subjectId, row.topicId), item = itemOf(topic, row.itemId); return { subject, topic, item, name: item?.nome || topic?.nome || row.name || (subject ? 'Sem conteúdo específico' : row.subjectId === ID_REDACAO ? 'Redação' : 'Escolher assunto') }; };
     const step = (field, value, label) => `<span class="es-step"><small>${label}</small><button type="button" data-step="${field}" data-by="-1" aria-label="Menos: ${label}">${B.ph('minus')}</button><input type="number" inputmode="numeric" min="0" max="1080" data-field="${field}" value="${value}" aria-label="${label}"><button type="button" data-step="${field}" data-by="1" aria-label="Mais: ${label}">${B.ph('plus')}</button></span>`;
-    function rowHtml(row, i, removable, lockMinutes) {
+    function rowHtml(row, i, removable, lockMinutes, groupTotal = false) {
         const { subject, topic, name } = rowName(row);
         return `<section class="es-row" data-row="${i}" ${subject ? M.color(subject) : ''}><div class="qg-row">${subject ? topic ? M.topicIcon(subject, topic, 44) : B.icon(subject.subject, 44) : ''}<button type="button" class="es-name" data-pick><b>${esc(name)}</b><small>${esc(subject?.subject || 'Toque para escolher')}</small></button>${removable ? `<button type="button" class="es-x" data-remove aria-label="Tirar este trecho">${B.ph('trash')}</button>` : ''}</div>
             <div class="qg-row">${Object.entries(Core.TYPES).map(([id, label]) => `<button type="button" class="qg-pill${row.tipo === id ? ' on' : ''}" data-type="${id}" aria-pressed="${row.tipo === id}">${label}</button>`).join('')}</div>
-            <div class="es-steps">${lockMinutes ? `<span class="es-step"><small>Minutos</small><b class="qg-n">${row.minutes}</b></span>` : step('minutes', row.minutes, 'Minutos')}${row.tipo === 'teoria' ? '' : step('q', row.q, 'Questões') + step('h', row.h, 'Acertos')}</div></section>`;
+            <div class="es-steps">${lockMinutes ? `<span class="es-step"><small>Minutos</small><b class="qg-n">${row.minutes}</b></span>` : step('minutes', row.minutes, 'Minutos')}${row.tipo === 'teoria' || groupTotal ? '' : step('q', row.q, 'Questões') + step('h', row.h, 'Acertos')}</div></section>`;
     }
     function bindRows(node, rows, draw) {
         const list = node.querySelector('[data-rows]');
@@ -219,7 +236,7 @@
     const problem = rows => rows.some(row => row.tipo !== 'teoria' && row.h > row.q) ? 'Os acertos não podem passar do total de questões.' : rows.some(row => !(row.minutes >= 1) && !(row.seconds >= 5)) ? 'Cada trecho precisa de pelo menos 1 minuto.' : '';
     function details(row) {
         const { topic } = rowName(row), q = row.tipo === 'teoria' ? 0 : row.q, h = row.tipo === 'teoria' ? 0 : row.h;
-        return { subjectId: row.subjectId, topicId: row.topicId, itemId: row.itemId, assunto: topic?.nome || row.name || '', atividade: 'estudo', tipoEstudo: row.tipo, study: { questoes: q, acertos: h, erros: q - h }, autoReview: Boolean(topic) && appData.studyLogging.autoReview !== false, reviewDelayDays: 7 };
+        return { ...(row.pending?.trechoSegundos ? { trechoSegundos: row.pending.trechoSegundos, divididoEm: row.pending.divididoEm } : {}), subjectId: row.subjectId, topicId: row.topicId, itemId: row.itemId, assunto: topic?.nome || row.name || '', atividade: 'estudo', tipoEstudo: row.tipo, study: { questoes: q, acertos: h, erros: q - h }, autoReview: Boolean(topic) && appData.studyLogging.autoReview !== false, reviewDelayDays: 7 };
     }
     const KEYS = ['historyItems', 'cycleItems', 'revisoesItems', 'totalStudySeconds', 'weeklyChart', 'pendingStudySessions', 'pendingStudySession', 'resolvedStudySessionIds', 'studySchedule', 'activeScheduleBlock'];
     const snapshot = () => structuredClone(Object.fromEntries(KEYS.map(key => [key, appData[key]])));
@@ -238,13 +255,38 @@
     function finish() {
         const list = [...queue()].filter(item => Number(item.seconds) >= 5).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
         if (!list.length || $('estudoFinish')) return;
+        const groups = {};
         const rows = list.map(item => { const { topic } = M.find(item.subjectId, item.topicId); return { pending: item, subjectId: String(item.subjectId || ''), topicId: topic?.id || '', itemId: item.itemId || '', name: topic ? '' : item.topic || '', tipo: Core.TYPES[item.tipoEstudo] ? item.tipoEstudo : 'teoria', seconds: item.seconds, minutes: Math.max(1, Math.round(item.seconds / 60)), q: 0, h: 0 }; });
         const node = UI.modal('estudoFinish', 'Como foi?', '<div class="es-total"></div><div class="es-rows" data-rows></div>', '<button type="button" class="qg-btn light" data-later>Registrar depois</button><button type="button" class="qg-btn es-save" data-save>Salvar</button>', true);
+        /* Trecho dividido entre vários assuntos com questões: acertos no total (padrão) ou por assunto. */
+        const groupOf = row => { const id = row.pending?.trecho, same = id ? rows.filter(r => r.pending?.trecho === id && r.tipo !== 'teoria') : []; return same.length > 1 && row.tipo !== 'teoria' ? { id, rows: same, g: groups[id] ||= { mode: 'total', q: 0, h: 0 } } : null; };
+        const groupHtml = ({ id, rows: same, g }) => `<section class="es-group" data-group="${esc(id)}"><div class="qg-row"><b class="qg-sp">Questões destes ${same.length} assuntos</b><div class="qs-seg" role="group" aria-label="Como contar os acertos"><button type="button" data-gmode="total" aria-pressed="${g.mode === 'total'}">No total</button><button type="button" data-gmode="each" aria-pressed="${g.mode === 'each'}">Por assunto</button></div></div>${g.mode === 'total' ? `<div class="es-steps">${step('gq', g.q, 'Questões')}${step('gh', g.h, 'Acertos')}</div><small class="qg-muted">Divididas igualmente entre os assuntos.</small>` : ''}</section>`;
         const draw = () => {
             node.querySelector('.es-total').innerHTML = `<b class="qg-n">${hm(rows.reduce((n, row) => n + (row.touched ? row.minutes * 60 : row.seconds), 0))}</b><span class="qg-muted">${rows.length === 1 ? 'nesta sessão' : `em ${rows.length} trechos`}</span>`;
-            node.querySelector('[data-rows]').innerHTML = rows.map((row, i) => rowHtml(row, i, rows.length > 1)).join('');
+            const shown = new Set();
+            node.querySelector('[data-rows]').innerHTML = rows.map((row, i) => { const group = groupOf(row), head = group && !shown.has(group.id) ? (shown.add(group.id), groupHtml(group)) : ''; return head + rowHtml(row, i, rows.length > 1, false, group?.g.mode === 'total'); }).join('');
             B.hydrate(node);
         };
+        node.querySelector('[data-rows]').addEventListener('click', event => {
+            const box = event.target.closest('[data-group]'), button = event.target.closest('button');
+            if (!box || !button) return;
+            const g = groups[box.dataset.group];
+            event.stopPropagation();
+            if (button.dataset.gmode) g.mode = button.dataset.gmode;
+            if (button.dataset.step === 'gq') { g.q = Math.max(0, g.q + Number(button.dataset.by)); g.h = Math.min(g.h, g.q); }
+            if (button.dataset.step === 'gh') { g.h = Math.max(0, g.h + Number(button.dataset.by)); g.q = Math.max(g.q, g.h); }
+            draw();
+        }, true);
+        node.querySelector('[data-rows]').addEventListener('change', event => {
+            const box = event.target.closest('[data-group]'), field = event.target.dataset.field;
+            if (!box || !field) return;
+            const g = groups[box.dataset.group], value = Math.max(0, Math.floor(Number(event.target.value) || 0));
+            event.stopPropagation();
+            if (field === 'gq') { g.q = value; g.h = Math.min(g.h, g.q); } else { g.h = Math.min(value, Math.max(g.q, value)); g.q = Math.max(g.q, g.h); }
+            draw();
+        }, true);
+        /* No total: as questões e os acertos do trecho vão divididos igualmente para cada assunto. */
+        const applyGroups = () => { for (const [id, g] of Object.entries(groups)) { if (g.mode !== 'total') continue; const same = rows.filter(r => r.pending?.trecho === id && r.tipo !== 'teoria'); if (same.length < 2) continue; Core.splitHits(g.q, g.h, same.length).forEach((part, i) => { same[i].q = part.questoes; same[i].h = part.acertos; }); } };
         node.querySelector('[data-rows]').addEventListener('click', event => {
             if (!event.target.closest('[data-remove]')) return;
             const row = rows[Number(event.target.closest('[data-row]').dataset.row)], before = snapshot();
@@ -256,6 +298,7 @@
         bindRows(node, rows, draw); draw();
         node.querySelector('[data-later]').addEventListener('click', () => { node.close(); adiarRegistroSessao(); Object.assign(segment(), { grupo: '', bloco: null }); saveAppData(); closeFocus(); });
         node.querySelector('[data-save]').addEventListener('click', () => {
+            applyGroups();
             const bad = problem(rows);
             if (bad) return showToast(bad, true);
             const before = snapshot(), was = todaySeconds();
@@ -299,7 +342,7 @@
     focus.addEventListener('click', event => {
         const data = event.target.closest('button')?.dataset;
         if (!data) return;
-        if (data.fcType && data.fcType !== segment().tipo) { if (currentSeconds >= 60) cut(); Object.assign(segment(), { tipo: data.fcType, itens: [] }); saveAppData(); render(true); }
+        if (data.fcType && data.fcType !== segment().tipo) { if (currentSeconds >= 60) cut(); const keep = marks(segment()); Object.assign(segment(), { tipo: data.fcType, itens: [], marcados: keep.length > 1 ? keep : [] }); saveAppData(); render(true); }
         if ('fcClose' in data) closeFocus();
         if ('fcCaderno' in data) window.KingCadernos?.abrirSobre(data.subject, data.topic, data.item);
     });
@@ -314,19 +357,20 @@
             $('fcItems').querySelector('.fc-bloco .on')?.focus();
             return;
         }
-        const id = event.target.closest('[data-fc-item]')?.dataset.fcItem, seg = segment();
-        if (id && seg.tipo === 'revisao') {
-            // Marcar ou desmarcar não corta o tempo: no fim, ele é dividido entre os assuntos marcados.
-            const marked = picked(seg), next = marked.includes(id) ? marked.filter(other => other !== id) : [...marked, id];
-            Object.assign(seg, { itens: next, itemId: next[0] || '' }); saveAppData(); render(true);
-            $('fcItems').querySelector(`[data-fc-item="${CSS.escape(id)}"]`)?.focus();
-            return;
-        }
-        if (!id || String(seg.itemId) === id) return;
-        // Sem assunto escolhido, o tempo já contado vai para ele; trocando de assunto, o trecho anterior fica guardado.
-        if (seg.itemId) cut();
-        setSegment(subjectId(), seg.topicId, id);
-        $('fcItems').querySelector('.on')?.focus();
+        const id = event.target.closest('[data-fc-item]')?.dataset.fcItem, seg = segment(), topicNow = String(seg.topicId || '');
+        // Marcar ou desmarcar não corta o tempo: no fim, ele é dividido igualmente entre os assuntos marcados.
+        if (id) { toggleMark(topicNow, id); $('fcItems').querySelector(`[data-fc-item="${CSS.escape(id)}"]`)?.focus(); return; }
+        if (event.target.closest('[data-fc-whole]')) { toggleMark(topicNow, ''); $('fcItems').querySelector('[data-fc-whole]')?.focus(); return; }
+        const off = event.target.closest('[data-fc-off]')?.dataset.fcOff;
+        if (off) { const [t, i] = off.split('|'); toggleMark(t, i || ''); $('fcItems').querySelector('[data-fc-more]')?.focus(); return; }
+        if (event.target.closest('[data-fc-more]')) pick({ title: 'Assunto de outro conteúdo', start: subjectId() }, next => {
+            if (String(next.subjectId) !== String(subjectId())) return showToast('Escolha um assunto da mesma matéria. Para outra matéria, use Trocar assunto.', true);
+            if (!next.topicId) return;
+            const seg2 = segment(), list = marks(seg2), mark = { topicId: String(next.topicId), itemId: String(next.itemId || '') };
+            if (list.some(m => markKey(m) === markKey(mark))) return;
+            Object.assign(seg2, { marcados: [...list.filter(m => m.topicId !== mark.topicId || (mark.itemId ? m.itemId : false)), mark], itens: [] });
+            saveAppData(); render(true);
+        });
     });
     $('fcDrop').addEventListener('click', drop);
     $('endSessionBtnDash').addEventListener('click', end);

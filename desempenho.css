@@ -80,3 +80,6 @@
 .dp-semanas { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .dp-semanas > div { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--border-color); border-radius: 12px; }
 .dp-semanas small { color: var(--text-muted); }
+
+.dp-dist { display: grid; gap: 6px; margin: 10px 0 0; padding-left: 20px; }
+.dp-dist li small { display: block; color: var(--text-muted); }

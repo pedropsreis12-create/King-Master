@@ -1620,6 +1620,8 @@ function registrarSessao(segundos, detalhes = null) {
     const historico = criarItemHistoricoRegistro({ segundos, materia: nome, assunto, cor, tipo, comentario, atividade, data: dataISOParaLocal(detalhes?.dataISO) });
     if (['teoria', 'questoes', 'revisao'].includes(detalhes?.tipoEstudo)) historico.tipoEstudo = detalhes.tipoEstudo;
     if (detalhes?.itemId) historico.itemId = String(detalhes.itemId);
+    // Folha de distrações e modo foco: pensamentos anotados e tempo fora do site no bloco.
+    for (const campo of ['distracoes', 'foraSegundos', 'foraDescontado']) if (Number(detalhes?.[campo]) > 0) historico[campo] = Math.round(Number(detalhes[campo]));
     // Trecho dividido entre vários assuntos: o tamanho do trecho inteiro vale para a marcação automática.
     if (Number(detalhes?.trechoSegundos) > 0) Object.assign(historico, { trechoSegundos: Math.round(Number(detalhes.trechoSegundos)), divididoEm: Math.max(1, Math.round(Number(detalhes.divididoEm) || 1)) });
     Object.assign(historico, { questoes, acertos, erros, brancos: Math.max(0, Number(detalhes?.simulado?.brancos) || 0), sourceSessionId, subjectId: materia?.id || '' });

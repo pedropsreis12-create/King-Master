@@ -275,3 +275,27 @@ html.fc-open .qg-timer { display: none; }
 .fc-more { margin-top: 4px; }
 .es-group { display: grid; gap: 10px; padding: 12px 16px; border: 1px dashed var(--border-color); border-radius: 14px; }
 .es-group .qg-row { flex-wrap: wrap; gap: 8px; align-items: center; }
+/* Parte 7: folha de distrações e modo foco */
+.fc-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.fc-tool { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--border-color); border-radius: 999px; background: color-mix(in srgb, var(--text-main) 5%, transparent); color: var(--text-main); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.fc-tool:hover { background: color-mix(in srgb, var(--text-main) 11%, transparent); }
+.fc-tool[aria-pressed="true"] { border-color: var(--c, var(--accent-color)); }
+.fc-tool svg { width: 18px; height: 18px; }
+.fc-tool kbd { padding: 1px 6px; border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-muted); font: 600 .75rem var(--qg-mono, monospace); }
+.fc-count { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--c, var(--accent-color)); color: #fff; font-size: .75rem; }
+.fc-thought { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); z-index: 1520; display: grid; gap: 6px; width: min(460px, calc(100vw - 24px)); box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: 16px; background: var(--card-bg); color: var(--text-main); box-shadow: 0 18px 44px rgba(0,0,0,.28); transform: translateX(-50%); text-align: left; }
+.fc-thought label { display: grid; gap: 8px; }
+.fc-thought b { display: inline-flex; align-items: center; gap: 6px; }
+.fc-thought small { color: var(--text-muted); }
+.fc-zen-tip { display: none; max-width: 520px; margin: 0; color: var(--text-muted); font-size: .85rem; line-height: 1.45; }
+.fc-zen-tip svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; }
+.fc.zen .fc-zen-tip { display: block; }
+.fc.zen .fc-aside, .fc.zen .fc-types, .fc.zen .fc-drop, .fc.zen .fc-links, .fc.zen .fc-split, .fc.zen .timer-eye-btn { display: none !important; }
+.fc.zen #fcSwitch { visibility: hidden; }
+.fc.zen .fc-body { grid-template-columns: minmax(0, 1fr); }
+.es-depois { display: grid; gap: 8px; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: 14px; }
+.es-depois h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1rem; }
+.es-depois h3 small { color: var(--text-muted); font-weight: 600; }
+.es-depois ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.es-depois li { display: flex; align-items: center; gap: 6px; }
+.es-depois li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

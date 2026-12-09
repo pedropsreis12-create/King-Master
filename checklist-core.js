@@ -268,6 +268,28 @@
         // Só o primeiro trecho fica ligado ao bloco do cronograma, levando o tempo inteiro para conferir se o bloco foi cumprido.
         return list.map((m, i) => ({ ...base, id: i ? `${base.id}-${i + 1}` : base.id, topicId: m.topicId, ...(m.topicId === String(base.topicId) ? {} : { topic: '' }), itemId: m.itemId, seconds: each + (i < extra ? 1 : 0), grupo, trecho: base.id, trechoSegundos: total, divididoEm: list.length, ...(i ? { scheduleBlockId: '', scheduleWeekKey: '' } : base.scheduleBlockId ? { blocoSegundos: total } : {}) }));
     }
+    /* Modo foco: quanto tempo fora da aba conta como "saída" (abaixo disso, nem pergunta). */
+    const SAIDA_MIN = 30;
+    function saida(segundosFora) {
+        const s = Math.max(0, Math.round(Number(segundosFora) || 0));
+        return s < SAIDA_MIN ? null : { segundos: s, texto: s < 60 ? `${s} s` : `${Math.round(s / 60)} min` };
+    }
+    /* "Descontar do tempo": tira o tempo fora do que está contando (nunca fica negativo). */
+    function descontar(atual, fora) {
+        const agora = Math.max(0, Math.floor(Number(atual) || 0)), tira = Math.min(agora, Math.max(0, Math.round(Number(fora) || 0)));
+        return { segundos: agora - tira, tirado: tira };
+    }
+    /* Análise: blocos com mais pensamentos anotados (e tempo fora do site), no período. */
+    const dentro = (h, from, to, dateOf) => { const d = dateOf(h); return d >= from && d <= to; };
+    function blocosDistraidos(history, { from, to, dateOf = h => h.dataISO, limit = 3 } = {}) {
+        return (history || []).filter(h => (Number(h.distracoes) > 0 || Number(h.foraSegundos) > 0) && dentro(h, from, to, dateOf))
+            .sort((a, b) => (Number(b.distracoes) || 0) - (Number(a.distracoes) || 0) || (Number(b.foraSegundos) || 0) - (Number(a.foraSegundos) || 0)).slice(0, limit);
+    }
+    function resumoFora(history, { from, to, dateOf = h => h.dataISO } = {}) {
+        const lista = (history || []).filter(h => (Number(h.distracoes) > 0 || Number(h.foraSegundos) > 0) && dentro(h, from, to, dateOf));
+        const soma = campo => lista.reduce((n, h) => n + Math.max(0, Number(h[campo]) || 0), 0);
+        return { blocos: lista.length, distracoes: soma('distracoes'), fora: soma('foraSegundos'), descontado: soma('foraDescontado') };
+    }
     /* Questões de um trecho dividido: acertos no total, repartidos igualmente (acerto nunca passa das questões). */
     function splitHits(questions, hits, count) {
         const q = split(questions, count), h = split(Math.min(hits, questions), count);
@@ -285,5 +307,5 @@
         }
         return out.sort((a, b) => a.score - b.score).slice(0, limit);
     }
-    return { splitHits, isExtra, absorb, AUTO_MIN, useSessions, mark, GATE, MIN_QUESTIONS, VERSION, TYPES, STATUS, SUBJECTS, key, subjectKey, parse, list, base, icon, banks, items, setItem, upgrade, status, done, canMaster, level, verify, typeOf, belongs, ofSubject, sum, stats, subjectStats, itemStats, progress, next, split, splitReview, search };
+    return { SAIDA_MIN, saida, descontar, blocosDistraidos, resumoFora, splitHits, isExtra, absorb, AUTO_MIN, useSessions, mark, GATE, MIN_QUESTIONS, VERSION, TYPES, STATUS, SUBJECTS, key, subjectKey, parse, list, base, icon, banks, items, setItem, upgrade, status, done, canMaster, level, verify, typeOf, belongs, ofSubject, sum, stats, subjectStats, itemStats, progress, next, split, splitReview, search };
 });

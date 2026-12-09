@@ -45,6 +45,15 @@
     function metaRows(a) {
         return `<div class="dp-rows dp-metas">${a.linhas.filter(l => l.meta).map(l => { const name = nameOfId(l.id), pct = l.meta ? Math.min(100, l.feito / l.meta * 100) : 100; return `<div class="dp-row${l.bateu ? ' ok' : ''}" data-tip="${esc(name)}|${mins(l.feito)} de ${l.meta ? mins(l.meta) : 'sem meta'}${l.reposicao ? `, com ${mins(l.reposicao)} de reposição` : ''}" ${color(name)}>${B.icon(name, 26)}<span class="dp-name">${esc(name)}</span><div class="dp-track"><i style="width:${pct}%"></i></div><b>${mins(l.feito)} / ${l.meta ? mins(l.meta) : '–'}</b><small class="dp-meta-tag">${l.bateu ? (l.acima ? `acima da meta (+${mins(l.acima)})` : 'meta batida') : l.meta ? `faltam ${mins(l.falta)}` : 'sem meta'}${l.repoeProxima ? ` · repõe ${mins(l.repoeProxima)}` : ''}${l.perdoado ? ` · ${mins(l.perdoado)} perdoado` : ''}</small></div>`; }).join('')}</div>`;
     }
+    /* Folha de distrações e modo foco: blocos com mais pensamentos anotados e o tempo fora do site, à parte. */
+    function distracoesHtml(r) {
+        if (state.period === 'tudo' || !Check?.resumoFora) return '';
+        const opts = { from: r.from, to: r.to, dateOf: item => dataHistoricoISO(item) }, t = Check.resumoFora(appData.historyItems, opts);
+        if (!t.blocos) return '';
+        const top = Check.blocosDistraidos(appData.historyItems, { ...opts, limit: 3 }), dia = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '');
+        const min = s => `${Math.max(1, Math.round(s / 60))} min`;
+        return `<section class="dp-q"><p class="qg-kick">Blocos com mais distrações</p><h2>${t.distracoes} ${t.distracoes === 1 ? 'pensamento anotado' : 'pensamentos anotados'} em ${t.blocos} ${t.blocos === 1 ? 'bloco' : 'blocos'}${t.fora ? `, ${min(t.fora)} fora do site` : ''}.</h2>${t.descontado ? `<p class="qg-muted">${min(t.descontado)} foram descontados do tempo de estudo.</p>` : ''}<ol class="dp-dist">${top.map(h => `<li><b>${esc(h.materia || 'Estudo')}</b><small>${esc(dia(dataHistoricoISO(h)))} · ${Number(h.distracoes) || 0} ${Number(h.distracoes) === 1 ? 'anotação' : 'anotações'}${Number(h.foraSegundos) ? ` · ${min(h.foraSegundos)} fora` : ''}</small></li>`).join('')}</ol></section>`;
+    }
     function metasHtml(today) {
         if (!flexReady() || state.period === 'tudo') return '';
         if (state.period === 'semana') {
@@ -77,7 +86,7 @@
     function render() {
         if (!document.getElementById('historico').classList.contains('active')) return;
         const all = entries(), today = dataLocalISO(), first = all.reduce((min, e) => e.date < min ? e.date : min, today), r = Core.range(state.period, today, first);
-        const html = `<div class="qg-row dp-top"><h1 class="qg-sp">Desempenho</h1><div class="qs-seg" role="group" aria-label="Período">${Object.entries(Core.PERIODS).map(([id, label]) => `<button type="button" data-dp="period" data-id="${id}" aria-pressed="${id === state.period}">${label}</button>`).join('')}</div></div>${studiedHtml(all, r)}${metasHtml(today)}${rightHtml(all, r)}${weakHtml(r)}`;
+        const html = `<div class="qg-row dp-top"><h1 class="qg-sp">Desempenho</h1><div class="qs-seg" role="group" aria-label="Período">${Object.entries(Core.PERIODS).map(([id, label]) => `<button type="button" data-dp="period" data-id="${id}" aria-pressed="${id === state.period}">${label}</button>`).join('')}</div></div>${studiedHtml(all, r)}${metasHtml(today)}${distracoesHtml(r)}${rightHtml(all, r)}${weakHtml(r)}`;
         if (html === state.signature) return;
         state.signature = html; box.innerHTML = html; B.hydrate(box);
     }

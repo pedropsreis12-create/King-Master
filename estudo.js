@@ -93,7 +93,7 @@
     /* ---------- tela de foco ---------- */
     let wasFocused = null, painted = '';
     function openFocus() { if (!focus.hidden) return; wasFocused = document.activeElement; focus.hidden = false; document.documentElement.classList.add('fc-open'); render(true); $('playPauseBtn').focus(); }
-    function closeFocus() { if (focus.hidden) return; focus.hidden = true; document.documentElement.classList.remove('fc-open'); wasFocused?.focus?.(); window.KingHoje?.render?.(); }
+    function closeFocus() { if (focus.hidden) return; if (zen) modoFoco(false); focus.querySelector('.fc-thought')?.remove(); focus.hidden = true; document.documentElement.classList.remove('fc-open'); wasFocused?.focus?.(); window.KingHoje?.render?.(); }
     /* Texto que muda a cada segundo: sem refazer botões. */
     function tick() {
         const target = targetMinutes() * 60, rest = Math.ceil(target - segundosDoBloco()), today = todaySeconds() + (currentMode === 'estudo' ? Math.floor(currentSeconds) : 0) + parts().reduce((n, p) => n + p.seconds, 0);
@@ -143,6 +143,10 @@
         $('fcSwitch').querySelector('b').textContent = subject ? 'Trocar assunto' : 'Escolher assunto';
         $('fcDrop').hidden = $('endSessionBtnDash').hidden = currentMode !== 'estudo' || (currentSeconds < 5 && !list.length);
         $('playPauseBtn').setAttribute('aria-label', isRunning ? 'Pausar' : 'Começar');
+        const n = pendentes().length, conta = $('fcThought').querySelector('.fc-count');
+        conta.hidden = !n; conta.textContent = n;
+        $('fcZen').setAttribute('aria-pressed', String(zen));
+        $('fcZen').querySelector('span:not([data-ph])').textContent = zen ? 'Sair do modo foco' : 'Modo foco';
         B.hydrate(focus);
     }
     function setSegment(subject, topic = '', item = '', tipo = '') {
@@ -192,9 +196,99 @@
             appData.pendingStudySessions = queue().filter(item => !ids.has(String(item.id)));
             appData.pendingStudySession = queue()[0] || null;
             appData.resolvedStudySessionIds = [...appData.resolvedStudySessionIds, ...ids].slice(-40);
-            Object.assign(segment(), { grupo: '', bloco: null });
+            fimDoBloco();
             node.close(); executarResetTimer(); recalcularTotaisEstudo(); saveAppData(); renderizarAvisoSessaoPendente(); render(true); closeFocus();
             showToast('Sessão descartada.');
+        });
+    }
+
+    /* ---------- folha de distrações: anota sem pausar; no fim do bloco, a lista "Para depois" ---------- */
+    const paraDepois = () => { if (!Array.isArray(appData.paraDepois)) appData.paraDepois = []; return appData.paraDepois; };
+    const pendentes = () => paraDepois().filter(item => !item.feito);
+    const blocoStats = () => { const seg = segment(), out = {}; for (const [campo, de] of [['distracoes', 'distracoes'], ['foraSegundos', 'foraSeg'], ['foraDescontado', 'foraDesc']]) if (Number(seg[de]) > 0) out[campo] = Number(seg[de]); return out; };
+    const fimDoBloco = () => Object.assign(segment(), { grupo: '', bloco: null, blocoId: '', distracoes: 0, foraSeg: 0, foraDesc: 0 });
+    function anotarPensamento() {
+        if (focus.hidden) return;
+        const aberto = focus.querySelector('.fc-thought');
+        if (aberto) return aberto.querySelector('input').focus();
+        const voltar = () => { caixa.remove(); $('playPauseBtn').focus(); };
+        const caixa = document.createElement('form');
+        caixa.className = 'fc-thought'; caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-label', 'Anotar pensamento');
+        caixa.innerHTML = `<label><b>${B.ph('note-pencil')} Para depois</b><input class="qg-input" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="Ex.: pesquisar tal coisa" aria-label="Pensamento para depois"></label><small>Enter guarda e volta ao estudo. O cronômetro não para.</small>`;
+        caixa.addEventListener('submit', event => {
+            event.preventDefault();
+            const texto = caixa.querySelector('input').value.trim().slice(0, 300), seg = segment();
+            if (texto) {
+                seg.blocoId ||= UI.uid('bloco');
+                paraDepois().push({ id: UI.uid('depois'), texto, em: Date.now(), bloco: seg.blocoId });
+                seg.distracoes = (Number(seg.distracoes) || 0) + 1;
+                saveAppData(); showToast('Guardado para depois.');
+            }
+            voltar(); render(true);
+        });
+        caixa.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); voltar(); } });
+        focus.append(caixa); B.hydrate(caixa);
+        caixa.querySelector('input').focus();
+    }
+    /* Marcar como feito, apagar ou mandar para a Agenda (hoje). Tudo com desfazer. */
+    function listaDepois(caixa) {
+        if (!caixa) return;
+        const desenhar = () => {
+            const lista = pendentes();
+            caixa.hidden = !lista.length;
+            caixa.innerHTML = lista.length ? `<h3>${B.ph('note-pencil')} Para depois <small>(${lista.length})</small></h3><ul>${lista.map(item => `<li data-depois-id="${esc(item.id)}"><span>${esc(item.texto)}</span><button type="button" class="qg-round" data-dp-acao="feito" aria-label="Feito: ${esc(item.texto)}" title="Feito">${B.ph('check')}</button><button type="button" class="qg-round" data-dp-acao="agenda" aria-label="Mandar para a Agenda: ${esc(item.texto)}" title="Mandar para a Agenda">${B.ph('calendar-blank')}</button><button type="button" class="qg-round" data-dp-acao="apagar" aria-label="Apagar: ${esc(item.texto)}" title="Apagar">${B.ph('trash')}</button></li>`).join('')}</ul>` : '';
+            B.hydrate(caixa);
+        };
+        caixa.addEventListener('click', event => {
+            const botao = event.target.closest('[data-dp-acao]'), id = event.target.closest('[data-depois-id]')?.dataset.depoisId, item = paraDepois().find(x => x.id === id);
+            if (!botao || !item) return;
+            const antes = { depois: structuredClone(paraDepois()), agenda: [...(appData.agendamentoItems || [])] }, acao = botao.dataset.dpAcao;
+            if (acao === 'apagar') appData.paraDepois = paraDepois().filter(x => x.id !== id);
+            else item.feito = acao === 'agenda' ? 'agenda' : Date.now();
+            if (acao === 'agenda') appData.agendamentoItems = [...(appData.agendamentoItems || []), { id: Date.now() + Math.floor(Math.random() * 1000), title: item.texto, date: dataLocalISO(), time: '', type: 'Estudo', description: 'Da folha de distrações do cronômetro', completed: false }];
+            saveAppData(); if (acao === 'agenda') { window.renderizarAgendamento?.(); window.atualizarIndicadoresNavegacao?.(); }
+            desenhar();
+            mostrarDesfazer({ apagar: 'Apagado.', feito: 'Feito.', agenda: 'Mandado para a Agenda de hoje.' }[acao], () => { appData.paraDepois = antes.depois; appData.agendamentoItems = antes.agenda; saveAppData(); window.renderizarAgendamento?.(); if (caixa.isConnected) desenhar(); });
+        });
+        desenhar();
+    }
+
+    /* ---------- modo foco: tela cheia só com o cronômetro, o assunto e a folha de distrações ---------- */
+    let zen = false, saiuEm = 0;
+    async function modoFoco(ligar = !zen) {
+        zen = ligar;
+        focus.classList.toggle('zen', ligar);
+        if (ligar) { try { if (!document.fullscreenElement) await focus.requestFullscreen?.(); } catch { /* sem tela cheia (ex.: iPhone): segue no modo foco */ } }
+        else if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch { /* já saiu */ } }
+        render(true);
+    }
+    // Sair da tela cheia (Esc) sai do modo foco; trocar de aba não (a pergunta da saída aparece na volta).
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && zen && !document.hidden) { zen = false; focus.classList.remove('zen'); render(true); } });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { if (zen && isRunning && currentMode === 'estudo') saiuEm = Date.now(); return; }
+        if (!saiuEm) return;
+        const fora = (Date.now() - saiuEm) / 1000;
+        saiuEm = 0;
+        perguntarSaida(fora);
+    });
+    function perguntarSaida(fora) {
+        const s = Core.saida(fora);
+        if (!s) return;
+        const seg = segment();
+        seg.foraSeg = (Number(seg.foraSeg) || 0) + s.segundos; saveAppData();
+        const node = UI.modal('fcSaiu', `Você saiu por ${s.texto}`, '<p>O cronômetro continuou contando enquanto você estava em outra aba ou janela. Esse tempo fora aparece à parte no Desempenho.</p>', '<button type="button" class="qg-btn light" data-saiu="estudo">Era do estudo</button><button type="button" class="qg-btn" data-saiu="descontar">Descontar do tempo</button>');
+        node.addEventListener('click', event => {
+            const botao = event.target.closest('[data-saiu]');
+            if (!botao) return;
+            if (botao.dataset.saiu === 'descontar') {
+                tickTimer();
+                const d = Core.descontar(currentSeconds, s.segundos);
+                currentSeconds = d.segundos; lastTickTime = Date.now();
+                segment().foraDesc = (Number(segment().foraDesc) || 0) + d.tirado;
+                sincronizarTempo(); updateProgress(); saveAppData();
+                showToast(`${s.texto} ${s.segundos < 60 ? 'descontados' : 'descontados do tempo'}.`);
+            }
+            node.close(); render(true);
         });
     }
 
@@ -257,7 +351,7 @@
         if (!list.length || $('estudoFinish')) return;
         const groups = {};
         const rows = list.map(item => { const { topic } = M.find(item.subjectId, item.topicId); return { pending: item, subjectId: String(item.subjectId || ''), topicId: topic?.id || '', itemId: item.itemId || '', name: topic ? '' : item.topic || '', tipo: Core.TYPES[item.tipoEstudo] ? item.tipoEstudo : 'teoria', seconds: item.seconds, minutes: Math.max(1, Math.round(item.seconds / 60)), q: 0, h: 0 }; });
-        const node = UI.modal('estudoFinish', 'Como foi?', '<div class="es-total"></div><div class="es-rows" data-rows></div>', '<button type="button" class="qg-btn light" data-later>Registrar depois</button><button type="button" class="qg-btn es-save" data-save>Salvar</button>', true);
+        const node = UI.modal('estudoFinish', 'Como foi?', '<div class="es-total"></div><section class="es-depois" data-depois hidden></section><div class="es-rows" data-rows></div>', '<button type="button" class="qg-btn light" data-later>Registrar depois</button><button type="button" class="qg-btn es-save" data-save>Salvar</button>', true);
         /* Trecho dividido entre vários assuntos com questões: acertos no total (padrão) ou por assunto. */
         const groupOf = row => { const id = row.pending?.trecho, same = id ? rows.filter(r => r.pending?.trecho === id && r.tipo !== 'teoria') : []; return same.length > 1 && row.tipo !== 'teoria' ? { id, rows: same, g: groups[id] ||= { mode: 'total', q: 0, h: 0 } } : null; };
         const groupHtml = ({ id, rows: same, g }) => `<section class="es-group" data-group="${esc(id)}"><div class="qg-row"><b class="qg-sp">Questões destes ${same.length} assuntos</b><div class="qs-seg" role="group" aria-label="Como contar os acertos"><button type="button" data-gmode="total" aria-pressed="${g.mode === 'total'}">No total</button><button type="button" data-gmode="each" aria-pressed="${g.mode === 'each'}">Por assunto</button></div></div>${g.mode === 'total' ? `<div class="es-steps">${step('gq', g.q, 'Questões')}${step('gh', g.h, 'Acertos')}</div><small class="qg-muted">Divididas igualmente entre os assuntos.</small>` : ''}</section>`;
@@ -295,15 +389,16 @@
             recalcularTotaisEstudo(); saveAppData();
             mostrarDesfazer('Trecho descartado.', () => { restore(before); if (node.isConnected) { rows.push(row); draw(); } });
         }, true);
-        bindRows(node, rows, draw); draw();
-        node.querySelector('[data-later]').addEventListener('click', () => { node.close(); adiarRegistroSessao(); Object.assign(segment(), { grupo: '', bloco: null }); saveAppData(); closeFocus(); });
+        bindRows(node, rows, draw); draw(); listaDepois(node.querySelector('[data-depois]'));
+        node.querySelector('[data-later]').addEventListener('click', () => { node.close(); adiarRegistroSessao(); fimDoBloco(); saveAppData(); closeFocus(); });
         node.querySelector('[data-save]').addEventListener('click', () => {
             applyGroups();
             const bad = problem(rows);
             if (bad) return showToast(bad, true);
             const before = snapshot(), was = todaySeconds();
-            for (const row of rows) if (!registrarSessao(row.touched ? row.minutes * 60 : row.seconds, { ...details(row), pendingSession: { ...row.pending } })) return restore(before);
-            Object.assign(segment(), { grupo: '', bloco: null }); saveAppData();
+            const stats = blocoStats();
+            for (const [i, row] of rows.entries()) if (!registrarSessao(row.touched ? row.minutes * 60 : row.seconds, { ...details(row), ...(i ? {} : stats), pendingSession: { ...row.pending } })) return restore(before);
+            fimDoBloco(); saveAppData();
             node.close(); stopAlarm(); closeFocus(); refresh(); celebrateDay(was, rows);
         });
     }
@@ -347,6 +442,17 @@
         if ('fcCaderno' in data) window.KingCadernos?.abrirSobre(data.subject, data.topic, data.item);
     });
     $('fcSwitch').addEventListener('click', switchTopic);
+    const ferramentas = document.createElement('div');
+    ferramentas.className = 'fc-tools';
+    ferramentas.innerHTML = `<button type="button" class="fc-tool" id="fcThought" aria-keyshortcuts="N" title="Anotar pensamento (tecla N)">${B.ph('note-pencil')}<span>Anotar pensamento</span><kbd>N</kbd><b class="fc-count" hidden></b></button><button type="button" class="fc-tool" id="fcZen" aria-pressed="false">${B.ph('arrows-out')}<span>Modo foco</span></button>`;
+    focus.querySelector('.fc-ctrl').after(ferramentas);
+    const dica = document.createElement('p');
+    dica.className = 'fc-zen-tip';
+    dica.innerHTML = `${B.ph('warning')} Um site não consegue bloquear outros sites ou programas. Para isso, use um bloqueador no navegador (ex.: LeechBlock) nos horários de estudo.`;
+    focus.querySelector('.fc-stage').append(dica);
+    B.hydrate(ferramentas); B.hydrate(dica);
+    $('fcThought').addEventListener('click', anotarPensamento);
+    $('fcZen').addEventListener('click', () => modoFoco());
     $('fcItems').addEventListener('click', event => {
         const mine = event.target.closest('[data-fc-bi]');
         if (mine) {
@@ -375,8 +481,11 @@
     $('fcDrop').addEventListener('click', drop);
     $('endSessionBtnDash').addEventListener('click', end);
     $('playPauseBtn').addEventListener('click', () => setTimeout(render, 0));
-    focus.addEventListener('keydown', event => { if (event.key === 'Escape' && !document.querySelector('.king-modal')) closeFocus(); });
+    focus.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !document.querySelector('.king-modal')) { if (zen) modoFoco(false); else closeFocus(); }
+        if ((event.key === 'n' || event.key === 'N') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.closest('input, textarea, select, [contenteditable="true"]') && !document.querySelector('.king-modal')) { event.preventDefault(); anotarPensamento(); }
+    });
     setInterval(() => { if (currentMode !== 'estudo') setMode('estudo'); if (!document.hidden && !focus.hidden && !focus.contains(document.activeElement?.closest('.tg input'))) render(); }, 1000);
-    window.KingEstudo = { minimize: closeFocus, splitByType, splitText, goalHtml, targetMinutes, setTarget, pick, start, study, play, manual, finish, end, openFocus, closeFocus, switchTopic, setSegment, segment, render, goal, todaySeconds, itemOf };
+    window.KingEstudo = { anotarPensamento, modoFoco, perguntarSaida, paraDepois, listaDepois, minimize: closeFocus, splitByType, splitText, goalHtml, targetMinutes, setTarget, pick, start, study, play, manual, finish, end, openFocus, closeFocus, switchTopic, setSegment, segment, render, goal, todaySeconds, itemOf };
     render(true); updateProgress();
 })();

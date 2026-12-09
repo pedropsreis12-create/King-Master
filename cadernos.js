@@ -149,6 +149,7 @@
             <button type="button" class="qs-link" data-cad="questoes">${B.ph('lightning')} Gerar questões do meu caderno</button>
             <button type="button" class="qs-link" data-cad="flash">${B.ph('cards')} Criar cartões deste caderno</button>
             <button type="button" class="qs-link" data-cad="versoes"${a.nota ? '' : ' disabled'}>${B.ph('clock')} Versões</button>
+            ${window.KingRevisoes ? `<button type="button" class="qs-link" data-cad="datas">${B.ph('calendar-blank')} Datas de revisão</button>` : ''}
             <p class="cad-mais-titulo">${B.ph('sparkle')} IA só com este caderno</p>
             <button type="button" class="qs-link" data-cad="ia-exemplo">${B.ph('check-circle')} Exemplo resolvido</button>
             <button type="button" class="qs-link" data-cad="ia-resumir">${B.ph('bookmark-simple')} Resumir em 5 linhas</button>
@@ -1319,6 +1320,7 @@ Saem os textos, as versões, os destaques, as anotações e os traços de caneta
             treinar: () => a && window.KingTreino?.openTopic?.(a.subject.id, a.topic.id, 'train'),
             'erros-todos'() { if (!a) return; window.showSection?.('caderno-erros'); window.KingErros?.filter?.({ topicId: a.topic.id }); },
             painel() { state.painelAberto = !state.painelAberto; },
+            datas() { if (!a) return; box.querySelector('details.cad-mais')?.removeAttribute('open'); window.KingRevisoes?.openTopicDates(a.subject.id, a.topic.id); },
             revisei: () => a && revisei(a), versoes: () => a?.nota && versoes(a), word: () => a && word(a),
             questoes: () => a && escolherRecorte(a, 'Gerar questões do meu caderno', (partes, qtd) => gerarQuestoes(partes, qtd, `Questões: ${tituloDe(a)}`)),
             flash: () => a && criarCartoes(a),

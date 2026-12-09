@@ -481,57 +481,97 @@
         for (const item of list) { const date = dueOf(item); if (!out.has(date) || item.dataManual) out.set(date, { item, manual: Boolean(item.dataManual) }); }
         return out;
     }
-    let datesMonth = 0;
+    let datesMonth = 0, picked = '';
+    const longDate = date => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
     function calendarHtml(base) {
         const marks = datesOf(base), now = today(), [y, m] = now.split('-').map(Number), first = new Date(y, m - 1 + datesMonth, 1, 12), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
         const iso = d => `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const cells = [...Array(first.getDay()).fill('<span></span>'), ...Array.from({ length: days }, (_, i) => { const date = iso(i + 1), mark = marks.get(date), past = date < now; return `<button type="button" class="rv-cal-day${mark ? mark.manual ? ' manual' : ' auto' : ''}${date === now ? ' today' : ''}" data-cal="${date}"${past ? ' disabled' : ''} aria-pressed="${Boolean(mark?.manual)}" aria-label="${new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}${mark ? mark.manual ? ', você escolheu' : ', o site marcou' : ''}">${i + 1}</button>`; })];
-        return `<div class="qg-row rv-cal-head"><button type="button" class="qg-round" data-cal-move="-1" aria-label="Mês anterior"${datesMonth <= 0 ? ' disabled' : ''}>${B.ph('caret-left')}</button><b class="qg-sp">${first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button type="button" class="qg-round" data-cal-move="1" aria-label="Próximo mês"${datesMonth >= 5 ? ' disabled' : ''}>${B.ph('caret-right')}</button></div><div class="rv-cal">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<small>${d}</small>`).join('')}${cells.join('')}</div><p class="rv-cal-legend"><span><i class="auto"></i> o site marcou</span><span><i class="manual"></i> você escolheu</span></p><p class="qg-muted">Toque num dia para marcar uma revisão sua. Toque de novo para tirar. As datas que você escolhe nunca são remarcadas.</p>`;
+        const cells = [...Array(first.getDay()).fill('<span></span>'), ...Array.from({ length: days }, (_, i) => { const date = iso(i + 1), mark = marks.get(date), past = date < now; return `<button type="button" class="rv-cal-day${mark ? mark.manual ? ' manual' : ' auto' : ''}${date === now ? ' today' : ''}${picked === date ? ' picked' : ''}" data-cal="${date}"${past ? ' disabled' : ''} aria-pressed="${picked === date}" aria-label="${longDate(date)}${mark ? mark.manual ? ', você escolheu' : ', o site marcou' : ''}">${i + 1}</button>`; })];
+        const hint = picked ? `<div class="rv-cal-pick" role="status"><span class="qg-sp">Data de <b>${longDate(picked)}</b> selecionada: toque em outro dia para mover.</span><button type="button" class="qg-btn light" data-cal-do="remove">${B.ph('trash')} Apagar</button><button type="button" class="qs-link" data-cal-do="keep">Deixar</button></div>` : '<p class="qg-muted">Toque num dia livre para marcar uma revisão sua. Toque numa data sua para mover ou apagar. Toque numa data do site para ela virar sua. As datas que você escolhe nunca são remarcadas.</p>';
+        return `<div class="qg-row rv-cal-head"><button type="button" class="qg-round" data-cal-move="-1" aria-label="Mês anterior"${datesMonth <= 0 ? ' disabled' : ''}>${B.ph('caret-left')}</button><b class="qg-sp">${first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button type="button" class="qg-round" data-cal-move="1" aria-label="Próximo mês"${datesMonth >= 5 ? ' disabled' : ''}>${B.ph('caret-right')}</button></div><div class="rv-cal">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<small>${d}</small>`).join('')}${cells.join('')}</div><p class="rv-cal-legend"><span><i class="auto"></i> o site marcou</span><span><i class="manual"></i> você escolheu</span></p>${hint}`;
     }
-    /* Marca ou tira uma data escolhida à mão. Datas do site viram suas quando tocadas. */
-    function toggleDate(base, date) {
+    /* Datas escolhidas à mão: adicionar, mover e apagar. Nunca some uma revisão já feita. */
+    function addDate(base, date) {
         if (!date || date < today()) return null;
         const mark = datesOf(base).get(date);
-        if (mark?.manual) {
-            const item = mark.item;
-            if (item.origem === 'agenda-manual' && !item.respostas?.length) appData.revisoesItems = appData.revisoesItems.filter(entry => entry !== item);
-            else delete item.dataManual;
-            save(); return 'out';
-        }
         if (mark) { mark.item.dataManual = true; save(); return 'mine'; }
         appData.revisoesItems.push(normalizarItemRevisao({ id: Date.now() + Math.floor(Math.random() * 1000), materia: base.materia, materiaIds: base.materiaIds, assunto: base.assunto, topicId: base.topicId, motivos: ['reforcar'], origem: 'agenda-manual', dataEstudo: today(), dataAlvo: date, dataManual: true, status: 'pendente', criadoEm: Date.now() }));
         save(); return 'in';
     }
-    function openDates(id) {
-        const base = appData.revisoesItems.find(entry => Number(entry.id) === Number(id));
-        if (!base) return;
-        const snapshot = { assunto: base.assunto, materia: base.materia, materiaIds: base.materiaIds, topicId: base.topicId };
-        datesMonth = 0;
-        const node = UI.modal('rvDates', `Datas de revisão: ${base.assunto}`, `<div data-cal-box>${calendarHtml(snapshot)}</div>`, '<button type="button" class="qg-btn" data-close>Pronto</button>');
+    function moveDate(base, from, to) {
+        const mark = datesOf(base).get(from);
+        if (!mark?.manual || !to || to < today() || from === to) return null;
+        const item = mark.item;
+        item.dataAlvo = to; item.atualizadoEm = Date.now();
+        item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: 'reagendada', via: 'calendario', em: Date.now(), dataAlvo: to }].slice(-20);
+        if (item.origem === 'trilha') window.KingReviewTrailCore?.reschedule(encontrarAssuntoDaTrilha(item)?.topic, to);
+        save(); return 'moved';
+    }
+    /* Apagar uma data sua: a criada só pela data some; a que já existia volta a ser do site. */
+    function removeDate(base, date) {
+        const mark = datesOf(base).get(date);
+        if (!mark?.manual) return null;
+        const item = mark.item;
+        if (item.origem === 'agenda-manual' && !item.respostas?.length && !(item.historicoRevisoes || []).some(entry => Core.ANSWERS.includes(entry.acao))) appData.revisoesItems = appData.revisoesItems.filter(entry => entry !== item);
+        else delete item.dataManual;
+        save(); return 'out';
+    }
+    function openDatesFor(base) {
+        if (!base?.assunto) return;
+        datesMonth = 0; picked = '';
+        const node = UI.modal('rvDates', `Datas de revisão: ${base.assunto}`, `<div data-cal-box>${calendarHtml(base)}</div>`, '<button type="button" class="qg-btn" data-close>Pronto</button>');
         B.hydrate(node);
         node.addEventListener('click', event => {
-            const day = event.target.closest('[data-cal]'), move = event.target.closest('[data-cal-move]');
-            if (move) datesMonth = Math.max(0, Math.min(5, datesMonth + Number(move.dataset.calMove)));
-            else if (day) toggleDate(snapshot, day.dataset.cal);
-            else return;
-            node.querySelector('[data-cal-box]').innerHTML = calendarHtml(snapshot); B.hydrate(node);
-            node.querySelector(day ? `[data-cal="${day.dataset.cal}"]` : `[data-cal-move="${move.dataset.calMove}"]`)?.focus();
+            const day = event.target.closest('[data-cal]'), move = event.target.closest('[data-cal-move]'), act = event.target.closest('[data-cal-do]')?.dataset.calDo;
+            let focus = '';
+            if (move) { datesMonth = Math.max(0, Math.min(5, datesMonth + Number(move.dataset.calMove))); focus = `[data-cal-move="${move.dataset.calMove}"]`; }
+            else if (act === 'remove') { const date = picked; picked = ''; removeDate(base, date); focus = `[data-cal="${date}"]`; }
+            else if (act === 'keep') { focus = `[data-cal="${picked}"]`; picked = ''; }
+            else if (day) {
+                const date = day.dataset.cal, mark = datesOf(base).get(date);
+                if (picked && picked !== date) { moveDate(base, picked, date); picked = ''; }
+                else if (picked === date) picked = '';
+                else if (mark?.manual) picked = date;
+                else addDate(base, date);
+                focus = `[data-cal="${date}"]`;
+            } else return;
+            node.querySelector('[data-cal-box]').innerHTML = calendarHtml(base); B.hydrate(node);
+            node.querySelector(focus)?.focus();
         });
         node.addEventListener('king-close', refresh);
     }
+    function openDates(id) {
+        const item = appData.revisoesItems.find(entry => Number(entry.id) === Number(id));
+        if (item) openDatesFor({ assunto: item.assunto, materia: item.materia, materiaIds: item.materiaIds, topicId: item.topicId });
+    }
+    /* No caderno e na tela da matéria. */
+    function openTopicDates(subjectId, topicId) {
+        const { subject, topic } = window.KingMaterias?.find(subjectId, topicId) || {};
+        if (subject && topic) openDatesFor({ assunto: topic.nome, materia: subject.subject, materiaIds: [String(subject.id)], topicId: topic.id });
+    }
     /* ---------- Organizar minhas revisões (IA, 2 semanas) ---------- */
-    function organizeInput() {
+    function organizeInput(request = '') {
         const now = today(), last = Core.addDays(now, 13), wk = week(), ex = extra();
-        const list = entries().filter(entry => entry.kind === 'review' && entry.due && entry.due <= last).map(entry => { const item = appData.revisoesItems.find(row => Number(row.id) === Number(entry.id)); return { id: String(entry.id), assunto: item?.assunto || '', materia: item?.materia || '', data: entry.due < now ? now : entry.due, atrasada: entry.due < now, minutos: entry.minutes, manual: Boolean(entry.manual) }; });
-        const dias = Array.from({ length: 14 }, (_, i) => { const date = Core.addDays(now, i); return { data: date, semana: DAY_NAMES[Core.weekday(date)], minutos: Core.dayLimit(date, wk, ex) }; });
-        return { hoje: now, dias, revisoes: list };
+        const list = entries().filter(entry => entry.kind === 'review' && entry.due && entry.due <= last).map(entry => { const item = appData.revisoesItems.find(row => Number(row.id) === Number(entry.id)), memory = entry.topic ? strength(entry.topic) : null; return { id: String(entry.id), assunto: item?.assunto || '', materia: item?.materia || '', data: entry.due < now ? now : entry.due, atrasada: entry.due < now, minutos: entry.minutes, manual: Boolean(entry.manual), memoria: memory ?? null }; });
+        const dias = Array.from({ length: 14 }, (_, i) => { const date = Core.addDays(now, i), blocks = scheduleOf(date); return { data: date, semana: DAY_NAMES[Core.weekday(date)], minutos: Core.dayLimit(date, wk, ex), estudoMin: blocks }; });
+        return { hoje: now, dias, revisoes: list, pedido: String(request || '').trim().slice(0, 300) };
+    }
+    /* Minutos de estudo já marcados no cronograma naquele dia (para a IA não lotar dia cheio). */
+    function scheduleOf(date) {
+        try { const list = window.KingHoje?.blocksOf?.(date); return Array.isArray(list) ? list.reduce((n, block) => n + (Number(block.duration) || 0), 0) : null; } catch { return null; }
     }
     let proposalState = null;
-    async function organize() {
-        const input = organizeInput();
-        if (!input.revisoes.length) return showToast('Nenhuma revisão nas próximas 2 semanas.');
+    function organize() {
+        if (!organizeInput().revisoes.length) return showToast('Nenhuma revisão nas próximas 2 semanas.');
+        const node = UI.modal('rvOrganize', 'Organizar minhas revisões', `<p class="qg-muted">A IA olha suas revisões, a memória de cada assunto e seus dias de revisão e propõe as próximas 2 semanas. Nada é apagado.</p><label class="rv-ask">Algum pedido? (opcional)<textarea class="qg-input" data-org-ask rows="2" maxlength="300" placeholder="Ex.: semana de prova, só 10 min por dia; sábado sem revisão"></textarea></label>`, '<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn" data-org-go>' + B.ph('sparkle') + ' Montar proposta</button>', true);
+        B.hydrate(node);
+        node.querySelector('[data-org-go]').addEventListener('click', () => propose(node, node.querySelector('[data-org-ask]').value));
+    }
+    async function propose(node, request) {
+        const input = organizeInput(request), wish = Core.parseRequest(input.pedido, input.dias.map(day => day.data));
         let raw = null, local = false;
-        const node = UI.modal('rvOrganize', 'Organizar minhas revisões', `<p class="qg-muted">${B.ph('sparkle')} A IA está montando uma proposta para as próximas 2 semanas…</p>`, '<button type="button" class="qg-btn light" data-close>Cancelar</button>', true);
+        node.querySelector('.king-modal-body').innerHTML = `<p class="qg-muted">${B.ph('sparkle')} A IA está montando uma proposta para as próximas 2 semanas…</p>`;
+        node.querySelector('.king-modal-footer').innerHTML = '<button type="button" class="qg-btn light" data-close>Cancelar</button>';
         B.hydrate(node);
         try {
             await window.kingGeminiReady;
@@ -541,7 +581,13 @@
         if (!document.body.contains(node)) return;
         const items = input.revisoes.map(row => ({ id: row.id, due: row.data, manual: row.manual }));
         let result = local ? null : Core.proposal(raw, items, { today: input.hoje });
-        if (!result) { local = true; const changes = Core.redistribute(entries(), { today: input.hoje, week: week(), extra: extra(), spent: spent().minutes }).filter(change => change.to <= Core.addDays(input.hoje, 13)); result = { changes, extra: {} }; }
+        if (!result) {
+            // Sem IA: o próprio site espalha, seguindo o pedido simples (minutos por dia, dia sem revisão).
+            local = true;
+            const ex = { ...extra(), ...wish };
+            const changes = Core.redistribute(entries(), { today: input.hoje, week: week(), extra: ex, spent: spent().minutes }).filter(change => change.to <= Core.addDays(input.hoje, 13));
+            result = { changes, extra: wish };
+        }
         proposalState = { input, changes: result.changes, extra: result.extra, local, edit: false };
         drawProposal(node);
     }
@@ -709,6 +755,6 @@
     function refresh() { render(); renderMap(); window.KingErros?.render(); window.KingMaterias?.render(); window.KingHoje?.render?.(); atualizarIndicadoresNavegacao(); }
     window.addEventListener('king-master-section', event => { if (event.detail === 'revisoes') render(); if (event.detail === 'mapa-memoria') renderMap(); });
     window.addEventListener('king-master-data-changed', () => { if (!run) { render(); renderMap(); } });
-    window.KingRevisoes = { applyMoves, saveAgenda, openAgenda, openDates, toggleDate, spread, organize, dueOf, render, renderMap, view, rate, rateTopic, start, startError, mini, strength, mapRows };
+    window.KingRevisoes = { applyMoves, saveAgenda, openAgenda, openDates, openDatesFor, openTopicDates, addDate, moveDate, removeDate, spread, organize, propose, dueOf, render, renderMap, view, rate, rateTopic, start, startError, mini, strength, mapRows };
     render(); renderMap();
 })();

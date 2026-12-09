@@ -284,5 +284,5 @@
     window.addEventListener('king-master-data-changed', refresh);
     setInterval(() => { if (!document.hidden) refresh(); checkReminders().catch(() => {}); }, 60000);
     setTimeout(render, 0);
-    window.KingHoje = { render: refresh, closeDay, report, planFor, daySummary, examInfo };
+    window.KingHoje = { render: refresh, closeDay, report, planFor, daySummary, examInfo, blocksOf };
 })();

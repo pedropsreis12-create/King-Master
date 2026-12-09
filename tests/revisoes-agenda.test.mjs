@@ -114,3 +114,35 @@ test('Organizar: Aplicar, Ajustar, Cancelar; sem IA, proposta do próprio site',
     assert.match(nuvem, /modeloOrganizarRevisoes = aiSdk\.getGenerativeModel\(firebaseAI/);
     assert.doesNotMatch(nuvem.slice(nuvem.indexOf('async organizarRevisoes')), /^.*AIza/m, 'sem chave no código');
 });
+test('pedido em texto sem IA: "só 10 min por dia", "sábado sem revisão", "folga no domingo"', () => {
+    const datas = Array.from({ length: 14 }, (_, i) => Rev.addDays(HOJE, i));
+    const p = Rev.parseRequest('semana de prova, só 10 min por dia; sábado sem revisão', datas);
+    assert.equal(p['2026-12-10'], 10);
+    assert.equal(p['2026-12-12'], 0, 'sábado');
+    assert.equal(p['2026-12-19'], 0);
+    assert.deepEqual(Rev.parseRequest('folga no domingo', datas), { '2026-12-13': 0, '2026-12-20': 0 });
+    assert.deepEqual(Rev.parseRequest('', datas), {});
+    assert.match(js, /data-org-ask/);
+    assert.match(js, /pedido: String\(request \|\| ''\)\.trim\(\)\.slice\(0, 300\)/);
+    assert.match(nuvem, /<pedido>\$\{pedido\}<\/pedido>/);
+    assert.match(nuvem, /o pedido só muda dias e minutos, nunca apaga revisão/);
+});
+test('a IA olha a memória de cada assunto e o cronograma do dia', () => {
+    assert.match(js, /memoria: memory \?\? null/);
+    assert.match(js, /estudoMin: blocks/);
+    assert.match(ler('hoje.js'), /window\.KingHoje = \{[^}]*blocksOf/);
+});
+test('datas de revisão: adicionar, mover e apagar; no caderno, na matéria e em Configurações', () => {
+    for (const nome of ['function addDate', 'function moveDate', 'function removeDate']) assert.ok(js.includes(nome), nome);
+    assert.match(js, /toque em outro dia para mover/);
+    assert.match(js, /data-cal-do="remove">\$\{B\.ph\('trash'\)\} Apagar/);
+    const apagar = js.slice(js.indexOf('function removeDate'), js.indexOf('function openDatesFor'));
+    assert.match(apagar, /item\.origem === 'agenda-manual' && !item\.respostas\?\.length/, 'só some a revisão criada pela data e ainda não feita');
+    assert.match(apagar, /else delete item\.dataManual/);
+    assert.match(ler('materias.js'), /data-mt="dates"[^`]*Datas de revisão/);
+    assert.match(ler('materias.js'), /action === 'dates'\) window\.KingRevisoes\?\.openTopicDates\(subject\.id, topic\.id\)/);
+    assert.match(ler('cadernos.js'), /data-cad="datas">\$\{B\.ph\('calendar-blank'\)\} Datas de revisão/);
+    assert.match(ler('cadernos.js'), /window\.KingRevisoes\?\.openTopicDates\(a\.subject\.id, a\.topic\.id\)/);
+    assert.match(ler('king-settings.js'), /data-review-days>Dias de revisão/);
+    assert.match(css, /\.rv-cal-day\.picked/);
+});

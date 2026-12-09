@@ -145,5 +145,15 @@
         }
         return { changes, extra };
     }
-    return { FIRST_INTERVAL, FORGOT_INTERVAL, LADDER, LEGACY_FIRST, LEGACY_BEFORE, FLASH_MINUTES, UNDO_MS, legacy, lastGrade, locked, gradeOf, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, mix, build, forecast, backlog, friday, WEEKDAYS, weekday, agenda, dayLimit, nextDay, place, week7, redistribute, proposal };
+    /* Pedido em texto (sem IA): "só 10 min por dia", "sábado sem revisão", "folga no domingo". Devolve minutos por data. */
+    const DAY_WORDS = [/domingo/, /segunda/, /ter[çc]a/, /quarta/, /quinta/, /sexta/, /s[áa]bado/];
+    function parseRequest(text, dates = []) {
+        const t = String(text || '').toLowerCase(), out = {};
+        if (!t.trim()) return out;
+        const per = t.match(/(\d{1,3})\s*min(?:utos?)?(?:\s*(?:por|ao|cada)\s*dia|\s*\/\s*dia)?/), minutes = per ? Math.max(0, Math.min(240, Number(per[1]))) : null;
+        const off = DAY_WORDS.map((re, d) => { const m = t.match(new RegExp(`(?:sem revis[ãa]o|folga|livre|n[ãa]o revis\\w*)[^.;,]{0,14}${re.source}|${re.source}[^.;,]{0,14}(?:sem revis[ãa]o|de folga|livre|n[ãa]o)`)); return m ? d : -1; }).filter(d => d >= 0);
+        for (const date of dates) { if (off.includes(weekday(date))) out[date] = 0; else if (minutes !== null) out[date] = minutes; }
+        return out;
+    }
+    return { FIRST_INTERVAL, FORGOT_INTERVAL, LADDER, LEGACY_FIRST, LEGACY_BEFORE, FLASH_MINUTES, UNDO_MS, legacy, lastGrade, locked, gradeOf, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, mix, build, forecast, backlog, friday, WEEKDAYS, weekday, agenda, dayLimit, nextDay, place, week7, redistribute, proposal, parseRequest };
 });

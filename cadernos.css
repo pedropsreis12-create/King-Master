@@ -432,3 +432,32 @@ html body > main:has(#caderno-revisao.active) > * { max-width:none; }
 .cad-apagar-tudo { color:var(--bad) !important; }
 .cad-lixeira { border-color:color-mix(in srgb,var(--bad) 35%,var(--border-color)); }
 .cad-lixeira button { min-height:44px; font-weight:700; }
+
+/* Parte 5: nota presa ao destaque (estilo Kindle) */
+.cad-corpo { position:relative; }
+.cad-papeis { position:absolute; inset:0; pointer-events:none; z-index:6; }
+.cad-papel { position:absolute; display:grid; place-items:center; width:20px; height:20px; padding:0; border:1px solid color-mix(in srgb,#c89400 45%,var(--border-color)); border-radius:6px; background:color-mix(in srgb,#ffd84d 55%,var(--card-bg)); color:var(--text-main); cursor:pointer; pointer-events:auto; box-shadow:0 2px 6px rgba(0,0,0,.12); }
+.cad-papel::before { content:""; position:absolute; inset:-12px; }
+.cad-papel svg { width:12px; height:12px; }
+.cad-papel:focus-visible { outline:3px solid var(--accent-color); outline-offset:2px; }
+.cad-balao { position:fixed; top:0; left:0; z-index:1750; display:grid; gap:10px; width:min(360px, calc(100vw - 16px)); box-sizing:border-box; padding:14px; border:1px solid var(--border-color); border-radius:16px; background:var(--card-bg); color:var(--text-main); box-shadow:0 18px 44px rgba(0,0,0,.24); }
+.cad-balao-trecho { margin:0; color:var(--text-muted); font-size:.86rem; line-height:1.4; }
+.cad-balao textarea { width:100%; box-sizing:border-box; resize:vertical; min-height:84px; font:inherit; }
+.cad-balao-pe { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.cad-balao-cores { display:flex; gap:6px; margin-right:auto; }
+.cad-balao .cad-cor { width:30px; height:30px; border-radius:50%; border:2px solid var(--border-color); background:var(--m); cursor:pointer; }
+.cad-balao .cad-cor.on { border-color:var(--text-main); box-shadow:0 0 0 2px var(--card-bg) inset; }
+.cad-mc { display:grid; gap:14px; }
+.cad-mc-filtro { display:flex; flex-wrap:wrap; gap:6px; }
+.cad-mc-filtro .qg-pill { display:inline-flex; align-items:center; gap:6px; }
+.cad-mc-bola { flex:none; display:inline-block; width:14px; height:14px; border-radius:50%; background:var(--m); border:1px solid var(--border-strong, var(--border-color)); }
+.cad-mc-lista { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.cad-mc-lista button { display:flex; gap:10px; align-items:flex-start; width:100%; padding:10px 12px; border:1px solid var(--border-color); border-radius:12px; background:none; color:var(--text-main); font:inherit; text-align:left; cursor:pointer; }
+.cad-mc-lista button:hover { background:color-mix(in srgb,var(--text-main) 5%,transparent); }
+.cad-mc-lista .cad-mc-bola { margin-top:4px; }
+.cad-mc-lista span { display:grid; gap:4px; min-width:0; }
+.cad-mc-lista b { font-weight:600; }
+.cad-mc-lista small { display:flex; gap:6px; color:var(--text-muted); white-space:pre-wrap; }
+.cad-mc-lista small svg { flex:none; width:14px; height:14px; margin-top:2px; }
+.cad-imp-anot p { margin:4px 0; padding:6px 10px; border-left:3px solid #e0b400; font-size:.9em; }
+@media print { .cad-papeis, .cad-balao { display:none !important; } }

@@ -123,7 +123,7 @@
         const C = window.KingCadernosCore;
         if (!migrated() || !C || box().migrationUndone) return 0;
         const before = JSON.stringify(box().cards.length) + (box().fromHighlights || []).length;
-        const out = core.syncHighlights(appData, { highlights: C.ensure(appData).destaques, textOf: highlightText, topicOf: highlightTopic, makeId: UI.uid });
+        const out = core.syncHighlights(appData, { highlights: C.ensure(appData).destaques.filter(d => !d.soNota), textOf: highlightText, topicOf: highlightTopic, makeId: UI.uid });
         const changed = out.made.length || out.updated || out.archived || out.restored || before !== JSON.stringify(box().cards.length) + (box().fromHighlights || []).length;
         if (changed && persist()) {
             if (!quiet && out.made.length) showToast(out.made.length === 1 ? 'O destaque virou um flashcard de lacuna.' : `${out.made.length} destaques viraram flashcards.`);

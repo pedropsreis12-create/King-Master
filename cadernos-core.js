@@ -109,12 +109,78 @@
     }
     /* Borracha: apaga os destaques que tocam o trecho [de, ate) do texto do alvo. */
     function apagarDestaques(data, alvo, texto, de, ate) {
-        const box = ensure(data), saem = new Set(destaques(data, alvo).filter(d => { const s = inicio(d, texto); return s >= 0 && s < ate && s + d.quote.length > de; }).map(d => d.id));
+        const box = ensure(data), tocam = destaques(data, alvo).filter(d => !d.soNota && (s => s >= 0 && s < ate && s + d.quote.length > de)(inicio(d, texto)));
+        // Com nota, a nota fica (vira papelzinho); sem nota, o destaque sai.
+        for (const d of tocam) if (d.nota) d.soNota = true;
+        const saem = new Set(tocam.filter(d => !d.nota).map(d => d.id));
         box.destaques = box.destaques.filter(d => !saem.has(d.id));
-        return saem.size;
+        return tocam.length;
     }
     /* Onde cada destaque está no texto, para pintar. */
-    const faixas = (data, alvo, texto) => destaques(data, alvo).map(d => ({ id: d.id, cor: d.cor, de: inicio(d, texto), ate: inicio(d, texto) + d.quote.length })).filter(f => f.de >= 0);
+    const faixas = (data, alvo, texto) => destaques(data, alvo).map(d => ({ id: d.id, cor: d.cor, de: inicio(d, texto), ate: inicio(d, texto) + d.quote.length, nota: d.nota || '', soNota: !!d.soNota })).filter(f => f.de >= 0);
+
+    /* ---------- nota presa ao destaque (estilo Kindle) ----------
+       A nota mora no próprio destaque (d.nota), não na seção. soNota: só o papelzinho, sem cor
+       (é o que sobra quando a nota não tem marca-texto, como as anotações antigas por seção). */
+    const destaquePorId = (data, id) => ensure(data).destaques.find(d => d.id === id && !d.apagado) || null;
+    /* O destaque que já cobre o trecho [de, ate): reaproveitado por "Anotar" e por trocar a cor. */
+    function destaqueEm(data, alvo, texto, de, ate) {
+        const dentro = faixas(data, alvo, texto).filter(f => !f.soNota && f.de <= de && f.ate >= ate);
+        return dentro.length ? destaquePorId(data, dentro.sort((a, b) => (a.ate - a.de) - (b.ate - b.de))[0].id) : null;
+    }
+    function notaDoDestaque(data, id, texto, now = Date.now()) {
+        const d = destaquePorId(data, id);
+        if (!d) return null;
+        const limpo = String(texto || '').trim().slice(0, 4000);
+        if (limpo) { d.nota = limpo; d.notaEm = now; return d; }
+        delete d.nota; delete d.notaEm;
+        // Sem nota e sem cor, não sobra nada para mostrar.
+        if (d.soNota) { apagarDestaque(data, id); return null; }
+        return d;
+    }
+    /* Trocar a cor mantém a nota. */
+    function corDoDestaque(data, id, cor) {
+        const d = destaquePorId(data, id);
+        if (!d) return null;
+        d.cor = corDe(cor); delete d.soNota;
+        return d;
+    }
+    /* Tirar só a cor: com nota, o destaque vira papelzinho; sem nota, sai. */
+    function tirarCor(data, id) {
+        const d = destaquePorId(data, id);
+        if (!d) return null;
+        if (!d.nota) { apagarDestaque(data, id); return null; }
+        d.soNota = true;
+        return d;
+    }
+    function apagarDestaque(data, id) {
+        const box = ensure(data), antes = box.destaques.length;
+        box.destaques = box.destaques.filter(d => d.id !== id);
+        return antes - box.destaques.length;
+    }
+    /* Nota presa a um trecho, sem cor (papelzinho). id fixo deixa a nuvem juntar a mesma nota vinda de dois aparelhos. */
+    function prenderNota(data, { id, alvo, quote, offset = 0, texto }, now = Date.now()) {
+        const trecho = String(quote || '').trim().slice(0, 1500), limpo = String(texto || '').trim().slice(0, 4000);
+        if (!alvo || !trecho || !limpo) return null;
+        const box = ensure(data), velho = id && box.destaques.find(d => d.id === id);
+        if (velho) { if (!String(velho.nota || '').includes(limpo)) velho.nota = velho.nota ? `${velho.nota}\n\n${limpo}`.slice(0, 4000) : limpo; velho.notaEm = now; return velho; }
+        const item = { id: id || `destaque-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`, alvo: String(alvo), quote: trecho, offset: Math.max(0, Number(offset) || 0), cor: 'amarelo', soNota: true, nota: limpo, notaEm: now, em: now };
+        box.destaques.push(item);
+        return item;
+    }
+    /* Anotação antiga da seção vira nota presa ao primeiro parágrafo dela (uma vez só; a anotação sai). */
+    function migrarAnotacao(data, alvo, { quote, offset = 0 } = {}, now = Date.now()) {
+        const texto = anotacao(data, alvo);
+        if (!texto || !String(quote || '').trim()) return null;
+        const d = prenderNota(data, { id: `destaque-anot-${alvo}`, alvo, quote, offset, texto }, now);
+        if (d) ensure(data).anotacoes = ensure(data).anotacoes.filter(a => a.alvo !== alvo);
+        return d;
+    }
+    /* Painel "Minhas marcações": os destaques do caderno (alvos exatos ou prefixo terminado em "#"), por cor e "só com nota". */
+    function marcacoes(data, alvos, { cor = '', soComNota = false } = {}) {
+        const dele = d => alvos.some(p => p && (d.alvo === p || (p.endsWith('#') && d.alvo.startsWith(p))));
+        return ensure(data).destaques.filter(d => !d.apagado && dele(d) && (!cor || (!d.soNota && d.cor === cor)) && (!soComNota || d.nota)).sort((a, b) => (a.em || 0) - (b.em || 0));
+    }
     function anotar(data, alvo, texto, now = Date.now()) {
         const box = ensure(data), limpo = String(texto || '').trim().slice(0, 4000);
         box.anotacoes = box.anotacoes.filter(a => a.alvo !== alvo);
@@ -626,7 +692,7 @@
     const tamanho = data => JSON.stringify(ensure(data)).length;
 
     return { STATUS, CORES, MAX_VERSOES, MAX_IMAGEM, key, slug, ensure, nota, chave, doAssunto, criar, salvar, versoes, restaurar, apagar, revisei,
-        destaques, destacar, apagarDestaques, faixas, inicio, anotar, anotacao, urlImagem, inline, render, sumario, lerArquivo, paraMarkdown,
+        destaques, destacar, apagarDestaques, faixas, inicio, anotar, anotacao, destaquePorId, destaqueEm, notaDoDestaque, corDoDestaque, tirarCor, apagarDestaque, prenderNota, migrarAnotacao, marcacoes, urlImagem, inline, render, sumario, lerArquivo, paraMarkdown,
         temTexto, fonteIa, periodo, estudados, word, backup, tamanho, arvore, porChave, trecho, buscar, abriu, recentes,
         FORMATO, DIAS_DESFAZER, perguntasRevisao, apagarTudo, podeRecuperar, recuperarTudo, limparLixeira, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, semModelo, limparModelo, blocoHtml, papel,
         LINK_CADERNO, ligacoesDe, citadoEm, chaveDaNota, visivelNaRevisao,

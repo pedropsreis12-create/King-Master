@@ -306,7 +306,7 @@ test('modo revisão: títulos e perguntas à vista, resto escondido por parte; l
     // Nada é salvo durante a revisão: sem editor na página.
     assert.match(tela, /const soLer = sobreposto \|\| state\.revisao;/);
     assert.match(tela, /\$\{soLer \? '' : ' contenteditable="true" spellcheck="true" data-editor'\}/);
-    assert.match(tela, /if \(state\.revisao\) return prepararRevisao\(raiz\);/);
+    assert.match(tela, /if \(state\.revisao\) \{ fecharBalao\(\); return prepararRevisao\(raiz\); \}/);
     assert.match(tela, /function lacunas\(area\)[\s\S]*C\.faixas\(appData, alvo, area\.textContent\)/);
     assert.match(tela, /function agrupar\(container\)[\s\S]*C\.visivelNaRevisao\(el\.tagName, el\.dataset\.bloco\)/);
     assert.match(tela, /data-rev-mostrar/); assert.match(tela, /data-rev-tudo/);

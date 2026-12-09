@@ -461,3 +461,5 @@ html body > main:has(#caderno-revisao.active) > * { max-width:none; }
 .cad-mc-lista small svg { flex:none; width:14px; height:14px; margin-top:2px; }
 .cad-imp-anot p { margin:4px 0; padding:6px 10px; border-left:3px solid #e0b400; font-size:.9em; }
 @media print { .cad-papeis, .cad-balao { display:none !important; } }
+.cad-ia-nota { display:grid; gap:10px; }
+.cad-ia-nota p { margin:0; }

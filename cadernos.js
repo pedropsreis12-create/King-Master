@@ -142,7 +142,7 @@
     }
     function barra(a) {
         return `<div class="cad-barra">${contadorCartoes(a)}
-            <span class="cad-salvo" data-salvo aria-live="polite">${a.nota ? `${B.ph('check')} Salvo` : 'Escreva para criar'}</span>
+            ${temCode(a) ? '' : `<span class="cad-salvo" data-salvo aria-live="polite">${a.nota ? `${B.ph('check')} Salvo` : 'Escreva para criar'}</span>`}
             <div class="qg-row cad-botoes">${state.revisao ? `<button type="button" class="qg-btn light" data-cad="revisar" aria-pressed="true">${B.ph('eye')} Sair da revisão</button>` : `<button type="button" class="qg-btn light" data-cad="revisar"${a.nota || a.arquivo ? '' : ' disabled title="Escreva o caderno primeiro"'}>${B.ph('eye-slash')} Modo revisão</button>`}${state.revisao ? '' : `<button type="button" class="qg-btn light" data-cad="marcacoes">${B.ph('bookmark-simple')} Minhas marcações</button>`}<button type="button" class="qg-btn" data-cad="revisei">${B.ph('check')} Revisei</button>
             <details class="cad-mais"><summary class="qg-btn light">Mais ${B.ph('caret-down')}</summary><div>
             <button type="button" class="qs-link" data-cad="detalhes">${B.ph('pencil-simple')} Título, fonte e situação</button>
@@ -157,18 +157,21 @@
             <p class="cad-mais-titulo">${B.ph('upload-simple')} Exportar</p>
             <button type="button" class="qs-link" data-cad="pdf">${B.ph('note-pencil')} PDF ou imprimir</button>
             <button type="button" class="qs-link" data-cad="word">${B.ph('note-pencil')} Exportar para Word</button>
-            ${a.nota ? `<button type="button" class="qs-link cad-perigo" data-cad="apagar">${B.ph('trash')} Apagar minhas notas</button>` : ''}</div></details></div></div>`;
+            ${a.nota && !temCode(a) ? `<button type="button" class="qs-link cad-perigo" data-cad="apagar">${B.ph('trash')} Apagar minhas notas</button>` : ''}</div></details></div></div>`;
     }
     let partesArquivo = null; // seções do arquivo aberto
+    /* Caderno com conteúdo escrito pelo Code (pasta cadernos/): sem a folha "Minhas notas"; as notas ficam presas aos trechos.
+       Se o arquivo não carregou, a folha volta, para não deixar a página vazia. */
+    const temCode = a => !!a?.arquivo && !(partesArquivo && !partesArquivo.secoes.length);
     function leituraHtml(a, { sobreposto = false } = {}) {
         const nota = a.nota, proprio = C.render(nota?.texto || '', { prefixo: 'cad-n' });
         const secoes = partesArquivo?.secoes || [], alvoArq = s => `arq:${a.arquivo?.assunto || a.item?.id || a.topic.id}#${s.id}`;
-        const titulos = [...secoes.flatMap(s => C.render(s.texto, { prefixo: `cad-a-${s.id}` }).titulos), ...(proprio.titulos.length ? [{ nivel: 2, texto: 'Minhas notas', id: 'cad-minhas' }, ...proprio.titulos] : [])].filter(t => t.nivel <= 3);
+        const titulos = [...secoes.flatMap(s => C.render(s.texto, { prefixo: `cad-a-${s.id}` }).titulos), ...(proprio.titulos.length && !temCode(a) ? [{ nivel: 2, texto: 'Minhas notas', id: 'cad-minhas' }, ...proprio.titulos] : [])].filter(t => t.nivel <= 3);
         const arquivoHtml = secoes.length ? `<section class="cad-arquivo" aria-label="Caderno">${secoes.map(s => { const alvo = alvoArq(s), nota2 = C.anotacao(appData, alvo); return `<div class="cad-sec"><div class="cad-texto markdown-cad" data-alvo="${esc(alvo)}">${C.render(s.texto, { prefixo: `cad-a-${s.id}` }).html}</div>${sobreposto && nota2 ? `<aside class="cad-anot"><b>Minha anotação</b><p>${esc(nota2)}</p></aside>` : ''}</div>`; }).join('')}</section>` : (a.arquivo && !partesArquivo ? '<div class="qs-load"><i></i><i></i><i></i></div>' : '');
         // Página nova: folha em branco (os blocos continuam no menu "/").
         const inicial = nota ? proprio.html : '<p><br></p>';
         const soLer = sobreposto || state.revisao;
-        const folha = soLer && !nota ? '' : `<section class="cad-nota">${secoes.length ? `<h2 id="cad-minhas" class="cad-rotulo">Minhas notas</h2>` : ''}<div class="cad-folha papel-${papelAtual()}"><div class="cad-texto markdown-cad ${state.revisao ? 'cad-rev-area' : 'cad-editor'}"${soLer ? '' : ' contenteditable="true" spellcheck="true" data-editor'}${nota ? ` data-alvo="nota:${esc(nota.id)}"` : ''} data-chave="${esc(chaveDe(a))}" aria-label="Minhas notas" aria-multiline="true" role="textbox">${inicial}</div></div>${soLer ? '' : `<p class="cad-dica qg-muted">Digite <kbd>/</kbd> para inserir algo. Selecione um trecho para marcar.</p>`}</section>`;
+        const folha = temCode(a) || (soLer && !nota) ? '' : `<section class="cad-nota">${secoes.length ? `<h2 id="cad-minhas" class="cad-rotulo">Minhas notas</h2>` : ''}<div class="cad-folha papel-${papelAtual()}"><div class="cad-texto markdown-cad ${state.revisao ? 'cad-rev-area' : 'cad-editor'}"${soLer ? '' : ' contenteditable="true" spellcheck="true" data-editor'}${nota ? ` data-alvo="nota:${esc(nota.id)}"` : ''} data-chave="${esc(chaveDe(a))}" aria-label="Minhas notas" aria-multiline="true" role="textbox">${inicial}</div></div>${soLer ? '' : `<p class="cad-dica qg-muted">Digite <kbd>/</kbd> para inserir algo. Selecione um trecho para marcar.</p>`}</section>`;
         const rascunho = !sobreposto && lerRascunho(rascunhoDe(a));
         return `${cabecalho(a)}${sobreposto ? '' : barra(a)}${sobreposto ? '' : painelHtml(a)}${rascunho && !state.revisao ? `<div class="cad-migra" role="status">${B.ph('clock')}<p>Há um rascunho deste aparelho, de ${new Date(rascunho.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}, que não chegou a ser salvo.</p><button type="button" class="qs-link" data-cad="rascunho-usar">Recuperar</button><button type="button" class="qs-link" data-cad="rascunho-fora">Descartar</button></div>` : ''}${titulos.filter(t => t.nivel <= 2).length > 1 ? `<details class="cad-sumario"><summary>Sumário</summary><ol>${titulos.filter(t => t.nivel <= 2).map(t => `<li class="n${t.nivel}"><a href="#${esc(t.id)}" data-ir="${esc(t.id)}">${esc(t.texto)}</a></li>`).join('')}</ol></details>` : ''}
             ${state.revisao ? revisaoTopoHtml() : ''}<article class="cad-corpo">${arquivoHtml}${folha}${state.revisao ? '' : citadoHtml(a)}</article>${state.revisao ? revisaoFimHtml() : ''}<input type="file" accept="image/*" data-cad-imagem hidden>${state.msg ? `<p class="cad-msg" role="status">${esc(state.msg)}</p>` : ''}`;
@@ -493,6 +496,15 @@
         const f = el && C.faixas(appData, d.alvo, el.textContent).find(x => x.id === id);
         return f ? faixa(el, f.de, f.ate) : null;
     }
+    /* O trecho como aparece na tela (sem o código das fórmulas). */
+    function trechoVisivel(d) {
+        const r = rangeDoDestaque(d.id);
+        if (!r) return d.quote;
+        const tmp = document.createElement('div');
+        tmp.append(r.cloneContents());
+        tmp.querySelectorAll('.katex-mathml, annotation, [data-skip]').forEach(m => m.remove());
+        return tmp.textContent.replace(/\s+/g, ' ').trim() || d.quote;
+    }
     /* Ícone de papel no fim do trecho com nota (no tablet deitado, na margem). Fica fora do texto: não entra no caderno. */
     function iconesNotas(raiz = leituraAberta()) {
         const corpo = raiz?.querySelector('.cad-corpo');
@@ -543,7 +555,8 @@
         const desenhar = () => {
             const d = C.destaquePorId(appData, id);
             if (!d) return fecharBalao(false);
-            balao.innerHTML = `<p class="cad-balao-trecho">“${esc(d.quote.slice(0, 140))}${d.quote.length > 140 ? '…' : ''}”</p><textarea class="qg-input" rows="3" maxlength="4000" data-b-nota placeholder="Escreva sua nota…" aria-label="Sua nota">${esc(d.nota || '')}</textarea><div class="cad-balao-pe"><div class="cad-balao-cores" role="group" aria-label="Cor do destaque">${Object.entries(C.CORES).map(([c, [nome, fundo]]) => { const on = !d.soNota && d.cor === c; return `<button type="button" class="cad-cor${on ? ' on' : ''}" data-b-cor="${c}" style="--m:${fundo}" aria-label="Cor ${nome}" aria-pressed="${on}"></button>`; }).join('')}</div><button type="button" class="qs-link cad-perigo" data-b-apagar>${B.ph('trash')} Apagar</button><button type="button" class="qg-btn" data-b-ok>Pronto</button></div>`;
+            const q = trechoVisivel(d);
+            balao.innerHTML = `<p class="cad-balao-trecho">“${esc(q.slice(0, 140))}${q.length > 140 ? '…' : ''}”</p><textarea class="qg-input" rows="3" maxlength="4000" data-b-nota placeholder="Escreva sua nota…" aria-label="Sua nota">${esc(d.nota || '')}</textarea><div class="cad-balao-pe"><div class="cad-balao-cores" role="group" aria-label="Cor do destaque">${Object.entries(C.CORES).map(([c, [nome, fundo]]) => { const on = !d.soNota && d.cor === c; return `<button type="button" class="cad-cor${on ? ' on' : ''}" data-b-cor="${c}" style="--m:${fundo}" aria-label="Cor ${nome}" aria-pressed="${on}"></button>`; }).join('')}</div><button type="button" class="qs-link cad-perigo" data-b-apagar>${B.ph('trash')} Apagar</button><button type="button" class="qg-btn" data-b-ok>Pronto</button></div>`;
             B.hydrate(balao);
         };
         let espera = 0;
@@ -605,8 +618,8 @@
         const filtro = { cor: '', soComNota: false };
         const node = UI.modal('cadMarcacoes', 'Minhas marcações', '<div class="cad-mc"></div>', '', true), root = node.querySelector('.cad-mc');
         const desenhar = () => {
-            const lista = C.marcacoes(appData, alvosDe(a), filtro);
-            root.innerHTML = `<div class="cad-mc-filtro" role="group" aria-label="Filtrar marcações"><button type="button" class="qg-pill${filtro.cor ? '' : ' on'}" data-mc-cor="" aria-pressed="${!filtro.cor}">Todas</button>${Object.entries(C.CORES).map(([c, [nome, fundo]]) => `<button type="button" class="qg-pill${filtro.cor === c ? ' on' : ''}" data-mc-cor="${c}" aria-pressed="${filtro.cor === c}"><i class="cad-mc-bola" style="--m:${fundo}"></i>${nome}</button>`).join('')}<button type="button" class="qg-pill${filtro.soComNota ? ' on' : ''}" data-mc-nota aria-pressed="${filtro.soComNota}">${B.ph('file-text')} Só com nota</button></div>${lista.length ? `<ol class="cad-mc-lista">${lista.map(d => `<li><button type="button" data-mc-ir="${esc(d.id)}"><i class="cad-mc-bola" style="--m:${d.soNota ? 'transparent' : C.CORES[d.cor]?.[1] || 'transparent'}"></i><span><b>“${esc(d.quote.slice(0, 200))}${d.quote.length > 200 ? '…' : ''}”</b>${d.nota ? `<small>${B.ph('file-text')} ${esc(d.nota.slice(0, 240))}${d.nota.length > 240 ? '…' : ''}</small>` : ''}</span></button></li>`).join('')}</ol>` : `<p class="qg-muted">${filtro.cor || filtro.soComNota ? 'Nada com esse filtro.' : 'Ainda não há marcações neste caderno. Selecione um trecho para marcar ou anotar.'}</p>`}`;
+            const lista = C.marcacoes(appData, alvosDe(a), filtro).filter(d => areaDoAlvo(d.alvo));
+            root.innerHTML = `<div class="cad-mc-filtro" role="group" aria-label="Filtrar marcações"><button type="button" class="qg-pill${filtro.cor ? '' : ' on'}" data-mc-cor="" aria-pressed="${!filtro.cor}">Todas</button>${Object.entries(C.CORES).map(([c, [nome, fundo]]) => `<button type="button" class="qg-pill${filtro.cor === c ? ' on' : ''}" data-mc-cor="${c}" aria-pressed="${filtro.cor === c}"><i class="cad-mc-bola" style="--m:${fundo}"></i>${nome}</button>`).join('')}<button type="button" class="qg-pill${filtro.soComNota ? ' on' : ''}" data-mc-nota aria-pressed="${filtro.soComNota}">${B.ph('file-text')} Só com nota</button></div>${lista.length ? `<ol class="cad-mc-lista">${lista.map(d => `<li><button type="button" data-mc-ir="${esc(d.id)}"><i class="cad-mc-bola" style="--m:${d.soNota ? 'transparent' : C.CORES[d.cor]?.[1] || 'transparent'}"></i><span><b>“${esc(trechoVisivel(d).slice(0, 200))}${trechoVisivel(d).length > 200 ? '…' : ''}”</b>${d.nota ? `<small>${B.ph('file-text')} ${esc(d.nota.slice(0, 240))}${d.nota.length > 240 ? '…' : ''}</small>` : ''}</span></button></li>`).join('')}</ol>` : `<p class="qg-muted">${filtro.cor || filtro.soComNota ? 'Nada com esse filtro.' : 'Ainda não há marcações neste caderno. Selecione um trecho para marcar ou anotar.'}</p>`}`;
             B.hydrate(root);
         };
         root.addEventListener('click', e => {
@@ -619,6 +632,27 @@
         });
         desenhar();
     }
+    /* Trecho de um bloco (parágrafo) dentro da área, para prender uma nota sem cor. */
+    function trechoDoBloco(area, bloco) {
+        const texto = bloco.textContent, quote = texto.trim().slice(0, 1500);
+        return quote ? { alvo: area.dataset.alvo, quote, offset: (bloco === area ? 0 : deslocamento(area, bloco, 0)) + texto.indexOf(quote) } : null;
+    }
+    function ultimoParagrafo(raiz = leituraAberta()) {
+        const area = [...(raiz?.querySelectorAll('.cad-arquivo [data-alvo]') || [])].at(-1);
+        if (!area) return null;
+        const bloco = [...area.querySelectorAll('p, li')].filter(x => x.textContent.trim()).at(-1) || area;
+        return trechoDoBloco(area, bloco);
+    }
+    function minhasViraNota(raiz) {
+        const a = atual(), guardada = a?.nota && dados().notas.find(n => n.id === a.nota.id), texto = String(guardada?.texto || '').trim();
+        if (!guardada || !temCode(a) || guardada.virouNota || !texto) return;
+        const fim = ultimoParagrafo(raiz);
+        if (!fim) return;
+        try { window.KingAutoBackup?.snapshot?.('Caderno: Minhas notas vira nota presa'); } catch { /* a cópia é extra */ }
+        const antes = structuredClone(dados());
+        const d = C.prenderNota(appData, { id: `destaque-minhas-${guardada.id}`, ...fim, texto: texto.length > 4000 ? `${texto.slice(0, 3900)}\n… (o texto inteiro continua em Mais > Versões)` : texto });
+        if (d) { guardada.virouNota = d.id; guardar(antes); }
+    }
     /* Anotações antigas por seção viram nota presa ao primeiro parágrafo da seção (com cópia de segurança antes). */
     function migrarAnotacoes(raiz) {
         const areas = [...raiz.querySelectorAll('.cad-arquivo [data-alvo]')].filter(el => C.anotacao(appData, el.dataset.alvo));
@@ -627,8 +661,8 @@
         const antes = structuredClone(dados());
         for (const el of areas) {
             const p = [...el.querySelectorAll('p')].find(x => x.textContent.trim()) || [...el.querySelectorAll('li, h1, h2, h3, h4, blockquote')].find(x => x.textContent.trim()) || el;
-            const texto = p.textContent, quote = texto.trim().slice(0, 1500);
-            C.migrarAnotacao(appData, el.dataset.alvo, { quote, offset: (p === el ? 0 : deslocamento(el, p, 0)) + texto.indexOf(quote) });
+            const t = trechoDoBloco(el, p);
+            if (t) C.migrarAnotacao(appData, el.dataset.alvo, t);
         }
         guardar(antes);
     }
@@ -747,7 +781,7 @@
             if (!window.KingFlashcards?.create) return showToast('Os flashcards não estão disponíveis agora.', true);
             return window.KingFlashcards.create({ deckId: a ? `t:${a.topic.id}` : '', front: frente.slice(0, 400), back: t.quote.slice(0, 800), label: a ? `Meu caderno: ${tituloDe(a)}`.slice(0, 100) : 'Meu caderno' });
         }
-        if (f === 'explicar') { esconderBarra(); return pedirIa('explicar', { trecho: t.quote, depoisDe: t.el.closest('[data-editor]') ? blocoDe(s.range.endContainer, t.el) : null }); }
+        if (f === 'explicar') { esconderBarra(); return pedirIa('explicar', { trecho: t.quote, depoisDe: t.el.closest('[data-editor]') ? blocoDe(s.range.endContainer, t.el) : null, onde: t.el.dataset.alvo && !s.editor ? { alvo: t.el.dataset.alvo, quote: t.quote, offset: t.off, ctx: fraseDe(s, t) } : null }); }
     }
     /* A frase fica dentro do parágrafo/item/célula do trecho: não junta texto de blocos vizinhos. */
     function fraseDe(s, t) {
@@ -760,7 +794,7 @@
     const blocoDe = (no, area) => { let n = no.nodeType === 1 ? no : no.parentElement; while (n && n.parentElement !== area) n = n.parentElement; return n; };
 
     /* ---------- IA só com o texto do caderno: entra como bloco "Feito pela IA" (editável e removível) ---------- */
-    async function pedirIa(acao, { trecho = '', depoisDe = null } = {}) {
+    async function pedirIa(acao, { trecho = '', depoisDe = null, onde = null } = {}) {
         const a = atual();
         if (!a) return;
         if (timerSalvar) salvarAgora();
@@ -768,8 +802,8 @@
         const fonte = C.fonteIa([parte]);
         if (!fonte.texto) return showToast('O caderno está vazio ou só tem imagem. Escreva o conteúdo antes: a IA não vai inventar.', true);
         const area = editorAberto();
-        if (!area) return;
         const NOMES = { explicar: 'Explicação (IA)', exemplo: 'Exemplo resolvido (IA)', resumir: 'Resumo em 5 linhas (IA)', perguntas: 'Perguntas de revisão (IA)' };
+        if (!area) return temCode(a) ? iaComoNota(a, acao, NOMES[acao], { trecho, onde, texto: fonte.texto }) : undefined;
         const espera = document.createElement('div');
         espera.className = 'cad-ia-espera'; espera.contentEditable = 'false'; espera.dataset.skip = '';
         espera.innerHTML = `${B.ph('sparkle')} Pedindo ao Gemini, só com o texto deste caderno…`; B.hydrate(espera);
@@ -789,6 +823,36 @@
             salvarAgora();
             if (!editorAberto()?.dataset.alvo) alvoPronto(area);
         } catch (erro) { espera.remove(); showToast(erro.message || 'A IA não respondeu agora.', true); }
+    }
+
+    /* Sem folha (caderno do Code): mostra a resposta da IA e oferece guardar como nota presa. */
+    async function iaComoNota(a, acao, nome, { trecho, onde, texto }) {
+        const node = UI.modal('cadIaNota', nome, `<div class="cad-ia-nota"><p class="qg-muted">${B.ph('sparkle')} Pedindo ao Gemini, só com o texto deste caderno…</p></div>`, '<button type="button" class="qg-btn light" data-close>Fechar</button><button type="button" class="qg-btn" data-ia-guardar disabled>Guardar como nota</button>', true);
+        B.hydrate(node);
+        let resposta = '';
+        try {
+            await window.kingGeminiReady;
+            if (!window.kingGemini?.cadernoIa) throw new Error('A IA não está disponível agora. Entre na sua conta e tente de novo.');
+            resposta = String(await window.kingGemini.cadernoIa({ acao, trecho, texto, subject: a.subject.subject, topic: tituloDe(a) }) || '').trim();
+        } catch (erro) { if (node.isConnected) node.querySelector('.cad-ia-nota').innerHTML = `<p>${esc(erro.message || 'A IA não respondeu agora.')}</p>`; return; }
+        if (!node.isConnected) return;
+        const corpo = node.querySelector('.cad-ia-nota');
+        corpo.innerHTML = `${trecho ? `<p><em>Sobre: “${esc(trecho.slice(0, 160))}${trecho.length > 160 ? '…' : ''}”</em></p>` : ''}<div class="markdown-cad">${htmlSeguro(C.render(resposta).html)}</div><p class="qg-muted">${onde ? 'Fica como nota presa a este trecho.' : 'Fica como nota presa ao fim do caderno.'}</p>`;
+        B.hydrate(corpo); formulas(corpo);
+        const botao = node.querySelector('[data-ia-guardar]');
+        botao.disabled = !resposta;
+        botao.addEventListener('click', () => {
+            const antes = structuredClone(dados()), nota = `${nome}:\n${resposta}`;
+            let d = null;
+            if (onde) {
+                const area = areaDoAlvo(onde.alvo), de = onde.offset, ate = onde.offset + onde.quote.length;
+                d = (area && C.destaqueEm(appData, onde.alvo, area.textContent, de, ate)) || C.destacar(appData, { alvo: onde.alvo, quote: onde.quote, offset: onde.offset, cor: 'amarelo', ctx: onde.ctx });
+                if (d) C.notaDoDestaque(appData, d.id, d.nota ? `${d.nota}\n\n${nota}` : nota);
+            } else { const fim = ultimoParagrafo(); if (fim) d = C.prenderNota(appData, { ...fim, texto: nota }); }
+            if (!d) return showToast('Não achei onde prender a nota agora.', true);
+            node.close();
+            if (guardar(antes)) { pintar(leituraAberta()); cartoesDosDestaques(); mostrarDesfazer('Guardado como nota.', () => { appData.cadernosRevisao = antes; guardar(); pintar(leituraAberta()); cartoesDosDestaques(); }); }
+        });
     }
 
     /* ---------- salvar ---------- */
@@ -1178,7 +1242,7 @@
     async function depoisDeDesenhar(raiz) {
         ligarEditor(raiz.querySelector('[data-editor]'));
         await imagensNuvem(raiz); await formulas(raiz);
-        migrarAnotacoes(raiz);
+        migrarAnotacoes(raiz); minhasViraNota(raiz);
         if (state.revisao) { fecharBalao(); return prepararRevisao(raiz); }
         pintar(raiz);
         ligarTinta(raiz);
@@ -1287,7 +1351,7 @@
     async function iaDoMenu(acao) {
         box.querySelector('details.cad-mais')?.removeAttribute('open');
         if (state.revisao) { state.revisao = false; await render(); }
-        if (!editorAberto()) return showToast('Abra a folha do caderno para a IA escrever nela.', true);
+        if (!editorAberto() && !temCode(atual())) return showToast('Abra a folha do caderno para a IA escrever nela.', true);
         pedirIa(acao);
     }
     const NOMES_PAPEL = { liso: 'liso', pautado: 'pautado', quadriculado: 'quadriculado' };

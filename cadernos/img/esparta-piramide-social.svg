@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 330" font-family="Arial, sans-serif">
+<rect width="640" height="330" fill="#fff"/>
+<text x="320" y="26" text-anchor="middle" font-size="18" font-weight="bold" fill="#1e293b">Sociedade espartana</text>
+<polygon points="320,45 370,125 270,125" fill="#dc2626"/>
+<polygon points="265,132 375,132 425,212 215,212" fill="#f97316"/>
+<polygon points="210,219 430,219 490,310 150,310" fill="#facc15"/>
+<g text-anchor="middle" fill="#1e293b">
+<text x="320" y="110" font-size="14" font-weight="bold" fill="#fff">5%</text>
+<text x="320" y="178" font-size="15" font-weight="bold">Periecos 10%</text>
+<text x="320" y="270" font-size="16" font-weight="bold">Hilotas 85%</text>
+</g>
+<g font-size="13" fill="#334155">
+<text x="390" y="80" font-weight="bold" fill="#b91c1c">Esparciatas</text>
+<text x="390" y="97">cidadãos-soldados, os únicos</text>
+<text x="390" y="114">com direitos políticos</text>
+<text x="440" y="168">livres, comerciantes e artesãos,</text>
+<text x="440" y="185">sem direitos políticos</text>
+<text x="20" y="250">servos do Estado,</text>
+<text x="20" y="267">presos à terra, trabalham</text>
+<text x="20" y="284">para os esparciatas</text>
+</g>
+</svg>

@@ -2,14 +2,24 @@
   "v": 1,
   "cadernos": [
     {
+      "assunto": "his-01.1",
+      "arquivo": "cadernos/historia/antiguidade/mesopotamia-e-egito.md",
+      "titulo": "Mesopotâmia e Egito",
+      "materia": "História",
+      "conteudo": "Antiguidade",
+      "secoes": 1,
+      "tamanho": 3859,
+      "atualizadoEm": "2026-12-10"
+    },
+    {
       "assunto": "mat-01.9",
       "arquivo": "cadernos/matematica/fundamentos-da-matematica/fracoes.md",
       "titulo": "Frações",
       "materia": "Matemática",
       "conteudo": "Fundamentos da Matemática",
       "secoes": 1,
-      "tamanho": 1256,
-      "atualizadoEm": "2026-12-08"
+      "tamanho": 1296,
+      "atualizadoEm": "2026-12-10"
     },
     {
       "assunto": "mat-01.7",

@@ -81,13 +81,8 @@ Finalização: quando eu escrever "fim da sessão" (ou "terminei"):
    (comprimida, máx. 300 KB; esquemas em SVG).
 6. Atualize cadernos/indice.json, rode o teste dos cadernos e publique
    (mudança só em cadernos/ pode ir direto para a main).
-7. Responda dizendo onde salvou e, depois, duas listas:
-   - O que faltou nas anotações (e foi completado).
-   - O que estava errado (e foi corrigido).
-   Classifique cada item pelo nível de atenção que merece:
-   🔴 alta (erro de conteúdo ou ponto que cai muito no ENEM: merece
-   explicação maior), 🟡 média (detalhe importante), 🟢 baixa (ajuste
-   pequeno). Para os itens 🔴, explique em 1 a 3 frases.
+7. Responda em no máximo 3 linhas: onde salvou, quantas seções e o que
+   foi completado.
 
 Nada pessoal vai para os cadernos: o repositório é público.
 

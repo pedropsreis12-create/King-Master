@@ -2,6 +2,16 @@
   "v": 1,
   "cadernos": [
     {
+      "assunto": "geo-01.1",
+      "arquivo": "cadernos/geografia/capitalismo-e-sistemas-economicos/modos-de-producao-ao-longo-da-historia.md",
+      "titulo": "Modos de Produção ao Longo da História",
+      "materia": "Geografia",
+      "conteudo": "Capitalismo e Sistemas Econômicos",
+      "secoes": 1,
+      "tamanho": 3620,
+      "atualizadoEm": "2026-12-11"
+    },
+    {
       "assunto": "his-01.2",
       "arquivo": "cadernos/historia/antiguidade/grecia-antiga.md",
       "titulo": "Grécia Antiga",

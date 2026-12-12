@@ -69,11 +69,11 @@ async function harness(savedUid) {
     return { state };
 }
 
-test('uma conta reconhecida espera a revisão da nuvem antes de mostrar os dados locais', async () => {
+test('a conta já salva neste aparelho abre na hora e confere a nuvem por trás', async () => {
     const { state } = await harness('estudante-1');
     assert.equal(typeof state.authListener, 'function');
     void state.authListener({ uid: 'estudante-1', email: 'estudante@example.com' });
-    assert.equal(state.unlocked, false);
+    assert.equal(state.unlocked, true);
     assert.equal(state.remoteReads, 1);
 });
 

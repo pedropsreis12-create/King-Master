@@ -155,7 +155,8 @@
     let signature = '', insight = null;
     function render() {
         if (document.documentElement.classList.contains('auth-pending') || !document.getElementById('dashboard').classList.contains('active')) return;
-        flexDaily();
+        // Arrumar o dia grava dados: espera a nuvem ser conferida para não repetir o que outro aparelho já fez.
+        if (!window.KingAbertura?.aguardandoNuvem) flexDaily();
         const today = iso(), plan = planFor(today), history = historyOf(today), items = plan.itens.filter(item => item.estado !== 'adiado'), open = items.filter(item => !Core.done(item, history)), current = open[0];
         const seconds = window.KingEstudo.todaySeconds(), goal = window.KingEstudo.goal(), pct = Math.min(100, seconds / goal * 100), streak = calcularSequenciaAtual(), closed = closure(today), late = new Date().getHours() >= EVENING || seconds >= goal;
         insight = insightOf();
@@ -351,6 +352,8 @@
     const refresh = () => { if (document.getElementById('dashboard').classList.contains('active')) render(); };
     window.addEventListener('king-master-section', event => { if (event.detail === 'dashboard') render(); });
     window.addEventListener('king-master-data-changed', refresh);
+    window.addEventListener('king-master-aberto', refresh);
+    window.addEventListener('king-master-auth-ready', refresh);
     setInterval(() => { if (!document.hidden) refresh(); checkReminders().catch(() => {}); }, 60000);
     setTimeout(render, 0);
     window.KingHoje = { render: refresh, closeDay, report, planFor, daySummary, examInfo, blocksOf };

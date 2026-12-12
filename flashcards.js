@@ -1155,7 +1155,8 @@
         if (action === 'restore') restoreTrash(button.dataset.id);
         if (action === 'expand') { const id = button.dataset.subject; expanded.has(id) ? expanded.delete(id) : expanded.add(id); render(); }
     });
-    window.addEventListener('king-master-auth-ready', () => setTimeout(migrateNow, 4000));
+    const aoEntrar = window.KingAbertura?.aoEntrar || (acao => window.addEventListener('king-master-auth-ready', acao));
+    aoEntrar(() => setTimeout(migrateNow, 4000));
     window.KingFlashcards = { render, updateDashboard, syncHighlights, fromNotebook, study, audio, challenge, create: openDrawer, manage, fromError, fromStudy, suggest, syncErrors, migrate: migrateNow, undo: undoMigration, settings };
     if (isOpen()) render(); else updateDashboard();
 })();

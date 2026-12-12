@@ -216,6 +216,7 @@ if (appData.themeColor === "#007aff") appData.themeColor = "#1d5fd1"; // o azul 
 aplicarCorDoSistema(appData.themeColor || '#1d5fd1');
 
 function saveAppData() { 
+    if (window.kingMasterCloudBridge?.importing) return; // a página está recarregando com a versão da nuvem
     window.KingTopicCore?.migrate(appData); window.KingCronogramaCore?.migrate(appData);
     sincronizarFilaSessoesPendentes();
     if (timerPersistenceReady) appData.timerState = captureTimerState();
@@ -596,6 +597,7 @@ window.kingMasterCloudBridge = {
     },
     importData: (dados, accountUid) => {
         if (!dados || typeof dados !== 'object') return;
+        window.kingMasterCloudBridge.importing = true;
         localStorage.setItem('qg_pedro_data', JSON.stringify({ ...defaultAppData, ...dados, accountUid: String(accountUid || '') }));
         // O fechamento causado pela importação não pode sobrescrever a versão da nuvem.
         timerPersistenceReady = false;
@@ -655,6 +657,7 @@ function showSection(sectionId) {
     if(sectionId === 'notas') renderizarNotasRapidas();
     atualizarIndicadoresNavegacao();
     window.dispatchEvent(new CustomEvent('king-master-section', { detail: sectionId }));
+    if (sectionId !== 'dashboard' && window.KingAbas && !window.KingAbas.prontas) window.KingAbas.abrir(sectionId);
 }
 
 function atualizarIndicadoresNavegacao() {

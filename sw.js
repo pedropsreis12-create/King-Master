@@ -1,5 +1,7 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261209-v58';
+const CACHE_VERSION = 'king-master-20261212-v59';
+// A mesma versão do ?v= do index.html. Cada versão tem o próprio cache, então arquivo antigo nunca se mistura com novo.
+const VERSAO = CACHE_VERSION.replace('king-master-', '');
 const APP_SHELL = [
     './',
     './index.html',
@@ -20,6 +22,8 @@ const APP_SHELL = [
     './entrada.css',
     './modo-teste.js',
     './king-theme.js',
+    './firebase-config.js',
+    './abertura.js',
     './auth-warmup.js',
     './timer-recovery.js',
     './cronograma-core.js',
@@ -48,6 +52,7 @@ const APP_SHELL = [
     './king-base.js',
     './king-dica.js',
     './king-ui.js',
+    './king-abas.js',
     './account-reset.js',
     './script.js',
     './materias.js',
@@ -97,11 +102,24 @@ const APP_SHELL = [
     './assets/logo.svg'
 ];
 
+const paginaAtual = texto => texto.includes(`?v=${VERSAO}"`);
+const comVersao = caminho => /\.(js|css)$/.test(caminho) ? `${caminho}?v=${VERSAO}` : caminho;
+
 self.addEventListener('install', event => {
-    event.waitUntil(caches.open(CACHE_VERSION)
-        .then(cache => cache.addAll(APP_SHELL))
-        .catch(() => undefined)
-        .then(() => self.skipWaiting()));
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE_VERSION);
+        const pagina = await fetch('./index.html', { cache: 'no-store' });
+        // A página precisa ser desta mesma versão; senão a publicação ainda está no meio e tenta de novo depois.
+        if (!pagina.ok || !paginaAtual(await pagina.clone().text())) throw new Error('Publicação incompleta');
+        await cache.put('./index.html', pagina);
+        await Promise.all(APP_SHELL.filter(caminho => !['./', './index.html'].includes(caminho)).map(async caminho => {
+            try {
+                const endereco = comVersao(caminho), resposta = await fetch(endereco);
+                if (resposta.ok) await cache.put(endereco, resposta);
+            } catch { /* o que faltar vem da rede quando for usado */ }
+        }));
+        await self.skipWaiting();
+    })());
 });
 
 self.addEventListener('activate', event => {
@@ -112,6 +130,21 @@ self.addEventListener('activate', event => {
         self.clients.claim()
     ]));
 });
+
+// Abre na hora com a página guardada e confere a publicada por trás. Se houver versão nova, o navegador
+// instala o service worker dela, que traz todos os arquivos juntos.
+async function abrirSite(event, request) {
+    const cache = await caches.open(CACHE_VERSION), guardada = await cache.match('./index.html');
+    const rede = fetch(request, { cache: 'no-cache' }).then(async resposta => {
+        if (!resposta.ok) return resposta;
+        if (paginaAtual(await resposta.clone().text())) await cache.put('./index.html', resposta.clone());
+        else self.registration.update().catch(() => {});
+        return resposta;
+    });
+    if (!guardada) return rede;
+    event.waitUntil(rede.catch(() => undefined));
+    return guardada;
+}
 
 self.addEventListener('fetch', event => {
     const request = event.request;
@@ -131,13 +164,10 @@ self.addEventListener('fetch', event => {
     if (url.origin !== self.location.origin) return;
 
     if (request.mode === 'navigate') {
-        // Ignora a cópia de 10 minutos do navegador: senão a correção publicada demora a aparecer.
-        event.respondWith(fetch(request, { cache: 'no-cache' })
-            .then(response => {
-                if (response.ok) caches.open(CACHE_VERSION).then(cache => cache.put('./index.html', response.clone()));
-                return response;
-            })
-            .catch(async () => (await caches.match(request)) || (await caches.match('./index.html'))));
+        const inicio = new URL(APP_URL).pathname;
+        if (url.pathname === inicio || url.pathname === `${inicio}index.html`) event.respondWith(abrirSite(event, request));
+        // Outras páginas (privacidade, recuperar senha): sempre da rede, com a cópia guardada para quando faltar internet.
+        else event.respondWith(fetch(request, { cache: 'no-cache' }).catch(async () => (await caches.match(request, { ignoreSearch: true })) || Response.error()));
         return;
     }
 
@@ -161,22 +191,29 @@ self.addEventListener('fetch', event => {
     }
     if (!['script', 'style', 'image', 'font', 'manifest'].includes(request.destination)) return;
 
-    // Código e estilos precisam priorizar a versão publicada; o cache é apenas
-    // uma saída offline. Isso evita que um arquivo antigo sobreviva a um deploy.
+    const guardar = (chave, resposta) => {
+        if (!resposta.ok) return;
+        const copia = resposta.clone();
+        event.waitUntil(caches.open(CACHE_VERSION).then(cache => cache.put(chave, copia)).catch(() => undefined));
+    };
     if (request.destination === 'script' || request.destination === 'style') {
-        event.respondWith(fetch(request).then(response => {
-            if (response.ok) caches.open(CACHE_VERSION).then(cache => cache.put(cacheKey, response.clone()));
-            return response;
-        }).catch(() => caches.match(cacheKey)));
+        // Arquivo desta versão: o conteúdo nunca muda, então sai direto do aparelho.
+        if (url.searchParams.get('v') === VERSAO) {
+            event.respondWith(caches.open(CACHE_VERSION).then(cache => cache.match(request.url)).then(guardado => guardado
+                || fetch(request).then(resposta => { guardar(request.url, resposta); return resposta; })));
+            return;
+        }
+        // De outra versão (ou sem versão): rede primeiro, sem guardar com o nome errado.
+        event.respondWith(fetch(request).then(resposta => { if (!url.searchParams.has('v')) guardar(cacheKey, resposta); return resposta; })
+            .catch(async () => (await caches.match(cacheKey)) || Response.error()));
         return;
     }
 
     event.respondWith(caches.match(cacheKey).then(cached => {
-        const refreshed = fetch(request).then(response => {
-            if (response.ok) caches.open(CACHE_VERSION).then(cache => cache.put(cacheKey, response.clone()));
-            return response;
-        }).catch(() => cached);
-        return cached || refreshed;
+        const refreshed = fetch(request).then(response => { guardar(cacheKey, response); return response; });
+        if (!cached) return refreshed;
+        event.waitUntil(refreshed.catch(() => undefined));
+        return cached;
     }));
 });
 self.addEventListener('notificationclick', event => {

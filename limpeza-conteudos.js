@@ -76,6 +76,7 @@
         });
     }
 
-    window.addEventListener('king-master-auth-ready', () => setTimeout(rodar, 1500));
+    const aoEntrar = window.KingAbertura?.aoEntrar || (acao => window.addEventListener('king-master-auth-ready', acao));
+    aoEntrar(() => setTimeout(rodar, 1500));
     window.KingLimpeza = { rodar, abrirConferir, mostrarResumo };
 })();

@@ -146,10 +146,12 @@
         else setTimeout(start, 1600);
     }
 
-    function maybeShowOnboarding() {
+    async function maybeShowOnboarding() {
         if (appData.onboardingCompleted) return;
         const hasData = Number(appData.totalStudySeconds || 0) > 0 || ['cycleItems','historyItems','agendamentoItems','simuladosItems','redacaoItems','revisoesItems'].some(key => appData[key]?.length);
         if (hasData) { appData.onboardingCompleted = true; saveAppData(); return; }
+        await window.KingAbas?.carregar();
+        if (appData.onboardingCompleted) return;
         if (window.KingStudyEvolution?.openProfile) window.KingStudyEvolution.openProfile();
         else document.getElementById('onboardingModal')?.classList.add('active');
     }
@@ -165,6 +167,30 @@
         if (!('serviceWorker' in navigator)) return null;
         try { return await navigator.serviceWorker.register('./sw.js?v=20260929-offline-v5'); }
         catch { return null; }
+    }
+
+    // Guarda os arquivos do site só depois que a tela apareceu, para não disputar a internet com ela.
+    function agendarPwa() {
+        if (!('serviceWorker' in navigator)) return;
+        let registrado = false;
+        const registrar = () => { if (registrado) return; registrado = true; registerPwa(); };
+        window.KingAbas?.carregadas.then(registrar);
+        const reserva = () => setTimeout(registrar, 8000);
+        if (document.readyState === 'complete') reserva(); else window.addEventListener('load', reserva, { once: true });
+        // Saiu uma versão nova: entra sozinha só se ninguém mexeu na página ainda; senão, avisa.
+        if (!navigator.serviceWorker.controller) return;
+        let mexeu = false, trocou = false;
+        for (const tipo of ['pointerdown', 'keydown']) window.addEventListener(tipo, () => { mexeu = true; }, { capture: true, passive: true });
+        navigator.serviceWorker.addEventListener('controllerchange', async () => {
+            if (trocou) return;
+            trocou = true;
+            // A página já pode ser a nova (veio da rede): aí não há o que trocar.
+            const versao = document.querySelector('script[src^="abertura.js"]')?.src.split('?v=')[1];
+            if (versao && await caches.has(`king-master-${versao}`).catch(() => false)) return;
+            const ocupado = mexeu || window.kingMasterCloudBridge?.timerRunning?.() || document.querySelector('dialog[open], .modal-overlay.active');
+            if (!ocupado) return location.reload();
+            showToast('Saiu uma versão nova do King Master. Ela entra quando você recarregar a página.');
+        });
     }
 
     function syncReminderUi() {
@@ -225,6 +251,6 @@
     window.addEventListener('resize', () => { if (window.innerWidth > 1100) fecharMenuMovel(); }, { passive: true });
     window.addEventListener('orientationchange', fecharMenuMovel, { passive: true });
     document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('motion-page-hidden', document.hidden));
-    registerPwa(); applyAccessibility(); syncReminderUi(); syncStudySettingsUi(); renderDailyMissions(); checkReminder(); scheduleMotionSample();
+    agendarPwa(); applyAccessibility(); syncReminderUi(); syncStudySettingsUi(); renderDailyMissions(); checkReminder(); scheduleMotionSample();
     setInterval(checkReminder, 30000);
 })();

@@ -105,18 +105,42 @@ function startRecoveryCooldown(seconds = 45) {
     recoveryCooldownTimer = setInterval(update, 1000);
 }
 
-function lockApplication(message = 'Entre para acessar seu painel.') {
+// estado "login" mostra o formulário; "espera" mostra só o logo com "Carregando…".
+function lockApplication(message = 'Entre para acessar seu painel.', estado = 'login') {
     document.documentElement.classList.add('auth-pending');
+    openedUid = ''; announcedUid = '';
+    if (authGate?.dataset) authGate.dataset.estado = estado;
+    const hint = document.getElementById('authLoadingHint');
+    if (hint) hint.hidden = true;
     document.querySelectorAll('nav,main,.settings-panel,.qg-timer,.ai-qg-panel').forEach(element => element.inert = true);
     if (authGate) authGate.setAttribute('aria-hidden', 'false');
     setAuthFeedback(message);
 }
 
-function unlockApplication(user) {
+let openedUid = '';
+let announcedUid = '';
+// Libera a tela com os dados deste aparelho. As rotinas automáticas (arrumar o dia, migrações)
+// só começam em announceAccount, depois que a nuvem foi conferida.
+function openApplication(uid) {
+    if (openedUid === uid) return;
+    openedUid = uid;
+    if (window.KingAbertura) window.KingAbertura.aguardandoNuvem = announcedUid !== uid;
     document.documentElement.classList.remove('auth-pending');
     document.querySelectorAll('nav,main,.settings-panel,.qg-timer,.ai-qg-panel').forEach(element => element.inert = false);
     if (authGate) authGate.setAttribute('aria-hidden', 'true');
-    window.dispatchEvent(new CustomEvent('king-master-auth-ready', { detail: { uid: user.uid } }));
+    window.dispatchEvent(new CustomEvent('king-master-aberto', { detail: { uid } }));
+}
+
+function announceAccount(uid) {
+    if (announcedUid === uid) return;
+    announcedUid = uid;
+    if (window.KingAbertura) window.KingAbertura.aguardandoNuvem = false;
+    window.dispatchEvent(new CustomEvent('king-master-auth-ready', { detail: { uid } }));
+}
+
+function unlockApplication(user) {
+    openApplication(user.uid);
+    announceAccount(user.uid);
 }
 
 function setAuthMode(mode) {
@@ -208,6 +232,10 @@ if (window.KING_TESTE) {
         syncNow: () => window.showToast?.('☁ A nuvem ainda não foi vinculada.', true)
     };
 } else {
+    // Conta já salva neste aparelho: abre com os dados locais antes mesmo de falar com a internet.
+    // A resposta do Firebase, logo depois, confirma a conta ou volta para a tela de entrada.
+    let authAnswered = false;
+    window.KingAbertura?.contaSalva?.then(saved => { if (saved && !authAnswered) openApplication(window.KingAbertura.uid); });
     try {
     const authCore = window.kingMasterAuthWarmup || Promise.all([
         import('https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js'),
@@ -250,6 +278,7 @@ if (window.KING_TESTE) {
     let uploadInFlight = null;
     let signingOut = false;
     let applyingRemote = false;
+    let cloudFailed = false;
     let unsubscribeRemote = null;
     const clientIdKey = 'kingMasterCloudClientId';
     const clientId = localStorage.getItem(clientIdKey) || crypto.randomUUID();
@@ -1141,7 +1170,16 @@ Transcreva a escrita à mão desta imagem.`;
         localStorage.setItem(window.KingCloudState.IDENTITY_KEY, JSON.stringify(window.KingCloudState.identity(user.uid, cloudRevision, lastLocalRevision, clientId)));
     };
 
-    async function downloadRemote(user, remoteData, cloudRevision, epoch = sessionEpoch) {
+    const belongsTo = (data, uid) => Boolean(data) && data.accountUid === uid;
+    // Primeira abertura sem o ponto em comum guardado: usa a cópia lida antes de qualquer alteração.
+    async function ensureSyncBase(user) {
+        const opening = window.KingAbertura?.base;
+        if (!opening || !belongsTo(opening.data, user.uid) || opening.revision !== Number(readIdentity()?.cloudRevision || 0)) return;
+        if (!(await syncBase.get(user.uid))) await syncBase.set(user.uid, opening.data, opening.revision);
+    }
+
+    // decidedOn: a versão local que estava valendo quando se decidiu baixar a da nuvem.
+    async function downloadRemote(user, remoteData, cloudRevision, epoch = sessionEpoch, decidedOn = localSnapshot()) {
         if (epoch !== sessionEpoch || currentUser?.uid !== user.uid) return;
         if (!remoteData || typeof remoteData !== 'object') throw new Error('O arquivo da nuvem está incompleto.');
         if (remoteData.accountUid && remoteData.accountUid !== user.uid) throw new Error('O arquivo da nuvem pertence a outra conta.');
@@ -1149,9 +1187,19 @@ Transcreva a escrita à mão desta imagem.`;
         clearTimeout(uploadTimer); uploadTimer = null;
         await syncBase.set(user.uid, remoteData, cloudRevision);
         if (epoch !== sessionEpoch || currentUser?.uid !== user.uid) { applyingRemote = false; return; }
+        // O site já está aberto: se algo foi registrado aqui durante o download, junta em vez de substituir.
+        const current = localSnapshot(), identity = readIdentity();
+        if (identity?.uid === user.uid && belongsTo(current, user.uid) && belongsTo(decidedOn, user.uid)
+            && Number(current.lastModifiedAt || 0) !== Number(decidedOn.lastModifiedAt || 0)) {
+            await syncBase.set(user.uid, decidedOn, Number(identity.cloudRevision || 0));
+            applyingRemote = false;
+            accountReadyUid = user.uid;
+            return uploadLocal(user, true, epoch);
+        }
         rememberIdentity(user, cloudRevision, Number(remoteData.lastModifiedAt || 0));
         updateCloudUi('syncing', user, 'Baixando seu progresso mais recente…');
         setAuthFeedback('Recuperando seus dados neste dispositivo…', 'success');
+        lockApplication('Atualizando com a versão mais recente…', 'espera');
         window.kingMasterCloudBridge?.importData?.(remoteData, user.uid);
     }
 
@@ -1192,7 +1240,7 @@ Transcreva a escrita à mão desta imagem.`;
         if (outcome.stale || epoch !== sessionEpoch || currentUser?.uid !== user.uid) return;
         if (outcome.remote) {
             if (outcome.merged) window.showToast?.('☁ Juntamos o que você registrou aqui com o que veio de outro aparelho.');
-            return downloadRemote(user, outcome.remote, outcome.revision, epoch);
+            return downloadRemote(user, outcome.remote, outcome.revision, epoch, data);
         }
         rememberIdentity(user, outcome.revision, Number(data.lastModifiedAt || 0));
         syncBase.set(user.uid, { ...data, accountUid: user.uid }, outcome.revision);
@@ -1204,12 +1252,17 @@ Transcreva a escrita à mão desta imagem.`;
         updateCloudUi('syncing', user, 'Comparando este dispositivo com a nuvem…');
         const remoteSnapshot = await firestoreSdk.getDoc(userDocument(user));
         if (epoch !== sessionEpoch || currentUser?.uid !== user.uid || auth.currentUser?.uid !== user.uid) return 'stale';
-        const local = localSnapshot();
+        await ensureSyncBase(user);
+        if (epoch !== sessionEpoch || currentUser?.uid !== user.uid) return 'stale';
         const remote = remoteSnapshot.exists() ? remoteSnapshot.data() : null;
         if (remote?.ownerUid && remote.ownerUid !== user.uid) throw new Error('O documento da nuvem pertence a outra conta.');
         if (remote?.data?.accountUid && remote.data.accountUid !== user.uid) throw new Error('Os dados da nuvem pertencem a outra conta.');
         const remoteRevision = Number(remote?.cloudRevision || 0);
         const localIdentity = readIdentity();
+        // Cronômetro rodando aqui e novidade na nuvem: salva o tempo atual antes, para entrar na junção.
+        if (openedUid === user.uid && remoteRevision > Number(localIdentity?.cloudRevision || 0)
+            && window.kingMasterCloudBridge?.timerRunning?.()) { try { window.saveAppData?.(); } catch {} }
+        const local = localSnapshot();
         // Backups antigos sem UID não são prova de posse. Baixe a cópia autenticada
         // uma vez antes de liberar o painel ou permitir qualquer envio.
         const trustedIdentity = local?.accountUid === user.uid ? localIdentity : null;
@@ -1221,7 +1274,12 @@ Transcreva a escrita à mão desta imagem.`;
             window.kingMasterCloudBridge?.resetForAccount?.(user.displayName || user.email?.split('@')[0] || 'Estudante', user.uid);
             return 'reloading';
         }
-        if (decision === 'download') { await downloadRemote(user, remote?.data, remoteRevision, epoch); return 'reloading'; }
+        if (decision === 'download') {
+            await downloadRemote(user, remote?.data, remoteRevision, epoch, local);
+            if (applyingRemote) return 'reloading';
+            if (epoch === sessionEpoch) accountReadyUid = user.uid;
+            return epoch === sessionEpoch ? 'ready' : 'stale';
+        }
         accountReadyUid = user.uid;
         if (decision === 'merge' || decision === 'upload') {
             await uploadLocal(user, true, epoch);
@@ -1461,11 +1519,14 @@ Transcreva a escrita à mão desta imagem.`;
     async function finishAccountLoading(user, epoch = sessionEpoch) {
         const local = localSnapshot();
         const recognizedHere = readIdentity()?.uid === user.uid && local?.accountUid === user.uid;
-        // Mesmo o cache identificado aguarda a revisão remota. Assim, um reset
-        // feito em outro aparelho nunca exibe dados antigos durante a entrada.
+        // A mesma conta deste aparelho abre na hora; a nuvem é conferida por trás e, se
+        // houver novidade (um reset em outro aparelho, por exemplo), a tela recarrega.
+        if (recognizedHere) openApplication(user.uid);
+        else lockApplication('Sincronizando sua conta…', 'espera');
         setAuthBusy(true);
         if (authCloudRetryButton) authCloudRetryButton.hidden = true;
         setAuthFeedback('Sincronizando sua conta…');
+        cloudFailed = false;
         try {
             const status = await reconcile(user, epoch);
             if (status === 'reloading' || status === 'stale' || epoch !== sessionEpoch) return;
@@ -1474,14 +1535,18 @@ Transcreva a escrita à mão desta imagem.`;
             setAuthFeedback('Conta sincronizada.', 'success');
         } catch (error) {
             if (epoch !== sessionEpoch) return;
+            cloudFailed = true;
             const identity = readIdentity();
             updateCloudUi('error', user, 'Sua conta entrou, mas a nuvem está temporariamente indisponível.');
             if (identity?.uid === user.uid && localSnapshot()?.accountUid === user.uid) {
                 if (recognizedHere) unlockApplication(user);
                 window.showToast?.('☁ Conta reconhecida. Seus dados deste aparelho estão disponíveis; a nuvem tentará reconectar.', true);
             } else {
-                lockApplication('Sua conta foi reconhecida, mas não foi possível carregar seus dados da nuvem. Tente novamente.');
+                const message = 'Sua conta foi reconhecida, mas não foi possível carregar seus dados da nuvem. Tente novamente.';
+                lockApplication(message, 'espera');
                 if (authCloudRetryButton) authCloudRetryButton.hidden = false;
+                const hint = document.getElementById('authLoadingHint');
+                if (hint) { hint.hidden = false; hint.querySelector('p').textContent = message; }
             }
             console.warn('Falha ao carregar os dados da conta após a autenticação.', error?.code || error?.message || error);
         } finally {
@@ -1643,13 +1708,15 @@ Transcreva a escrita à mão desta imagem.`;
     };
 
     authSdk.onAuthStateChanged(auth, async user => {
+        authAnswered = true;
         sessionEpoch++;
         accountReadyUid = '';
         clearTimeout(uploadTimer); uploadTimer = null;
         unsubscribeRemote?.(); unsubscribeRemote = null;
         const epoch = sessionEpoch;
-        if (currentUser?.uid && currentUser.uid !== user?.uid) {
-            lockApplication('Trocando para o espaço desta conta…');
+        const previousUid = currentUser?.uid || openedUid;
+        if (previousUid && previousUid !== 'preview-local' && previousUid !== user?.uid) {
+            lockApplication('Trocando para o espaço desta conta…', 'espera');
             sessionStorage.removeItem('kingMasterOpenTopic');
             sessionStorage.removeItem('kingMasterActiveSection');
         }
@@ -1674,9 +1741,16 @@ Transcreva a escrita à mão desta imagem.`;
         await finishAccountLoading(user, epoch);
     });
 
-    window.addEventListener('online', () => {
-        if (currentUser && document.documentElement.classList.contains('auth-pending')) finishAccountLoading(currentUser);
-    });
+    // Sem resposta da nuvem na abertura: tenta de novo quando a internet volta ou a pessoa retorna à página.
+    document.getElementById('authLoadingOther')?.addEventListener('click', () => lockApplication('Entre com a conta que você quer usar.'));
+    let retrying = false;
+    const retryCloud = async () => {
+        if (!cloudFailed || retrying || signingOut || applyingRemote || !currentUser) return;
+        retrying = true;
+        try { await finishAccountLoading(currentUser); } finally { retrying = false; }
+    };
+    window.addEventListener('online', retryCloud);
+    document.addEventListener?.('visibilitychange', () => { if (document.visibilityState === 'visible') retryCloud(); });
 
     window.kingCloud = {
         signIn: async () => {
@@ -1702,14 +1776,21 @@ Transcreva a escrita à mão desta imagem.`;
         getReviewImage,
         deleteReviewImage
     };
-    initializeGemini().catch(error => {
+    const startGemini = () => initializeGemini().catch(error => {
         finishGeminiInitialization();
         console.warn('O Gemini do QG não pôde iniciar, mas o acesso à conta continua disponível.', error?.message || error);
     });
+    // A IA só é preparada junto com as outras abas, para não disputar a internet com a tela inicial.
+    if (window.KingAbas) window.KingAbas.carregadas.then(startGemini); else startGemini();
     } catch (error) {
         finishGeminiInitialization();
         updateCloudUi('error', null, 'A conexão com a nuvem não pôde ser iniciada.');
-        lockApplication('A conexão segura não pôde ser iniciada. Recarregue a página e tente novamente.');
+        // Com a conta já aberta neste aparelho (sem internet, por exemplo), o estudo continua;
+        // o que for registrado fica salvo aqui e segue para a nuvem na próxima abertura.
+        authAnswered = true;
+        const savedHere = await window.KingAbertura?.contaSalva;
+        if (savedHere) { openApplication(window.KingAbertura.uid); announceAccount(window.KingAbertura.uid); }
+        else lockApplication('A conexão segura não pôde ser iniciada. Recarregue a página e tente novamente.');
         window.kingCloud = {
             signIn: () => updateCloudUi('error', null, 'A conexão com a nuvem não pôde ser iniciada.'),
             signOut: () => {},

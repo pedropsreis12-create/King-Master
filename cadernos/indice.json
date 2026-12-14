@@ -37,9 +37,19 @@
       "titulo": "Frações",
       "materia": "Matemática",
       "conteudo": "Fundamentos da Matemática",
-      "secoes": 1,
-      "tamanho": 1296,
-      "atualizadoEm": "2026-12-10"
+      "secoes": 3,
+      "tamanho": 4910,
+      "atualizadoEm": "2026-12-14"
+    },
+    {
+      "assunto": "mat-01.8",
+      "arquivo": "cadernos/matematica/fundamentos-da-matematica/mmc-e-mdc.md",
+      "titulo": "MMC e MDC",
+      "materia": "Matemática",
+      "conteudo": "Fundamentos da Matemática",
+      "secoes": 3,
+      "tamanho": 5398,
+      "atualizadoEm": "2026-12-14"
     },
     {
       "assunto": "mat-01.7",

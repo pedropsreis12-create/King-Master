@@ -44,7 +44,9 @@
         const due = order(entries.filter(entry => entry.due && entry.due <= today)), list = [], overflow = [];
         let used = Math.max(0, spent);
         // Data escolhida à mão é sempre hoje: entra primeiro, mesmo num dia cheio. O resto só entra se couber.
-        for (const entry of [...due.filter(entry => entry.manual), ...due.filter(entry => !entry.manual)]) { const cost = minutes([entry]); if (entry.manual || used + cost <= budget || (!used && budget > 0)) { list.push(entry); used += cost; } else overflow.push(entry); }
+        // Um conteúdo sempre tem lugar antes dos erros e flashcards: ele é mais longo e ficaria sem vaga num dia de muitos erros.
+        const manual = due.filter(entry => entry.manual), first = manual.some(entry => entry.kind === 'review') ? [] : due.filter(entry => !entry.manual && entry.kind === 'review').slice(0, 1);
+        for (const entry of [...manual, ...first, ...due.filter(entry => !entry.manual && !first.includes(entry))]) { const cost = minutes([entry]); if (entry.manual || used + cost <= budget || (!used && budget > 0)) { list.push(entry); used += cost; } else overflow.push(entry); }
         return { today: mix(list), overflow, due, overdue: due.filter(entry => entry.due < today).length, minutes: minutes(list), overdueMinutes: minutes(due.filter(entry => entry.due < today)) };
     }
     /* O que sobra de hoje já aparece em amanhã. */

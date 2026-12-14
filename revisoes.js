@@ -363,12 +363,15 @@
     }
     function drawQuick(entry, enter) {
         const c = run.card, { q: question, nova } = c.quick[c.quickAt], last = c.quickAt + 1 >= c.quick.length;
-        frame(entry, `${stepper('questions')}<p class="rv-ask">Questão ${c.quickAt + 1} de ${c.quick.length}${isEnem(question) ? ' · ENEM' : ''}${nova ? '' : ' · já feita antes'}</p><p class="qg-muted rv-hint">A nota sai do seu acerto.</p><div class="rv-question"></div>`, `<button type="button" class="qs-link" data-rv="quickSkip">Não sei</button><button type="button" class="qg-btn" data-rv="quickNext" disabled>${!last ? 'Próxima questão' : c.perguntas?.length ? 'Continuar' : 'Conferir'}</button>`, enter);
+        frame(entry, `${stepper('questions')}<p class="rv-ask">Questão ${c.quickAt + 1} de ${c.quick.length}${isEnem(question) ? ' · ENEM' : ''}${nova ? '' : ' · já feita antes'}</p><p class="qg-muted rv-hint">A nota sai do seu acerto. Questão fora do assunto? Toque na bandeira para reportar: ela não conta.</p><div class="rv-question"></div>`, `<button type="button" class="qs-link" data-rv="quickSkip">Não sei</button><button type="button" class="qg-btn" data-rv="quickNext" disabled>${!last ? 'Próxima questão' : c.perguntas?.length ? 'Continuar' : 'Conferir'}</button>`, enter);
         let content = null;
         window.KingTreino.embed(run.node.querySelector('.rv-question'), question, { onAnswer: (_, answer) => { content = answer.q; }, onDone: ok => { c.answers.push({ id: question.id, entry: question, q: content, ok, nova }); const foot = run.node; foot.querySelector('[data-rv=quickNext]').disabled = false; foot.querySelector('[data-rv=quickSkip]')?.remove(); } });
     }
+    // Questão reportada (gabarito errado, fora do assunto...) não entra na nota nem no selo.
+    const reported = id => Boolean(window.KingQuestoesBanco?.banco().reportadas?.[id]);
     function afterQuick() {
         const c = run.card;
+        c.answers = c.answers.filter(answer => !reported(answer.id));
         c.quickAt++; run.node.scrollTop = 0;
         if (c.quickAt >= c.quick.length && !c.perguntas?.length) toCheck(); else draw(c.quickAt >= c.quick.length);
     }
@@ -481,7 +484,7 @@
             quickSkip() {
                 const { q, nova } = c.quick[c.quickAt];
                 // Questão que não abriu (internet) sai da conta; "Não sei" vale como erro.
-                if (r.node.querySelector('.rv-question .qs-fail')) { c.quick.splice(c.quickAt, 1); c.quickAt--; } else c.answers.push({ id: q.id, entry: q, q: null, ok: false, nova, skipped: true });
+                if (r.node.querySelector('.rv-question .qs-fail') || reported(q.id)) { c.quick.splice(c.quickAt, 1); c.quickAt--; } else c.answers.push({ id: q.id, entry: q, q: null, ok: false, nova, skipped: true });
                 afterQuick();
             },
             pick() { const top = r.node.scrollTop; c.pick = button.dataset.answer; draw(); r.node.scrollTop = top; r.node.querySelector(`[data-rv=pick][data-answer=${c.pick}]`)?.focus({ preventScroll: true }); },

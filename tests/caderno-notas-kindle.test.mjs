@@ -90,6 +90,6 @@ test('tela: barra com 4 cores + Anotar, papelzinho, balão, revisão esconde, fl
     assert.match(tela, /if \(state\.revisao\) return;\n\s+const camada/, 'revisão: sem papelzinho');
     assert.match(tela, /if \(state\.revisao \|\| !C\.destaquePorId/, 'revisão: sem balão');
     assert.match(tela, /if \(f\.soNota\) continue;/, 'papelzinho não pinta');
-    assert.match(ler('flashcards.js'), /destaques\.filter\(d => !d\.soNota\)/);
+    assert.doesNotMatch(ler('flashcards.js'), /destaques\.filter|syncHighlights/, 'destaque nenhum vira cartão sozinho');
     assert.ok(css.includes('.cad-papel::before') && css.includes('.cad-balao {'));
 });

@@ -61,6 +61,16 @@ test('limite do dia: com mais questões cabem menos conteúdos, e o limite não 
     assert.ok(cheio.today.some(x => x.id === 3), 'data escolhida à mão fica no dia');
 });
 
+test('muitos erros acumulados não tiram a vaga do conteúdo', () => {
+    const erros = Array.from({ length: 20 }, (_, i) => ({ id: `e${i}`, kind: 'error', subjectId: 'x', due: '2026-12-01', minutes: 4, weight: 1 }));
+    const dia = Rev.build([...erros, { id: 'c', kind: 'review', subjectId: 'y', due: '2026-12-10', minutes: 17, weight: 0 }], { today: '2026-12-10', budget: 40, spent: 0 });
+    assert.ok(dia.today.some(x => x.id === 'c'));
+    assert.ok(dia.minutes <= 40);
+});
+test('questão reportada não entra na nota', () => {
+    assert.match(js, /c\.answers = c\.answers\.filter\(answer => !reported\(answer\.id\)\);/);
+});
+
 test('intervalos meus: aceita "1, 3, 7, 15, 30" e limpa o que não serve', () => {
     assert.deepEqual(Rev.parseIntervals('1, 3, 7, 15, 30'), [1, 3, 7, 15, 30]);
     assert.deepEqual(Rev.parseIntervals('7 3 3 0 999 x'), [3, 7]);

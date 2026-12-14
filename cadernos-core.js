@@ -439,7 +439,8 @@
         let melhor = null;
         for (const ponto of pontos) {
             const comuns = [...new Set([...fracas, ...fortes])].filter(p => ponto.tem.has(p));
-            if (comuns.length < 2) continue;
+            // Pouca coisa em comum não é o ponto do erro: melhor dizer que o caderno não fala disso.
+            if (comuns.length < (comuns.some(p => fortes.has(p)) ? 2 : 4)) continue;
             const nota = comuns.reduce((n, p) => n + peso(p) * (fortes.has(p) ? 2 : 1) * (ponto.nome.has(p) ? 1.5 : 1), 0) / Math.sqrt(12 + ponto.tem.size);
             if (!melhor || nota > melhor.nota) melhor = { caderno: ponto.caderno, titulo: ponto.titulo, texto: ponto.texto.slice(0, 4000), nota };
         }

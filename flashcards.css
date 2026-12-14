@@ -296,6 +296,7 @@ html[data-theme="dark"] .fc-heat-dot.high, html[data-theme="dark"] .fc-heat-cell
 .fc-inbox-tip { margin: 0 0 12px; }
 .fc-wait { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 .fc-wait > div:first-child { display: grid; gap: 2px; }
-.fc-wait p { color: var(--text-main); }
+.fc-wait-back { margin: 4px 0 2px; }
 .fc-wait-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .fc-wait-acts .qg-btn { min-width: 0; padding-inline: 8px; }
+@media (max-width: 560px) { .fc-wait-acts { gap: 6px; } .fc-wait-acts .qg-btn { padding-inline: 4px; font-size: .9rem; } .fc-wait-acts [data-ph] { display: none; } }

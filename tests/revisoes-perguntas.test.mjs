@@ -60,14 +60,14 @@ test('caderno: Perguntas de revisão e Perguntas-chave viram as perguntas; o res
     assert.doesNotMatch(lido.resposta, /Avogadro\?|O que é mol/, 'as perguntas não aparecem na resposta');
     assert.deepEqual(Cad.perguntasRevisao(Cad.MODELO), { perguntas: [], resposta: '' }, 'o caderno-modelo vazio não tem perguntas nem resposta');
 });
-test('ordem: caderno do assunto; se não houver, questões do banco (ENEM primeiro); se não houver, IA (guardada)', () => {
+test('ordem: questões do banco (ENEM primeiro); depois as perguntas do caderno; sem nenhuma das duas, IA (guardada)', () => {
     const prep = js.slice(js.indexOf('async function prepare('), js.indexOf('const questionsHtml'));
-    assert.ok(prep.indexOf('cadernoQuestions(entry.topic)') < prep.indexOf('bankQuestions(entry)'));
-    assert.ok(prep.indexOf('bankQuestions(entry)') < prep.indexOf('kingGemini.perguntasRevisao'));
+    assert.ok(prep.indexOf('bankQuestions(entry)') < prep.indexOf('const own = cadernoQuestions(entry.topic'));
+    assert.ok(prep.indexOf('const own = cadernoQuestions(entry.topic') < prep.indexOf('kingGemini.perguntasRevisao'));
     assert.match(prep, /const saved = savedIa\(entry\.topic\);\n\s*if \(saved\) Object\.assign\(c, saved\);/, 'usa as guardadas antes de pedir de novo');
     assert.match(prep, /iaStore\(\)\[entry\.topic\.id\] = \{ em: Date\.now\(\), itens \};\n\s*save\(\);/);
-    assert.match(js, /const enem = window\.KingTrainerCore\.pick\(pool\.filter\(isEnem\), \{ answered, count: 3, useMix: false \}\);/);
-    assert.match(js, /\.slice\(0, 3\);/);
+    assert.match(js, /Core\.pickQuestions\(pool, \{ count: quizSize\(\), answered, log: entry\.topic\.revisoesQuestoes \|\| \[\], rankOf \}\)/);
+    assert.match(js, /const rankOf = q => isEnem\(q\) \? 0 : \{ vest: 1, militar: 2, imp: 2, ia: 3 \}/);
     assert.match(js, /window\.KingTreino\.embed\(run\.node\.querySelector\('\.rv-question'\), question/, 'questões respondidas ali mesmo');
 });
 test('IA: usa o Gemini que o site já tem, sem chave no código, 3 perguntas curtas com resposta', () => {
@@ -79,7 +79,8 @@ test('IA: usa o Gemini que o site já tem, sem chave no código, 3 perguntas cur
 });
 test('a resposta só aparece depois de tentar: botão "Ver resposta"', () => {
     assert.match(js, /data-rv="check">Ver resposta<\/button>/);
-    assert.match(js, /const shown = c\.checked \?/);
+    const extra = js.slice(js.indexOf('function drawExtra('), js.indexOf('function missesHtml('));
+    assert.doesNotMatch(extra, /answerHtml|questionsHtml\(c\.perguntas, true\)/, 'antes de conferir não mostra resposta');
     assert.match(js, /questionsHtml\(c\.perguntas, false\)/, 'perguntas sem resposta antes de conferir');
     assert.match(css, /\.rv-qs \{/);
 });
@@ -91,8 +92,9 @@ test('nota gravada: só leitura até a próxima data', () => {
     assert.equal(Rev.locked(item, '2026-12-10', '2026-12-08'), true);
     assert.equal(Rev.locked(item, '2026-12-08', '2026-12-08'), false, 'no dia marcado volta a ter botões');
     assert.equal(Rev.locked({ historicoRevisoes: [{ acao: 'adiada', em: 1 }] }, '2026-12-10', '2026-12-08'), false, 'sem nota não trava');
-    assert.match(js, /if \(Core\.locked\(item, dueOf\(item\), today\(\)\)\) return null;/, 'rate recusa nota nova');
-    assert.match(js, /r\.card\.locked = Boolean\(item && Core\.locked\(item, dueOf\(item\), today\(\)\)\);/);
+    assert.match(js, /if \(lockedBy\(item\)\) return null;/, 'rate recusa nota nova');
+    assert.match(js, /r\.card\.locked = Boolean\(r\.card\.lockedBy\);/);
+    assert.match(js, /if \(Core\.locked\(item, dueOf\(item\), today\(\)\)\) return item;/);
     assert.match(js, /Até lá, esta revisão fica só para leitura\./);
     assert.match(js, /rate\(\) \{ if \(!c\.locked && !c\.graded\) grade\(entry, button\.dataset\.answer\); \}/);
 });
@@ -104,17 +106,19 @@ test('desfazer só nos primeiros 10 segundos (clique errado)', () => {
     assert.match(script, /function mostrarDesfazer\(mensagem, desfazer, prazoMs = 8000\)/);
     assert.match(script, /setTimeout\(\(\) => barra\.remove\(\), prazoMs\)/);
 });
-test('questões do banco: a nota sai do acerto, sem escolher', () => {
+test('a nota sai do acerto (menos de 50%, 50 a 79%, 80% ou mais), mas dá para trocar antes de confirmar', () => {
     assert.equal(Rev.gradeOf(0, 3), 'esqueci');
-    assert.equal(Rev.gradeOf(1, 3), 'esforco');
+    assert.equal(Rev.gradeOf(1, 3), 'esqueci');
+    assert.deepEqual([[3, 7], [3, 6], [4, 5], [6, 8], [7, 8], [0, 0]].map(([r, t]) => Rev.gradeOf(r, t)), ['esqueci', 'esforco', 'facil', 'esforco', 'facil', '']);
     assert.equal(Rev.gradeOf(2, 3), 'esforco');
     assert.equal(Rev.gradeOf(3, 3), 'facil');
     assert.equal(Rev.gradeOf(2, 2), 'facil');
-    assert.match(js, /grade\(entry, Core\.gradeOf\(c\.right, c\.quick\.length\), \{ stay: true \}\)/);
-    assert.match(js, /if \(c\.source === 'banco' && !c\.graded && c\.quickAt < c\.quick\.length\) return drawQuick\(entry, enter\);/);
+    assert.match(js, /if \(quiz\.total && !c\.pick\) c\.pick = Core\.gradeOf\(quiz\.right, quiz\.total\);/);
+    assert.match(js, /confirm\(\) \{ if \(!c\.locked && !c\.graded && c\.pick\) grade\(entry, c\.pick, \{ stay: true \}\); \}/);
+    assert.match(js, /quiz\.total \? '<button type="button" class="qg-btn" data-rv="confirm">Confirmar nota<\/button>' : grades\(\)/, 'sem questões, escolhe a nota como antes');
 });
 test('Revisei no caderno também respeita a nota gravada', () => {
-    assert.match(js, /if \(!created && Core\.locked\(item, dueOf\(item\), today\(\)\)\) return \{ locked: true, date: dueOf\(item\) \};/);
+    assert.match(js, /if \(!created && lockedBy\(item\)\) return \{ locked: true, date: dueOf\(item\) \};/);
     assert.match(ler('cadernos.js'), /if \(resultado\?\.locked\) \{ state\.msg = `Este conteúdo já foi revisado e a nota ficou gravada\./);
 });
 test('a Sessão do dia continua com erros e flashcards (draw de cada tipo existe)', () => {

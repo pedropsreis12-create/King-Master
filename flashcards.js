@@ -91,48 +91,6 @@
         return made.length;
     }
 
-    /* ---------- destaque do Caderno → cartão de lacuna ---------- */
-    const plainCache = new Map();
-    function plainOf(md) {
-        if (plainCache.has(md)) return plainCache.get(md);
-        const div = document.createElement('div');
-        div.innerHTML = window.KingCadernosCore.render(md).html;
-        const out = div.textContent || '';
-        if (plainCache.size > 60) plainCache.clear();
-        plainCache.set(md, out);
-        return out;
-    }
-    /* Texto atual do alvo (nota do aluno) ou null para o arquivo do caderno (usa a frase guardada no destaque). */
-    function highlightText(alvo) {
-        const m = /^nota:(.+)$/.exec(String(alvo));
-        if (!m) return null;
-        const nota = window.KingCadernosCore.nota(appData, m[1]);
-        return nota ? plainOf(nota.texto || '') : '';
-    }
-    function highlightTopic(alvo) {
-        const C = window.KingCadernosCore, s = String(alvo), m = /^nota:(.+)$/.exec(s);
-        if (m) return String(C.nota(appData, m[1])?.topicId || '');
-        const a = /^arq:([^#]+)#/.exec(s)?.[1];
-        if (!a) return '';
-        for (const subject of appData.cycleItems || []) for (const topic of subject.topicos || []) {
-            if (String(topic.id) === a || String(topic.base || '') === a || (Check?.items ? Check.items(topic) : topic.itens || []).some(item => String(item.id) === a)) return String(topic.id);
-        }
-        return '';
-    }
-    function syncHighlights({ quiet = false } = {}) {
-        const C = window.KingCadernosCore;
-        if (!migrated() || !C || box().migrationUndone) return 0;
-        const before = JSON.stringify(box().cards.length) + (box().fromHighlights || []).length;
-        const out = core.syncHighlights(appData, { highlights: C.ensure(appData).destaques.filter(d => !d.soNota), textOf: highlightText, topicOf: highlightTopic, makeId: UI.uid });
-        const changed = out.made.length || out.updated || out.archived || out.restored || before !== JSON.stringify(box().cards.length) + (box().fromHighlights || []).length;
-        if (changed && persist()) {
-            if (!quiet && out.made.length) showToast(out.made.length === 1 ? 'O destaque virou um flashcard de lacuna.' : `${out.made.length} destaques viraram flashcards.`);
-            if (!quiet && out.archived) showToast(out.archived === 1 ? 'Destaque apagado: o cartão dele foi arquivado.' : `${out.archived} cartões arquivados (destaques apagados).`);
-            if (isOpen()) render();
-            updateDashboard();
-        }
-        return out.made.length;
-    }
     const fromNotebook = ({ alvos = [], notebook = '' } = {}) => migrated() ? core.fromNotebook(appData, { alvos, notebook }) : 0;
 
     /* ---------- tela principal ---------- */
@@ -194,9 +152,7 @@
             if (action === 'study') study({ deckIds: [deckId] });
         });
     }
-    let syncing = false;
     function render() {
-        if (migrated() && !syncing) { syncing = true; try { syncHighlights({ quiet: true }); } finally { syncing = false; } }
         if (!migrated()) {
             root.innerHTML = box().migrationUndone
                 ? `<div class="fc-blank">${B.ph('cards')}<h2>Você desfez a troca</h2><p>Seus cartões estão guardados como eram antes. Quando quiser, volte para os Flashcards novos.</p><button type="button" class="qg-btn" data-fc="redo">Usar os Flashcards novos</button></div>`
@@ -226,7 +182,7 @@
         const free = all.find(deck => deck.free), trash = box().trash;
         root.innerHTML = `<div class="fc-head"><div><span class="workspace-kicker">RECUPERAÇÃO ATIVA</span><h1>Flashcards</h1></div><div class="qg-row"><button type="button" class="qg-btn light" data-fc="settings" aria-label="Ajustes dos flashcards">${B.ph('sliders-horizontal')}</button><button type="button" class="qg-btn light" data-fc="manage-all">${B.ph('pencil-simple')} Gerenciar</button><button type="button" class="qg-btn light" data-fc="ai-pick">${B.ph('sparkle')} Criar com IA</button><button type="button" class="qg-btn" data-fc="add">${B.ph('plus')} Cartão</button></div></div>
             ${until ? `<p class="fc-note">${B.ph('arrows-clockwise')}<span>Seus cartões passaram para os Flashcards novos. Se algo ficou estranho, dá para voltar até ${day(until)}.</span><button type="button" class="qs-link" data-fc="undo">Desfazer migração</button></p>` : ''}
-            ${hero}<div class="fc-modes"><button type="button" class="qg-btn light" data-fc="audio">${B.ph('microphone')} Ouvir</button><button type="button" class="qg-btn light" data-fc="audio-free">${B.ph('hand-palm')} Mãos livres</button><button type="button" class="qg-btn light" data-fc="challenge">${B.ph('lightning')} Desafio relâmpago</button></div>${pills ? `<div class="qg-row fc-pills">${pills}</div>` : ''}
+            ${inboxHtml()}${hero}<div class="fc-modes"><button type="button" class="qg-btn light" data-fc="audio">${B.ph('microphone')} Ouvir</button><button type="button" class="qg-btn light" data-fc="audio-free">${B.ph('hand-palm')} Mãos livres</button><button type="button" class="qg-btn light" data-fc="challenge">${B.ph('lightning')} Desafio relâmpago</button></div>${pills ? `<div class="qg-row fc-pills">${pills}</div>` : ''}
             ${openSubject ? `<div class="fc-groups"><button type="button" class="qs-link fc-back" data-fc="close-subject">${B.ph('caret-left')} Todas as matérias</button>${openSubject === core.FREE
                 ? `<section class="fc-subject" data-subject-color="outra" style="--c:var(--accent-color)"><header><span class="fc-free-icon">${B.ph('cards')}</span><h2>Baralho livre</h2><span class="qg-muted qg-sm">fora do checklist</span></header><div class="fc-decks">${tileHtml(free, of(free))}</div></section>`
                 : groups}</div>`
@@ -253,12 +209,12 @@
         const cfg = core.config(appData);
         const node = UI.modal('fcSettings', 'Ajustes dos flashcards', `<div class="fc-form">
             <label>Meta de lembrança: <b data-ret-label>${Math.round(cfg.retention * 100)}%</b><input type="range" min="80" max="95" step="1" value="${Math.round(cfg.retention * 100)}" data-ret><small class="qg-muted">Mais alta: revisões mais frequentes. 90% é o equilíbrio recomendado.</small></label>
-            <label>Cartões novos por dia<input class="qg-input" type="number" min="0" max="200" value="${cfg.newPerDay}" data-new></label>
-            <fieldset class="fc-colors"><legend>Destaques do Caderno que viram cartão</legend>${core.HIGHLIGHT_COLORS_ALL.map(cor => `<label class="fc-color"><input type="checkbox" data-cor="${cor}"${cfg.colors.includes(cor) ? ' checked' : ''}><i class="fc-swatch" style="background:${window.KingCadernosCore?.CORES?.[cor]?.[1] || '#ddd'}" aria-hidden="true"></i>${({ amarelo: 'Amarelo', verde: 'Verde', azul: 'Azul', rosa: 'Rosa' })[cor]}</label>`).join('')}<small class="qg-muted">Cada trecho destacado nessas cores vira um cartão de lacuna. Apagar o destaque arquiva o cartão.</small></fieldset></div>`, '<button type="button" class="qg-btn" data-save>Salvar</button>');
+            <label>Cartões novos por dia<input class="qg-input" type="number" min="0" max="200" value="${cfg.newPerDay}" data-new><small class="qg-muted">Recomendado: 5. Cada cartão novo volta várias vezes nas semanas seguintes.</small></label>
+</div>`, '<button type="button" class="qg-btn" data-save>Salvar</button>');
         node.querySelector('[data-ret]').addEventListener('input', event => { node.querySelector('[data-ret-label]').textContent = `${event.target.value}%`; });
         node.querySelector('[data-save]').addEventListener('click', () => {
-            box().config = { retention: Number(node.querySelector('[data-ret]').value) / 100, newPerDay: Math.max(0, Math.min(200, Math.round(Number(node.querySelector('[data-new]').value) || 0))), colors: [...node.querySelectorAll('[data-cor]:checked')].map(input => input.dataset.cor) };
-            if (persist('Ajuste salvo.')) { node.close(); syncHighlights(); render(); refreshOthers(); }
+            box().config = { ...box().config, limite: true, retention: Number(node.querySelector('[data-ret]').value) / 100, newPerDay: Math.max(0, Math.min(200, Math.round(Number(node.querySelector('[data-new]').value) || 0))) };
+            if (persist('Ajuste salvo.')) { node.close(); render(); refreshOthers(); }
         });
     }
 
@@ -298,8 +254,8 @@
         if (!migrated()) return showToast('Os flashcards ainda estão sendo preparados.', true);
         closeDrawer();
         const editing = cardId ? findCard(cardId) : null;
-        const target = editing ? deckOfCard(editing)?.id || core.FREE : deckId || core.decks(appData)[0]?.id || core.FREE;
-        const kind = editing ? core.typeOf(editing) : TYPES.some(([id]) => id === type) ? type : 'qa';
+        const target = editing ? core.decks(appData).find(deck => deck.id === editing.deckId)?.id || core.FREE : deckId || core.decks(appData)[0]?.id || core.FREE;
+        const kind = editing ? editing.cloze === true ? 'qa' : core.typeOf(editing) : TYPES.some(([id]) => id === type) ? type : 'qa';
         const node = document.createElement('aside');
         node.className = 'fc-drawer'; node.setAttribute('role', 'dialog'); node.setAttribute('aria-modal', 'false'); node.setAttribute('aria-labelledby', 'fcDrawerTitle');
         node.innerHTML = `<header><h2 id="fcDrawerTitle">${editing ? 'Editar cartão' : 'Novo cartão'}</h2><button type="button" class="qg-round" data-x aria-label="Fechar">${B.ph('x')}</button></header>
@@ -435,7 +391,10 @@
         if (d.cardId && !editing) return showToast('Este cartão não existe mais.', true);
         const before = structuredClone(box()), now = Date.now();
         const done = (message, count = 1) => {
-            if (!persist(editing ? 'Cartão salvo.' : undefined)) { appData.flashcards = before; return false; }
+            // Editar um cartão da pasta "Para revisar" também é ficar com ele.
+            const decided = editing && core.waiting(editing);
+            if (decided) core.keepCards(appData, [editing.id], now);
+            if (!persist(decided ? 'Cartão salvo. Ele saiu de Para revisar e entra no estudo.' : editing ? 'Cartão salvo.' : undefined)) { appData.flashcards = before; return false; }
             if (editing) { closeDrawer(); afterChange(); return true; }
             d.made += count;
             node.querySelectorAll('[data-front], [data-back], [data-cloze], [data-why]').forEach(input => { input.value = ''; });
@@ -578,8 +537,44 @@
     function afterChange() {
         if (isOpen()) render();
         if (manageState) drawManage();
+        if (inboxNode) drawInbox();
         if (run) draw();
         updateDashboard();
+    }
+
+    /* ---------- pasta "Para revisar": cartões que nasceram sozinhos dos destaques ---------- */
+    let inboxNode = null;
+    function inboxHtml() {
+        const n = core.inbox(appData).length;
+        return n ? `<button type="button" class="fc-inbox" data-fc="inbox">${B.ph('folder')}<span><b>Para revisar</b><small>${plural(n, 'cartão feito', 'cartões feitos')} sozinho${n === 1 ? '' : 's'} a partir de destaques. Fora da Sessão do dia até você decidir.</small></span><b class="qg-n">${n}</b>${B.ph('caret-right')}</button>` : '';
+    }
+    function drawInbox() {
+        const list = core.inbox(appData), decks = core.decks(appData);
+        inboxNode.querySelector('[data-rows]').innerHTML = list.length ? `${list.map(card => `<article class="fc-row fc-wait" data-card="${esc(card.id)}"><div><small class="qg-muted">${esc(DECK_LABEL(decks.find(deck => deck.id === card.deckId) || decks.at(-1)))}</small><b>${rich(card.front)}</b><p>${B.ph('caret-right')} ${rich(card.back)}</p></div><div class="fc-wait-acts"><button type="button" class="qg-btn light" data-in="keep">${B.ph('check')} Manter</button><button type="button" class="qg-btn light" data-in="edit">${B.ph('pencil-simple')} Editar</button><button type="button" class="qg-btn light" data-in="archive">${B.ph('folder')} Arquivar</button></div></article>`).join('')}` : `<div class="fc-blank">${B.ph('check-circle')}<p>Pasta vazia. Você já decidiu todos.</p></div>`;
+        const all = inboxNode.querySelector('[data-in="archive-all"]');
+        all.hidden = list.length < 2; all.textContent = `Arquivar os ${list.length}`;
+        B.hydrate(inboxNode);
+    }
+    function openInbox() {
+        const node = UI.modal('fcInbox', 'Para revisar', '<p class="qg-muted fc-inbox-tip">Estes cartões nasceram sozinhos dos seus destaques. Mantenha os bons, edite os confusos e arquive o resto. Arquivar não apaga: ficam em Gerenciar › Arquivados.</p><div class="fc-rows" data-rows></div>', '<button type="button" class="qs-link" data-in="archive-all"></button><button type="button" class="qg-btn" data-close>Fechar</button>', true);
+        inboxNode = node;
+        node.addEventListener('king-close', () => { inboxNode = null; if (isOpen()) render(); refreshOthers(); });
+        node.addEventListener('click', event => {
+            const button = event.target.closest('[data-in]'); if (!button) return;
+            const action = button.dataset.in, id = button.closest('[data-card]')?.dataset.card;
+            if (action === 'keep') keep(id);
+            if (action === 'edit') openDrawer({ cardId: id });
+            if (action === 'archive') archive([id], true);
+            if (action === 'archive-all') archive(core.inbox(appData).map(card => card.id), true);
+        });
+        drawInbox();
+    }
+    function keep(id) {
+        const before = structuredClone(box());
+        if (!core.keepCards(appData, [id])) return;
+        if (!persist()) { appData.flashcards = before; return; }
+        mostrarDesfazer('Cartão mantido. Ele entra no estudo.', () => { appData.flashcards = before; persist(); afterChange(); });
+        afterChange();
     }
 
     /* ---------- Gerenciar: lista, busca, mover e excluir ---------- */
@@ -807,7 +802,6 @@
     function audio({ handsFree = false } = {}) {
         if (!migrated()) return;
         if (!window.speechSynthesis) return showToast('Este navegador não consegue ler em voz alta.', true);
-        syncHighlights({ quiet: true });
         const ids = core.queue(appData).items.map(row => row.card).filter(core.audible).map(card => card.id);
         if (!ids.length) return showToast('Nenhum cartão para ouvir agora (cartões de imagem ficam de fora).');
         study({ ids, title: handsFree ? 'Áudio · mãos livres' : 'Áudio', audio: handsFree ? 'free' : 'graded' });
@@ -920,7 +914,6 @@
     }
     function study({ deckIds = null, ids = null, title = 'Flashcards', audio = '' } = {}) {
         if (!migrated()) return showToast('Os flashcards ainda estão sendo preparados.', true);
-        if (!ids) syncHighlights({ quiet: true });
         const list = ids || core.queue(appData, { deckIds }).items.map(row => row.card.id);
         if (!list.length) return showToast('Nenhum cartão para agora.');
         close();
@@ -1143,6 +1136,7 @@
         if (action === 'open-subject') { openSubject = button.dataset.subject; if (openSubject !== core.FREE) expanded.add(openSubject); render(); root.scrollIntoView?.({ block: 'start' }); }
         if (action === 'close-subject') { openSubject = ''; render(); }
         if (action === 'heat') heatDetail(deckId);
+        if (action === 'inbox') openInbox();
         if (action === 'manage-all') manage({});
         if (action === 'manage') manage({ deckId });
         if (action === 'stubborn') manage({ stubbornOnly: true });
@@ -1157,6 +1151,6 @@
     });
     const aoEntrar = window.KingAbertura?.aoEntrar || (acao => window.addEventListener('king-master-auth-ready', acao));
     aoEntrar(() => setTimeout(migrateNow, 4000));
-    window.KingFlashcards = { render, updateDashboard, syncHighlights, fromNotebook, study, audio, challenge, create: openDrawer, manage, fromError, fromStudy, suggest, syncErrors, migrate: migrateNow, undo: undoMigration, settings };
+    window.KingFlashcards = { render, updateDashboard, openInbox, fromNotebook, study, audio, challenge, create: openDrawer, manage, fromError, fromStudy, suggest, syncErrors, migrate: migrateNow, undo: undoMigration, settings };
     if (isOpen()) render(); else updateDashboard();
 })();

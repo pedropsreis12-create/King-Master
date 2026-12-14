@@ -387,3 +387,14 @@ html[data-theme="dark"] .rv-tag-manual { color: #ff9a62; }
 .rv-int form .qg-input { min-width: 150px; }
 .rv-int .rv-auto { width: 100%; }
 @media (max-width: 480px) { .rv-steps li { flex-direction: column; align-items: flex-start; gap: 4px; font-size: .82rem; } .rv-result { padding: 14px; } .rv-pick { font-size: .88rem; } }
+/* resumo da sessão: Conteúdos, Erros e Flashcards */
+.rv-split { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: min(560px, 100%); }
+.rv-split > div { display: grid; justify-items: center; gap: 2px; padding: 14px 6px; border: 1px solid var(--border-color); border-radius: 16px; background: var(--qg-up); }
+.rv-split [data-ph] { font-size: 24px; color: var(--accent-ink); }
+.rv-split b { font-size: 1.9rem; line-height: 1.15; }
+.rv-split span:not([data-ph]) { font-weight: 600; }
+.rv-split small { color: var(--text-muted); }
+.rv-split .none > :not(small) { opacity: .5; }
+.rv-kinds:empty { display: none; }
+.rv-cards-on { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.rv-cards-on input { width: 22px; height: 22px; accent-color: var(--accent-color); }

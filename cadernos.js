@@ -209,7 +209,6 @@
             try { localStorage.removeItem(chaveRascunho(a.chave)); } catch { /* nada */ }
             marcarSalvo('Salvo');
             pintar(box.querySelector('.cad-leitura'));
-            cartoesDosDestaques();
             if (criou) { trocarLista(); const v = box.querySelector('[data-cad="versoes"]'); if (v) v.disabled = false; }
         } catch (erro) { marcarSalvo('Não salvou'); aviso(erro.message, true); }
     }
@@ -577,15 +576,15 @@
                 salvar();
                 const antes = structuredClone(dados());
                 C.corDoDestaque(appData, id, b.dataset.bCor);
-                if (guardar(antes)) { pintar(leituraAberta()); cartoesDosDestaques(); }
+                if (guardar(antes)) { pintar(leituraAberta()); }
                 desenhar();
             } else if ('bApagar' in b.dataset) {
                 const antes = structuredClone(dados());
                 C.apagarDestaque(appData, id);
                 fecharBalao(false);
                 if (guardar(antes)) {
-                    pintar(leituraAberta()); cartoesDosDestaques();
-                    mostrarDesfazer('Destaque e nota apagados.', () => { appData.cadernosRevisao = antes; guardar(); pintar(leituraAberta()); cartoesDosDestaques(); });
+                    pintar(leituraAberta());
+                    mostrarDesfazer('Destaque e nota apagados.', () => { appData.cadernosRevisao = antes; guardar(); pintar(leituraAberta()); });
                 }
             } else if ('bOk' in b.dataset) fecharBalao();
         });
@@ -682,8 +681,7 @@
         if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(x, y); if (p) { const r = document.createRange(); r.setStart(p.offsetNode, p.offset); return r; } }
         return document.caretRangeFromPoint?.(x, y) || null;
     }
-    /* Flashcards: cada destaque (nas cores ligadas) vira cartão de lacuna; apagar arquiva; editar atualiza. */
-    const cartoesDosDestaques = () => { try { window.KingFlashcards?.syncHighlights?.(); } catch (erro) { console.warn('Flashcards dos destaques:', erro); } };
+    /* Flashcards: destaque não vira cartão sozinho. Só o botão "Virar flashcard" da barra da seleção cria. */
     const alvosDe = a => [a.nota ? `nota:${a.nota.id}` : '', `arq:${a.arquivo?.assunto || a.item?.id || a.topic.id}#`].filter(Boolean);
     function contadorCartoes(a) {
         const n = window.KingFlashcards?.fromNotebook?.({ alvos: alvosDe(a), notebook: chaveDe(a) }) || 0;
@@ -759,7 +757,7 @@
             if (f === 'borracha') { C.apagarDestaques(appData, alvo, t.el.textContent, t.de, t.ate); if (s.editor) { document.execCommand('removeFormat'); agendarSalvar(); } }
             else { const ja = C.destaqueEm(appData, alvo, t.el.textContent, t.de, t.ate); if (ja) C.corDoDestaque(appData, ja.id, f.slice(4)); else C.destacar(appData, { alvo, quote: t.quote, offset: t.off, cor: f.slice(4), ctx: fraseDe(s, t) }); }
             getSelection().removeAllRanges(); esconderBarra();
-            if (guardar(antes)) { pintar(s.raiz); cartoesDosDestaques(); }
+            if (guardar(antes)) { pintar(s.raiz); }
             return;
         }
         if (f === 'anotar') {
@@ -769,7 +767,7 @@
             const antes = structuredClone(dados());
             const d = C.destaqueEm(appData, alvo, t.el.textContent, t.de, t.ate) || C.destacar(appData, { alvo, quote: t.quote, offset: t.off, cor: 'amarelo', ctx: fraseDe(s, t) });
             getSelection().removeAllRanges(); esconderBarra();
-            if (d && guardar(antes)) { pintar(s.raiz); cartoesDosDestaques(); abrirBalao(d.id, { focar: true }); }
+            if (d && guardar(antes)) { pintar(s.raiz); abrirBalao(d.id, { focar: true }); }
             return;
         }
         const a = atual();
@@ -851,7 +849,7 @@
             } else { const fim = ultimoParagrafo(); if (fim) d = C.prenderNota(appData, { ...fim, texto: nota }); }
             if (!d) return showToast('Não achei onde prender a nota agora.', true);
             node.close();
-            if (guardar(antes)) { pintar(leituraAberta()); cartoesDosDestaques(); mostrarDesfazer('Guardado como nota.', () => { appData.cadernosRevisao = antes; guardar(); pintar(leituraAberta()); cartoesDosDestaques(); }); }
+            if (guardar(antes)) { pintar(leituraAberta()); mostrarDesfazer('Guardado como nota.', () => { appData.cadernosRevisao = antes; guardar(); pintar(leituraAberta()); }); }
         });
     }
 

@@ -137,8 +137,9 @@ test('datas de revisão: adicionar, mover e apagar; no caderno, na matéria e em
     assert.match(js, /toque em outro dia para mover/);
     assert.match(js, /data-cal-do="remove">\$\{B\.ph\('trash'\)\} Apagar/);
     const apagar = js.slice(js.indexOf('function removeDate'), js.indexOf('function openDatesFor'));
-    assert.match(apagar, /item\.origem === 'agenda-manual' && !item\.respostas\?\.length/, 'só some a revisão criada pela data e ainda não feita');
-    assert.match(apagar, /else delete item\.dataManual/);
+    assert.match(js, /const placeholder = item => Boolean\(item\.dataManual\) && item\.origem === 'agenda-manual' && !item\.respostas\?\.length/);
+    assert.match(apagar, /if \(placeholder\(item\)\)/, 'só some a revisão criada pela data e ainda não feita');
+    assert.match(apagar, /else toAutomatic\(item\)/);
     assert.match(ler('materias.js'), /data-mt="dates"[^`]*Datas de revisão/);
     assert.match(ler('materias.js'), /action === 'dates'\) window\.KingRevisoes\?\.openTopicDates\(subject\.id, topic\.id\)/);
     assert.match(ler('cadernos.js'), /data-cad="datas">\$\{B\.ph\('calendar-blank'\)\} Datas de revisão/);

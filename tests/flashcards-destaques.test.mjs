@@ -3,12 +3,8 @@ import assert from 'node:assert/strict';
 await import('../flashcards-core.js');
 const core = globalThis.KingFlashcardsCore;
 const now = Date.UTC(2026, 11, 5, 15);
-let n = 0;
-const makeId = prefix => `${prefix}-${++n}`;
 const base = () => ({ cycleItems: [{ id: 1, subject: 'Química', topicos: [{ id: 't1', nome: 'Estequiometria' }] }], flashcards: { cards: [], states: {}, reviews: [] } });
 const nota = 'A massa molar da água é 18 g/mol. O número de Avogadro vale 6,02 × 10²³ partículas por mol. Rendimento é a razão entre o obtido e o teórico.';
-const hl = (id, quote, cor = 'amarelo', alvo = 'nota:n1') => ({ id, alvo, quote, offset: nota.indexOf(quote), cor });
-const sync = (data, highlights, texts = { 'nota:n1': nota }) => core.syncHighlights(data, { highlights, textOf: alvo => alvo in texts ? texts[alvo] : null, topicOf: alvo => alvo.startsWith('nota:') ? 't1' : '', makeId, now });
 
 test('lacuna: trecho curto some da frase em volta; trecho longo esconde a palavra-chave', () => {
     assert.deepEqual(core.clozeOf('18 g/mol', 'A massa molar da água é 18 g/mol.'), { front: 'A massa molar da água é […].', back: '18 g/mol' });
@@ -19,56 +15,57 @@ test('lacuna: trecho curto some da frase em volta; trecho longo esconde a palavr
     assert.equal(core.clozeOf('de', ''), null, 'sem palavra que valha a lacuna, não cria');
 });
 
-test('destaque amarelo/verde vira cartão no baralho do conteúdo, ligado ao destaque; azul não (padrão)', () => {
+const ler = async nome => (await (await import('node:fs/promises')).readFile(new URL(`../${nome}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+// Cartões como ficaram no aparelho de quem já usava a ligação automática.
+const antigos = () => {
     const data = base();
-    const out = sync(data, [hl('d1', '18 g/mol'), hl('d2', 'Avogadro', 'verde'), hl('d3', 'teórico', 'azul')]);
-    assert.equal(out.made.length, 2);
-    const card = data.flashcards.cards.find(c => c.highlightId === 'd1');
-    assert.equal(card.deckId, 't:t1');
-    assert.equal(card.alvo, 'nota:n1');
-    assert.equal(card.source, 'destaque');
-    assert.equal(card.back, '18 g/mol');
-    assert.equal(sync(data, [hl('d1', '18 g/mol'), hl('d2', 'Avogadro', 'verde')]).made.length, 0, 'não duplica');
-    data.flashcards.config = { colors: ['azul'] };
-    assert.equal(sync(data, [hl('d3', 'teórico', 'azul')]).made.length, 1, 'chave por cor nas configurações');
-});
+    data.flashcards = { version: 2, cards: [
+        { id: 'a1', deckId: 't:t1', front: 'A massa molar da água é […].', back: '18 g/mol', source: 'destaque', cloze: true, highlightId: 'd1', alvo: 'nota:n1' },
+        { id: 'a2', deckId: 't:t1', front: 'O número de […] vale', back: 'Avogadro', source: 'destaque', cloze: true, highlightId: 'd2', alvo: 'nota:n1' },
+        { id: 'a3', deckId: 't:t1', front: 'x […]', back: 'y', source: 'destaque', cloze: true, highlightId: 'd3', alvo: 'nota:n1', archived: true },
+        { id: 'm1', deckId: 't:t1', front: 'O que é mol?', back: 'unidade' }
+    ], states: { a1: { reps: 3, s: 5, d: 5, dueAt: now - 1, lastReviewedAt: now - 5 * core.DAY } }, reviews: [{ id: 'r1', cardId: 'a1', rating: 'good', at: now - 5 * core.DAY }] };
+    return data;
+};
+const ids = data => core.queue(data, { now }).items.map(row => row.card.id);
 
-test('editar o texto atualiza o cartão; apagar o destaque arquiva (sem perder o histórico)', () => {
-    const data = base();
-    sync(data, [hl('d1', '18 g/mol')]);
-    const card = data.flashcards.cards[0];
-    data.flashcards.states[card.id] = { reps: 3, s: 5, d: 5, dueAt: now - 1, lastReviewedAt: now - 5 * core.DAY };
-    const novo = nota.replace('A massa molar da água é 18 g/mol.', 'A massa molar de H₂O é 18 g/mol.');
-    assert.equal(sync(data, [hl('d1', '18 g/mol')], { 'nota:n1': novo }).updated, 1);
-    assert.equal(card.front, 'A massa molar de H₂O é […].');
-    assert.equal(data.flashcards.states[card.id].reps, 3, 'o estado de memória continua');
-    assert.equal(sync(data, []).archived, 1);
-    assert.equal(card.archived, true);
-    assert.ok(data.flashcards.cards.includes(card), 'arquivado continua guardado');
-    assert.equal(core.queue(data, { now }).items.length, 0, 'arquivado sai da revisão');
-    assert.equal(core.statsByDeck(data, now).get('t:t1'), undefined);
-    assert.equal(sync(data, [hl('d1', '18 g/mol')]).restored, 1, 'desfazer a borracha devolve o cartão');
-    assert.equal(core.queue(data, { now }).items.length, 1);
+test('destaque não vira mais cartão sozinho: a ligação por cor saiu', async () => {
+    assert.equal(core.syncHighlights, undefined);
+    for (const nome of ['flashcards.js', 'cadernos.js', 'flashcards-core.js']) assert.doesNotMatch(await ler(nome), /syncHighlights|cartoesDosDestaques|HIGHLIGHT_COLORS|data-cor="\$\{cor\}"\$\{cfg/, nome);
+    assert.match(await ler('cadernos.js'), /if \(f === 'flash'\)[\s\S]{0,900}KingFlashcards\.create\(/, 'o botão da barra da seleção continua criando');
 });
-
-test('texto que sumiu da nota arquiva; destaque do arquivo do caderno usa a frase guardada', () => {
-    const data = base();
-    sync(data, [hl('d1', '18 g/mol')]);
-    assert.equal(sync(data, [hl('d1', '18 g/mol')], { 'nota:n1': 'Outro texto.' }).archived, 1);
-    const arq = { id: 'd9', alvo: 'arq:quimica-esteq#s1', quote: 'mol', offset: 0, cor: 'verde', ctx: 'A unidade de quantidade de matéria é o mol.' };
-    const out = sync(data, [arq]);
-    assert.equal(out.made[0].front, 'A unidade de quantidade de matéria é o […].');
-    assert.equal(out.made[0].deckId, 'livre', 'sem conteúdo conhecido vai para o Baralho livre');
+test('cartões automáticos antigos ficam em "Para revisar", fora da Sessão do dia, sem perder nada', () => {
+    const data = antigos();
+    assert.deepEqual(core.inbox(data).map(card => card.id), ['a1', 'a2']);
+    assert.deepEqual(ids(data), ['m1']);
+    assert.equal(core.statsByDeck(data, now).get('t:t1').total, 1);
+    assert.equal(data.flashcards.cards.length, 4);
+    assert.equal(data.flashcards.states.a1.reps, 3);
 });
-
-test('apagar o cartão à mão não faz o destaque recriar; contador do caderno', () => {
-    const data = base();
-    sync(data, [hl('d1', '18 g/mol'), hl('d2', 'Avogadro')]);
-    data.flashcards.cards.push({ id: 'ia1', deckId: 't:t1', front: 'Pergunta da IA', back: 'x', notebook: 'caderno-t1' });
-    assert.equal(core.fromNotebook(data, { alvos: ['nota:n1'], notebook: 'caderno-t1' }), 3);
-    data.flashcards.cards = data.flashcards.cards.filter(c => c.highlightId !== 'd1');
-    assert.equal(sync(data, [hl('d1', '18 g/mol'), hl('d2', 'Avogadro')]).made.length, 0);
-    assert.equal(core.fromNotebook(data, { alvos: ['arq:outro#'] }), 0);
+test('manter traz de volta com o histórico; arquivar só guarda; desarquivar volta ao estudo', () => {
+    const data = antigos();
+    assert.equal(core.keepCards(data, ['a1', 'm1']), 1);
+    assert.deepEqual(ids(data).sort(), ['a1', 'm1']);
+    assert.equal(data.flashcards.states.a1.reps, 3);
+    core.archiveCards(data, ['a2'], true, now);
+    assert.deepEqual(core.inbox(data), []);
+    assert.equal(data.flashcards.cards.length, 4, 'nenhum cartão apagado');
+    core.archiveCards(data, ['a2'], false, now);
+    assert.deepEqual(core.inbox(data), [], 'desarquivado não volta para a pasta');
+    assert.ok(ids(data).includes('a2'));
+    assert.equal(core.fromNotebook(data, { alvos: ['nota:n1'] }), 2);
+});
+test('pasta: manter, editar e arquivar; nenhum botão apaga', async () => {
+    const js = await ler('flashcards.js'), pasta = js.slice(js.indexOf('let inboxNode'), js.indexOf('/* ---------- Gerenciar'));
+    for (const acao of ['keep', 'edit', 'archive']) assert.ok(pasta.includes(`data-in="${acao}"`), acao);
+    assert.doesNotMatch(pasta, /removeCards|data-in="delete"/);
+    assert.match(js, /editing\.cloze === true \? 'qa'/, 'editar cartão de destaque não cria outro');
+});
+test('Sessão do dia: resumo separado e chave para desligar os flashcards', async () => {
+    const js = await ler('revisoes.js');
+    assert.match(js, /\['review', 'brain', 'Conteúdos'\], \['error', 'arrow-counter-clockwise', 'Erros'\], \['card', 'cards', 'Flashcards'\]/);
+    assert.match(js, /if \(cardsOn\(\) && Cards && /);
+    assert.match(js, /log\(\)\.reviewCards = event\.target\.checked;/);
 });
 
 test('IA do caderno: usa só o texto do caderno e avisa quando ele está vazio ou só tem imagem', async () => {

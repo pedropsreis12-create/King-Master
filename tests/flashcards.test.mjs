@@ -6,7 +6,9 @@ const core = globalThis.KingFlashcardsCore;
 const DAY = core.DAY, now = Date.UTC(2026, 11, 4, 15);
 
 test('FSRS-5: primeiro contato usa a estabilidade inicial dos pesos padrão', () => {
-    assert.equal(core.review({}, 'again', now).dueAt, now + 10 * 60000, 'errou: volta em 10 min');
+    const errou = new Date(core.review({}, 'again', now).dueAt), hoje = new Date(now);
+    assert.equal(errou.getTime(), new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1).getTime(), 'errou: volta no dia seguinte, logo cedo');
+    assert.equal(core.review({}, 'again', now).intervalDays, 1);
     assert.equal(core.review({}, 'hard', now).intervalDays, 1);
     assert.equal(core.review({}, 'good', now).intervalDays, 3);
     assert.equal(core.review({}, 'easy', now).intervalDays, 16);
@@ -114,10 +116,14 @@ test('limite de novos por dia; vencidos sem limite, mas sessão de limpeza acima
     for (let i = 0; i < 30; i++) cards.push({ id: `n${i}`, deckId: 't:b1', front: `n${i}?`, back: 'x', createdAt: i });
     const data = { cycleItems: subjects(), flashcards: { version: 2, cards, states, reviews: [] } };
     let q = core.queue(data, { now });
-    assert.equal(q.fresh, 15); assert.equal(q.newWaiting, 30);
+    assert.equal(q.fresh, 5); assert.equal(q.newWaiting, 30);
     for (let i = 0; i < 5; i++) states[`n${i}`] = core.review({}, 'good', now - 1000);
     q = core.queue(data, { now });
-    assert.equal(q.fresh, 10, '5 novos já vistos hoje contam no limite');
+    assert.equal(q.fresh, 0, '5 novos já vistos hoje contam no limite');
+    data.flashcards.config = { newPerDay: 15 };
+    assert.equal(core.queue(data, { now }).fresh, 0, 'o limite antigo salvo (15) também passa a 5');
+    data.flashcards.config = { newPerDay: 15, limite: true };
+    assert.equal(core.queue(data, { now }).fresh, 10, 'mais de 5 só se você escolher nos Ajustes');
     data.flashcards.config = { newPerDay: 3 };
     assert.equal(core.queue(data, { now }).fresh, 0);
     for (let i = 0; i < 70; i++) { cards.push({ id: `v${i}`, deckId: 't:q1', front: `v${i}?`, back: 'x' }); states[`v${i}`] = { ...core.review({}, 'good', now - 10 * DAY), dueAt: now - i * 1000 }; }

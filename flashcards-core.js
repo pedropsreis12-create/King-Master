@@ -17,9 +17,9 @@
 
     /* ---------- FSRS-5 (pesos padrão) ---------- */
     const W = [0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345, 1.4604, 0.0046, 1.54575, 0.1192, 1.01925, 1.9395, 0.11, 0.29605, 2.2698, 0.2315, 2.9898, 0.51655, 0.6621];
-    const DECAY = -0.5, FACTOR = 19 / 81, MAX_DAYS = 3650, AGAIN_MINUTES = 10;
+    const DECAY = -0.5, FACTOR = 19 / 81, MAX_DAYS = 3650;
     const GRADE = { again: 1, hard: 2, good: 3, easy: 4 };
-    const STUBBORN = 4, NEW_PER_DAY = 15, CLEANUP = 60, RETENTION = 0.9, SECONDS_PER_CARD = 20;
+    const STUBBORN = 4, NEW_PER_DAY = 5, CLEANUP = 60, RETENTION = 0.9, SECONDS_PER_CARD = 20;
     const retrievability = (days, s) => Math.pow(1 + FACTOR * Math.max(0, days) / Math.max(0.01, s), DECAY);
     const interval = (s, retention = RETENTION) => s / FACTOR * (Math.pow(retention, 1 / DECAY) - 1);
     const initS = g => Math.max(0.1, W[g - 1]);
@@ -37,7 +37,8 @@
     const isNew = state => !state || !validDate(state.lastReviewedAt) || !(Number(state.s) > 0);
     const stubborn = state => (Number(state?.misses) || 0) >= STUBBORN;
 
-    /* Estado depois de uma resposta. Errou: volta em 10 min. Acertou: o intervalo da meta de lembrança. */
+    const tomorrow = now => { const day = new Date(now); day.setHours(24, 0, 0, 0); return day.getTime(); };
+    /* Estado depois de uma resposta. Errou: volta no dia seguinte (já de manhã), nunca na mesma sessão. Acertou: o intervalo da meta de lembrança. */
     function review(previous, rating, now = Date.now(), { retention = RETENTION } = {}) {
         if (!Object.hasOwn(GRADE, rating)) throw new Error('Resultado de revisão inválido.');
         const g = GRADE[rating], prev = previous || {}, fresh = isNew(prev);
@@ -50,10 +51,10 @@
             else { const r = retrievability(elapsed, oldS); s = g === 1 ? forgetS(oldD, oldS, r) : recallS(oldD, oldS, r, g); }
         }
         s = clamp(s, 0.1, 36500);
-        const days = g === 1 ? AGAIN_MINUTES / 1440 : clamp(Math.round(interval(s, clamp(Number(retention) || RETENTION, 0.8, 0.95))), 1, MAX_DAYS);
+        const days = g === 1 ? 1 : clamp(Math.round(interval(s, clamp(Number(retention) || RETENTION, 0.8, 0.95))), 1, MAX_DAYS);
         return {
             fsrs: 5, s: Math.round(s * 10000) / 10000, d: Math.round(d * 10000) / 10000,
-            intervalDays: days, dueAt: now + Math.round(days * DAY), lastReviewedAt: now, lastRating: rating,
+            intervalDays: days, dueAt: g === 1 ? tomorrow(now) : now + Math.round(days * DAY), lastReviewedAt: now, lastRating: rating,
             firstOn: fresh ? iso(now) : prev.firstOn || '',
             reps: (Number(prev.reps ?? prev.repetitions) || 0) + 1,
             lapses: (Number(prev.lapses) || 0) + (g === 1 && !fresh ? 1 : 0),
@@ -82,8 +83,6 @@
 
     /* ---------- dados ---------- */
     const FREE = 'livre';
-    /* Cores do marca-texto do Caderno que viram cartão (padrão: amarelo e verde). */
-    const HIGHLIGHT_COLORS_ALL = ['amarelo', 'verde', 'azul', 'rosa'], HIGHLIGHT_COLORS = ['amarelo', 'verde'];
     const topicDeck = topicId => `t:${topicId}`;
     function ensure(data) {
         if (!data.flashcards || typeof data.flashcards !== 'object' || Array.isArray(data.flashcards)) data.flashcards = {};
@@ -99,8 +98,9 @@
     }
     function config(data) {
         const raw = ensure(data).config || {};
-        const colors = Array.isArray(raw.colors) ? raw.colors.filter(cor => HIGHLIGHT_COLORS_ALL.includes(cor)) : HIGHLIGHT_COLORS;
-        return { retention: clamp(Number(raw.retention) || RETENTION, 0.8, 0.95), newPerDay: clamp(Math.round(Number(raw.newPerDay ?? NEW_PER_DAY)) || 0, 0, 200), colors: [...new Set(colors)] };
+        // O limite antigo (15) era salvo junto com os outros ajustes: só vale mais de 5 quem escolher de novo (limite: true).
+        const asked = clamp(Math.round(Number(raw.newPerDay ?? NEW_PER_DAY)) || 0, 0, 200);
+        return { retention: clamp(Number(raw.retention) || RETENTION, 0.8, 0.95), newPerDay: raw.limite ? asked : Math.min(asked, NEW_PER_DAY) };
     }
 
     /* Cada conteúdo de cada matéria tem o seu baralho. Mais o Baralho livre. */
@@ -115,8 +115,17 @@
     /* Cartão de baralho antigo que foi para a lixeira continua guardado, mas fora da revisão.
        Cartão de um conteúdo que deixou de existir cai no Baralho livre (nunca some). */
     const trashed = (data, card) => ensure(data).trash.some(entry => entry.deck?.id === card.deckId);
+    /* Cartão que nasceu sozinho de um destaque espera na pasta "Para revisar" até você manter, editar ou arquivar.
+       Nada é gravado para isso: a pasta é só quem veio de destaque e ainda não foi decidido. */
+    const waiting = card => Boolean(card?.highlightId) && !card.kept && !card.archived;
+    const inbox = data => ensure(data).cards.filter(card => waiting(card) && !trashed(data, card));
+    function keepCards(data, ids, now = Date.now()) {
+        const set = new Set(ids.map(String)); let n = 0;
+        for (const card of ensure(data).cards) if (set.has(String(card.id)) && waiting(card)) { card.kept = now; card.updatedAt = now; n++; }
+        return n;
+    }
     function deckOf(data, card, list = decks(data)) {
-        if (card.archived || trashed(data, card)) return null;
+        if (card.archived || waiting(card) || trashed(data, card)) return null;
         return list.find(deck => deck.id === card.deckId) || list.find(deck => deck.free);
     }
 
@@ -187,7 +196,7 @@
         const box = ensure(data), list = decks(data), byId = new Map(list.map(deck => [deck.id, deck])), free = list.at(-1), start = new Date(now), out = new Map();
         start.setHours(0, 0, 0, 0);
         for (const card of box.cards) {
-            if (card.archived || trashed(data, card)) continue;
+            if (card.archived || waiting(card) || trashed(data, card)) continue;
             const deck = byId.get(card.deckId) || free, state = box.states[card.id];
             if (!out.has(deck.id)) out.set(deck.id, blankStats());
             const row = out.get(deck.id);
@@ -357,36 +366,10 @@
         if (hidden === q) return null;
         return normalizeCandidate({ front: inside && c.length <= 300 ? c.replace(q, hidden) : hidden, back: word });
     }
-    /* Mantém os cartões ligados aos destaques: cria (uma vez só), atualiza quando o texto muda
-       e arquiva quando o destaque é apagado. textOf(alvo) devolve o texto atual ou null (não sei agora). */
-    function syncHighlights(data, { highlights = [], textOf = () => null, topicOf = () => '', makeId, now = Date.now() } = {}) {
-        const box = ensure(data), colors = new Set(config(data).colors), done = new Set((box.fromHighlights || []).map(String)), out = { made: [], updated: 0, archived: 0, restored: 0 };
-        const live = new Map(highlights.filter(d => d && d.id && !d.apagado).map(d => [String(d.id), d]));
-        const ctxOf = d => { const full = textOf(d.alvo); if (full == null) return { ctx: text(d.ctx, 400), gone: false }; const ctx = sentenceAround(full, d.quote, d.offset); return { ctx, gone: !ctx }; };
-        for (const card of box.cards) {
-            if (!card.highlightId) continue;
-            done.add(String(card.highlightId));
-            const d = live.get(String(card.highlightId)), info = d && ctxOf(d);
-            if (!d || info.gone) { if (!card.archived) { card.archived = true; card.updatedAt = now; out.archived++; } continue; }
-            if (card.archived) { card.archived = false; card.updatedAt = now; out.restored++; }
-            const made = clozeOf(d.quote, info.ctx);
-            if (made && (made.front !== card.front || made.back !== card.back)) { Object.assign(card, made, { cor: d.cor, updatedAt: now }); out.updated++; }
-        }
-        for (const d of live.values()) {
-            if (done.has(String(d.id)) || !colors.has(d.cor)) continue;
-            const info = ctxOf(d), made = !info.gone && clozeOf(d.quote, info.ctx);
-            if (!made) continue;
-            const topicId = topicOf(d.alvo), result = addCard(data, { deckId: topicId ? topicDeck(topicId) : FREE, ...made, makeId, now, source: 'destaque', cloze: true, highlightId: String(d.id), alvo: String(d.alvo), cor: d.cor, sourceLabel: 'Destaque do caderno' });
-            done.add(String(d.id));
-            if (result.created) out.made.push(result.card);
-        }
-        if (done.size !== (box.fromHighlights || []).length) box.fromHighlights = [...done].slice(-5000);
-        return out;
-    }
-    /* "12 cartões vindos deste caderno": destaques dos alvos dele + cartões da IA feitos com ele. */
+    /* "12 cartões vindos deste caderno": só conta os que você quis (mantidos da pasta ou criados com a IA). Não cria nada. */
     function fromNotebook(data, { alvos = [], notebook = '' } = {}) {
         const prefixes = alvos.map(String).filter(Boolean);
-        return ensure(data).cards.filter(card => !card.archived && ((card.alvo && prefixes.some(p => card.alvo === p || card.alvo.startsWith(p))) || (notebook && card.notebook === notebook))).length;
+        return ensure(data).cards.filter(card => !card.archived && !waiting(card) && ((card.alvo && prefixes.some(p => card.alvo === p || card.alvo.startsWith(p))) || (notebook && card.notebook === notebook))).length;
     }
 
     /* ---------- tipos de cartão ----------
@@ -552,7 +535,7 @@
     function mostMissed(data, deckId, limit = 5) {
         const box = ensure(data), misses = new Map();
         for (const entry of box.reviews) if (entry?.rating === 'again') misses.set(entry.cardId, (misses.get(entry.cardId) || 0) + 1);
-        return box.cards.filter(card => card.deckId === deckId && !card.archived)
+        return box.cards.filter(card => card.deckId === deckId && !card.archived && !waiting(card))
             .map(card => ({ card, misses: Math.max(misses.get(card.id) || 0, Number(box.states[card.id]?.misses) || 0) }))
             .filter(row => row.misses > 0).sort((a, b) => b.misses - a.misses).slice(0, limit);
     }
@@ -561,7 +544,7 @@
         const set = new Set(ids.map(String)); let n = 0;
         for (const card of ensure(data).cards) {
             if (!set.has(String(card.id)) || !!card.archived === archived) continue;
-            if (archived) card.archived = true; else delete card.archived;
+            if (archived) card.archived = true; else { delete card.archived; if (card.highlightId) card.kept = now; }
             card.updatedAt = now; n++;
         }
         return n;
@@ -571,7 +554,7 @@
         retrievability, interval, initS, initD, nextD, recallS, forgetS, shortS, review, fromSM2, isNew, stubborn,
         ensure, config, decks, deckOf, topicDeck, findTopic, migrate, canUndo, newToday, interleave, queue, statsByDeck, deckStats, dueCards, contacts,
         normalizeCandidate, validateCandidates, addCard, addTyped, words, similarity, nearDuplicate, avoidList, cardFromError, syncErrors, key, text, iso,
-        HIGHLIGHT_COLORS, HIGHLIGHT_COLORS_ALL, BLANK, sentenceAround, keyword, clozeOf, syncHighlights, fromNotebook,
+        BLANK, sentenceAround, keyword, clozeOf, waiting, inbox, keepCards, fromNotebook,
         MAX_IMAGE, parseCloze, clozeCards, saveClozeGroup, tfCard, cleanRects, occlusionCards, imageBytes, splitMath, hasMath, typeOf,
         texToWords, speakable, audible, CHALLENGE_SECONDS, seenCards, clozeAnswer, challengeItems, challengeBest, saveChallenge, challengeDays,
         subjectStats, heatmap, heatLevel, mostMissed, archiveCards };

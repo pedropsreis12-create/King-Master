@@ -175,12 +175,6 @@ html[data-a11y-motion="reduced"] .fc-back, html[data-a11y-motion="off"] .fc-back
 html[data-a11y-motion="reduced"] .fc-card.flipped .fc-front, html[data-a11y-motion="off"] .fc-card.flipped .fc-front { opacity: 0; }
 html[data-a11y-motion="reduced"] .fc-card.flipped .fc-back, html[data-a11y-motion="off"] .fc-card.flipped .fc-back { opacity: 1; }
 html[data-a11y-motion="reduced"] .fc-tint, html[data-a11y-motion="off"] .fc-tint { transform: none; }
-.fc-colors { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 14px; }
-.fc-colors legend { padding: 0 6px; font-weight: 700; }
-.fc-colors small { flex-basis: 100%; }
-.fc-form .fc-color { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; }
-.fc-form .fc-color input { width: 20px; height: 20px; margin: 0; }
-.fc-swatch { width: 18px; height: 18px; border-radius: 6px; border: 1px solid var(--border-color); }
 .cad-fc-count { cursor: pointer; }
 /* Etapa 3: tipos de cartão */
 .fc-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -294,3 +288,14 @@ html[data-theme="dark"] .fc-heat-dot.high, html[data-theme="dark"] .fc-heat-cell
 .king-modal-body .fc-manage label.fc-archtoggle, .king-modal-body .fc-manage label.fc-all { display: inline-flex; align-items: center; gap: 8px; }
 /* celular: blocos do mapa com pelo menos meia linha, para as palavras não quebrarem no meio */
 @media (max-width: 560px) { .fc-heat-cell { min-width: calc(50% - 3px); } }
+/* pasta "Para revisar" */
+.fc-inbox { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 18px; border: 2px dashed color-mix(in srgb, var(--warn) 60%, var(--border-color)); border-radius: 16px; background: var(--card-bg); color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+.fc-inbox > span:not([data-ph]) { display: grid; flex: 1; min-width: 0; }
+.fc-inbox small { color: var(--text-muted); }
+.fc-inbox .qg-n { font-size: 1.5rem; }
+.fc-inbox-tip { margin: 0 0 12px; }
+.fc-wait { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.fc-wait > div:first-child { display: grid; gap: 2px; }
+.fc-wait p { color: var(--text-main); }
+.fc-wait-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fc-wait-acts .qg-btn { min-width: 0; padding-inline: 8px; }

@@ -265,12 +265,24 @@
 .cr-side { position: sticky; top: 16px; display: grid; gap: 12px; padding: 18px; border: 1px solid var(--border-color); border-radius: 18px; background: var(--card-bg); }
 .cr-side h2 { margin: 0; font-size: 1.05rem; }
 .cr-side header p { margin: 2px 0 0; font-size: .9rem; }
-.cr-metas { display: grid; gap: 4px; }
-.cr-meta { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 8px; border: 0; border-radius: 12px; background: none; color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+.cr-metas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.cr-meta { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; box-sizing: border-box; overflow: hidden; padding: 6px 8px; border: 0; border-radius: 12px; background: none; color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
 .cr-meta:hover { background: var(--bg-body); }
-.cr-mrow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.cr-meta .qg-sp { min-width: 0; overflow-wrap: anywhere; }
+.cr-mrow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
 .cr-mrow b { font-size: .88rem; }
-.cr-mrow small { color: var(--text-muted); font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cr-mrow small { color: var(--text-muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.cr-meta .qg-bar { display: block; }
+/* Metas do Flexível: nome em cima; tempo e barra embaixo; reposição em selo. */
+.cr-metas.cards .cr-meta { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; padding: 12px; background: var(--bg-body); }
+.cr-metas.cards .cr-meta:hover { background: color-mix(in srgb, var(--c) 10%, var(--bg-body)); }
+.cr-mtop, .cr-mbot { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cr-mtop b { font-size: .92rem; line-height: 1.25; }
+.cr-mtop > :first-child { flex: none; }
+.cr-mbot small { flex: none; max-width: 100%; color: var(--text-muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.cr-mbot .qg-bar { flex: 1 1 60px; min-width: 40px; }
+.cr-selos { display: flex; flex-wrap: wrap; gap: 6px; }
+.cr-selos em { padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text-main); font-size: .76rem; font-style: normal; font-weight: 600; }
 .cr-meta .qg-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); }
 .cr-meta.over small { color: var(--warn); }
 .cr-pills { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -322,7 +334,7 @@
 #cronogramaRoot.flex .cr-layout { grid-template-columns: 1fr; }
 #cronogramaRoot.flex .cr-side { position: static; grid-template-columns: 1fr auto; align-items: start; }
 #cronogramaRoot.flex .cr-side header { grid-column: 1 / -1; }
-#cronogramaRoot.flex .cr-metas { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); column-gap: 12px; }
+#cronogramaRoot.flex .cr-metas { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; }
 #cronogramaRoot.flex .cr-side > .qg-btn { grid-column: 1 / -1; justify-self: start; }
 #cronogramaRoot:not(.one-day) .fx-board { min-width: 0; }
 .fx-day { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; min-width: 0; padding: 8px; border-radius: 14px; background: var(--bg-body); }

@@ -175,7 +175,14 @@ test('tela: botão de modo no topo, micro-animação só com transform/opacity e
     const js = ler('cronograma.js'), css = ler('cronograma.css');
     assert.match(js, /data-cr="mode"/);
     assert.match(js, /Distribuir pela semana/);
-    assert.match(js, /esta semana(<\/small>|\$\{repo\[s\.id\])/);
+    // Cada meta em um card: nome em cima, tempo e barra embaixo, reposição em selo à parte.
+    assert.match(js, /class="cr-mtop">[^\n]*<b class="qg-sp">[^\n]*class="cr-mbot"><small>\$\{hm\(f\)\} de [^<]*<\/small><span class="qg-bar">/);
+    assert.match(js, /<em>\+\$\{hm\(repo\[s\.id\]\)\} reposição<\/em>/);
+    assert.doesNotMatch(js, /inclui \$\{hm\(repo/);
+    const folha = fs.readFileSync(new URL('../cronograma.css', import.meta.url), 'utf8');
+    assert.doesNotMatch(folha, /\.cr-mrow small \{[^}]*nowrap/);
+    assert.match(folha, /\.cr-meta \{[^}]*overflow: hidden/);
+    assert.match(folha, /\.cr-meta \.qg-bar \{ display: block; \}/);
     assert.match(js, /Passar para outro dia/);
     const anim = css.match(/@keyframes atv-pop \{[^\n]+/)[0];
     assert.doesNotMatch(anim.replace(/transform|opacity|scale|rotate|\d|%|[{}():;.,\s-]|deg|keyframes|atv|pop|@/g, ''), /./, 'só transform');

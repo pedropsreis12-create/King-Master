@@ -143,9 +143,10 @@
         const metas = F.metasDaSemana(S(), state.week), repo = S().flex.reposicao?.[state.week] || {}, subjects = (appData.cycleItems || []).filter(s => metas[s.id] || p.semana[s.id]);
         const goal = Object.values(metas).reduce((a, b) => a + b, 0), done = Object.values(p.semana).reduce((a, b) => a + b, 0);
         return `<aside class="cr-side"><header><h2>Metas da semana</h2><p class="qg-muted">${hm(done)} de ${hm(goal)}</p></header>
-            <div class="cr-metas">${subjects.map(s => {
+            <div class="cr-metas cards">${subjects.map(s => {
                 const g = metas[s.id] || 0, f = Math.round(p.semana[s.id] || 0), pct = g ? Math.min(100, f / g * 100) : 100;
-                return `<button type="button" class="cr-meta${g && f >= g ? ' full' : ''}" data-cr="metas" ${color(s)}>${B.icon(s.subject, 26)}<span class="qg-sp"><span class="cr-mrow"><b>${esc(s.subject)}</b><small>${hm(f)} de ${g ? hm(g) : '—'} esta semana${repo[s.id] ? ` · inclui ${hm(repo[s.id])} de reposição` : ''}${g && f > g ? ' · acima da meta' : ''}</small></span><span class="qg-bar"><i style="width:${pct}%"></i></span></span></button>`;
+                const selos = `${repo[s.id] ? `<em>+${hm(repo[s.id])} reposição</em>` : ''}${g && f > g ? '<em>acima da meta</em>' : ''}`;
+                return `<button type="button" class="cr-meta${g && f >= g ? ' full' : ''}" data-cr="metas" ${color(s)}><span class="cr-mtop">${B.icon(s.subject, 26)}<b class="qg-sp">${esc(s.subject)}</b></span><span class="cr-mbot"><small>${hm(f)} de ${g ? hm(g) : '—'}</small><span class="qg-bar"><i style="width:${pct}%"></i></span></span>${selos ? `<span class="cr-selos">${selos}</span>` : ''}</button>`;
             }).join('') || '<p class="qg-muted">Nenhuma meta ainda.</p>'}</div>
             <button type="button" class="qg-btn light" data-cr="metas">${B.ph('target')} Editar metas</button></aside>`;
     }

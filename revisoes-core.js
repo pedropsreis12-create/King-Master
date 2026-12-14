@@ -43,7 +43,8 @@
     function build(entries, { today, budget, spent = 0 }) {
         const due = order(entries.filter(entry => entry.due && entry.due <= today)), list = [], overflow = [];
         let used = Math.max(0, spent);
-        for (const entry of due) { const cost = minutes([entry]); if (used + cost <= budget || (!list.length && used < budget)) { list.push(entry); used += cost; } else overflow.push(entry); }
+        // Data escolhida à mão é sempre hoje: entra primeiro, mesmo num dia cheio. O resto só entra se couber.
+        for (const entry of [...due.filter(entry => entry.manual), ...due.filter(entry => !entry.manual)]) { const cost = minutes([entry]); if (entry.manual || used + cost <= budget || (!used && budget > 0)) { list.push(entry); used += cost; } else overflow.push(entry); }
         return { today: mix(list), overflow, due, overdue: due.filter(entry => entry.due < today).length, minutes: minutes(list), overdueMinutes: minutes(due.filter(entry => entry.due < today)) };
     }
     /* O que sobra de hoje já aparece em amanhã. */
@@ -69,7 +70,63 @@
     /* Já tem nota e a próxima data ainda não chegou: a revisão abre só para ler. */
     const locked = (item, due, today) => Boolean(lastGrade(item) && due && due > today);
     /* Questões do banco: a nota sai do acerto. */
-    const gradeOf = (right, total) => !total || right <= 0 ? 'esqueci' : right >= total ? 'facil' : 'esforco';
+    const pctOf = (right, total) => total > 0 ? right / total * 100 : 0;
+    const gradeOf = (right, total) => !total ? '' : pctOf(right, total) < 50 ? 'esqueci' : pctOf(right, total) < 80 ? 'esforco' : 'facil';
+
+    /* ---------- as 3 etapas de um conteúdo: De cabeça, Questões e Conferir ---------- */
+    const QUIZ = { MIN: 5, MAX: 8, RECALL_SECONDS: 120, KEEP: 12 };
+    const STEP_MINUTES = { recall: 2, question: 2, check: 1 };
+    /* Mais minutos no dia, mais questões por conteúdo (5 a 8). */
+    const questionCount = budget => budget >= 60 ? 8 : budget >= 40 ? 7 : budget >= 30 ? 6 : QUIZ.MIN;
+    const quizMinutes = count => STEP_MINUTES.recall + STEP_MINUTES.question * Math.max(0, count) + STEP_MINUTES.check;
+    const shuffled = (list, random) => { const out = [...list]; for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; };
+    /* Questões da revisão: nunca as das últimas 3 revisões (as das 2 últimas, se o assunto tiver poucas).
+       Nunca vistas primeiro; dentro delas, ENEM, depois vestibulares, depois o resto (rankOf: 0, 1, 2…). */
+    function pickQuestions(pool, { count = QUIZ.MIN, answered = {}, log = [], rankOf = () => 0, random = Math.random } = {}) {
+        const total = Math.min(QUIZ.MAX, Math.max(1, count));
+        const without = reviews => { const used = new Set(log.slice(-reviews).flatMap(entry => entry.ids || [])); return pool.filter(q => !used.has(q.id)); };
+        let free = without(3);
+        if (free.length < Math.min(total, QUIZ.MIN)) free = without(2);
+        if (!free.length) free = without(1);
+        const ranked = shuffled(free, random).sort((a, b) => Number(Boolean(answered[a.id])) - Number(Boolean(answered[b.id])) || rankOf(a) - rankOf(b) || (Number(answered[a.id]?.em) || 0) - (Number(answered[b.id]?.em) || 0));
+        return ranked.slice(0, total).sort((a, b) => rankOf(a) - rankOf(b));
+    }
+
+    /* ---------- selo "Pronto" ---------- */
+    // Ganha: 75% ou mais nas questões nunca vistas, em 2 revisões seguidas. Perde: uma revisão abaixo de 60%.
+    const READY = { WIN: 75, LOSE: 60, STREAK: 2, MIN_NEW: 3 };
+    const isReady = topic => Boolean(topic?.pronto?.em);
+    /* Quantas revisões seguidas já valem para o selo. Revisão com menos de 3 questões novas não conta nem atrapalha. */
+    function readyStreak(log = []) {
+        let streak = 0;
+        for (const entry of [...log].reverse()) {
+            if (pctOf(entry.acertos, entry.total) < READY.LOSE) break;
+            if ((Number(entry.novas) || 0) < READY.MIN_NEW) continue;
+            if (pctOf(entry.certasNovas, entry.novas) < READY.WIN) break;
+            streak++;
+        }
+        return streak;
+    }
+    /* Guarda o resultado no conteúdo e diz se o selo mudou: 'ganhou', 'perdeu' ou ''. answers = [{ id, ok, nova }]. */
+    function registerQuiz(topic, answers, now = Date.now()) {
+        if (!topic || !answers?.length) return '';
+        const fresh = answers.filter(answer => answer.nova), entry = { id: now, em: now, total: answers.length, acertos: answers.filter(answer => answer.ok).length, novas: fresh.length, certasNovas: fresh.filter(answer => answer.ok).length, ids: answers.map(answer => answer.id) };
+        topic.revisoesQuestoes = [...(Array.isArray(topic.revisoesQuestoes) ? topic.revisoesQuestoes : []), entry].slice(-QUIZ.KEEP);
+        if (isReady(topic)) { if (pctOf(entry.acertos, entry.total) >= READY.LOSE) return ''; delete topic.pronto; return 'perdeu'; }
+        if (readyStreak(topic.revisoesQuestoes) < READY.STREAK) return '';
+        topic.pronto = { em: now };
+        return 'ganhou';
+    }
+    /* Prontos por matéria e no total. */
+    function readyCount(subjects = []) {
+        const rows = subjects.map(subject => ({ id: subject.id, name: subject.subject, ready: (subject.topicos || []).filter(isReady).length, total: (subject.topicos || []).length })).filter(row => row.total);
+        return { rows, ready: rows.reduce((n, row) => n + row.ready, 0), total: rows.reduce((n, row) => n + row.total, 0) };
+    }
+
+    /* ---------- intervalos escolhidos por você ---------- */
+    const INTERVAL_PRESETS = [[1, 3, 7, 15, 30], [1, 7, 15, 30], [2, 5, 10, 20, 40]];
+    /* "1, 3, 7" vira [1, 3, 7]: dias inteiros de 1 a 365, sem repetir, em ordem, até 10 datas. */
+    const parseIntervals = value => [...new Set((Array.isArray(value) ? value : String(value ?? '').match(/\d+/g) || []).map(Number).filter(days => Number.isInteger(days) && days >= 1 && days <= 365))].sort((a, b) => a - b).slice(0, 10);
     /* ---------- agenda de revisão: dias da semana e minutos de cada um ---------- */
     // 0 = domingo … 6 = sábado. Dia com 0 min: não tem revisão.
     const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -104,7 +161,7 @@
             let date = nextDay(start, week, extra, true);
             if (!date) { add(start, entry); continue; }
             if (fit) for (let guard = 0; guard < 120; guard++) {
-                const cap = dayLimit(date, week, extra), empty = used(date) === 0 || (date === today && !load[date] && used(date) < cap);
+                const cap = dayLimit(date, week, extra), empty = used(date) === 0;
                 if (used(date) + minutes([entry]) <= cap || empty) break;
                 const after = nextDay(date, week, extra, false);
                 if (!after) break;
@@ -155,5 +212,5 @@
         for (const date of dates) { if (off.includes(weekday(date))) out[date] = 0; else if (minutes !== null) out[date] = minutes; }
         return out;
     }
-    return { FIRST_INTERVAL, FORGOT_INTERVAL, LADDER, LEGACY_FIRST, LEGACY_BEFORE, FLASH_MINUTES, UNDO_MS, legacy, lastGrade, locked, gradeOf, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, mix, build, forecast, backlog, friday, WEEKDAYS, weekday, agenda, dayLimit, nextDay, place, week7, redistribute, proposal, parseRequest };
+    return { FIRST_INTERVAL, FORGOT_INTERVAL, LADDER, LEGACY_FIRST, LEGACY_BEFORE, FLASH_MINUTES, UNDO_MS, legacy, lastGrade, locked, gradeOf, QUIZ, STEP_MINUTES, questionCount, quizMinutes, pickQuestions, READY, isReady, readyStreak, registerQuiz, readyCount, INTERVAL_PRESETS, parseIntervals, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, mix, build, forecast, backlog, friday, WEEKDAYS, weekday, agenda, dayLimit, nextDay, place, week7, redistribute, proposal, parseRequest };
 });

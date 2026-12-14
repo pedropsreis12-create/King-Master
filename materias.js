@@ -10,6 +10,8 @@
     const makeId = prefix => window.KingTopicCore.makeId(prefix);
     const find = (subjectId, topicId) => { const subject = appData.cycleItems.find(item => String(item.id) === String(subjectId)); return { subject, topic: subject?.topicos?.find(item => String(item.id) === String(topicId)) }; };
     const statusOf = topic => Core.status(topic);
+    const readyOf = subject => (subject.topicos || []).filter(topic => topic.pronto?.em).length;
+    const readyTag = topic => topic.pronto?.em ? `<span class="mt-tag ready" title="75% ou mais em questões novas, em 2 revisões seguidas">${B.ph('check-circle')} Pronto</span>` : '';
     const pill = status => `<span class="qg-pill ${status}">${Core.STATUS[status]}</span>`;
     const color = subject => `data-subject-color="${B.key(subject.subject) || 'outra'}" style="--c:${corSegura(subject.color)};${B.key(subject.subject) ? `--f:url(#qg-${B.key(subject.subject)})` : ''}"`;
     const topicIcon = (subject, topic, size) => Core.icon(topic) ? B.picture(Core.icon(topic), size) : B.icon(subject.subject, size);
@@ -59,7 +61,7 @@
         return `<button type="button" class="mt-card" data-mt="subject" data-subject="${esc(subject.id)}" ${color(subject)}>
             <span class="mt-top">${B.icon(subject.subject, 72)}${B.ring(MC.pct(c), 58, `<b>${c.done}</b>`)}</span>
             <strong>${esc(subject.subject)}</strong>
-            <span class="mt-count">${c.done}/${c.total} conteúdos${c.extra ? `<span class="mt-extra">+${c.extra} extra</span>` : ''}</span>
+            <span class="mt-count">${c.done}/${c.total} conteúdos${c.extra ? `<span class="mt-extra">+${c.extra} extra</span>` : ''}${readyOf(subject) ? `<span class="mt-tag ready">${B.ph('check-circle')} ${readyOf(subject)} ${readyOf(subject) === 1 ? 'pronto' : 'prontos'}</span>` : ''}</span>
             <span class="mt-status">${started ? `${B.ph('clock')} ${time(stat.seconds) || '0 min'}${busy ? ` · ${busy} em andamento` : ''}` : 'Ainda não começou'}</span>
             <span class="mt-next">${next ? `Próximo: <b>${esc(next.nome)}</b>` : '<b>Tudo concluído!</b>'}</span></button>`;
     }
@@ -95,7 +97,7 @@
         return `<li class="mt-row${open ? ' open' : ''}${done ? ' done' : ''}${busy ? ' busy' : ''}${now ? ' now' : ''}" data-row="${esc(topic.id)}">
             <button type="button" class="mt-rowhead" data-mt="fold" data-topic="${esc(topic.id)}" aria-expanded="${open}">
                 <span class="mt-num" aria-hidden="true">${done ? B.ph('check') : n}</span>
-                <span class="mt-rowmain"><span class="mt-rowname"><b>${esc(topic.nome)}</b>${extra ? '<span class="mt-tag x">Extra ENEM</span>' : ''}${now ? '<span class="mt-tag">Em andamento</span>' : ''}${done ? `<span class="sr-only">, ${Core.STATUS[status]}</span>` : ''}</span>
+                <span class="mt-rowmain"><span class="mt-rowname"><b>${esc(topic.nome)}</b>${extra ? '<span class="mt-tag x">Extra ENEM</span>' : ''}${readyTag(topic)}${now ? '<span class="mt-tag">Em andamento</span>' : ''}${done ? `<span class="sr-only">, ${Core.STATUS[status]}</span>` : ''}</span>
                 <span class="qg-bar"><i style="width:${d.total ? d.done / d.total * 100 : 0}%"></i></span>
                 <small>${d.done}/${d.total} assuntos${stat.seconds >= 60 ? ` · ${time(stat.seconds)}` : ''}${force === null ? '' : ` · memória ${force}%`}</small></span>
                 <span class="mt-caret">${B.ph('caret-down')}</span></button>
@@ -121,7 +123,7 @@
         const won = errors.filter(item => item.status === 'dominado').length, status = statusOf(topic), weak = topic.fraco, focus = MC.focusItem(topic, { segment: segment(), history: appData.historyItems });
         const old = [...(topic.contexto ? [['Resumo', topic.contexto]] : []), ...(topic.notas && !topic.cadernoMigrado ? [['Anotação', topic.notas]] : []), ...(topic.caderno?.paginas || []).map(page => [page.titulo || 'Página', page.texto || '']), ...(topic.anteriores || []).flatMap(entry => [['contexto', 'Resumo'], ['notas', 'Anotação']].filter(([field]) => entry[field]).map(([field, label]) => [`${label} de ${entry.nome}`, entry[field]]))].filter(([, text]) => String(text).trim());
         return `<div ${color(subject)} class="mt-v2 mt-topic"><nav class="mt-crumb" aria-label="Caminho"><button type="button" class="qg-btn light mt-back" data-mt="back">${B.ph('arrow-left')} ${esc(subject.subject)}</button><span aria-current="page">/ ${esc(topic.nome)}</span></nav>
-            <section class="mt-cover small">${topicIcon(subject, topic, 84)}<h1 tabindex="-1">${esc(topic.nome)}</h1><div class="qg-row mt-center">${pill(status)}${MC.isExtra(topic) ? '<span class="qg-pill">Extra ENEM</span>' : ''}${weak ? '<span class="qg-pill mt-weak">Fraco</span>' : ''}${topic.verificacao ? `<span class="qg-pill">Verificação ${topic.verificacao.pct}%</span>` : ''}</div>
+            <section class="mt-cover small">${topicIcon(subject, topic, 84)}<h1 tabindex="-1">${esc(topic.nome)}</h1><div class="qg-row mt-center">${pill(status)}${readyTag(topic)}${MC.isExtra(topic) ? '<span class="qg-pill">Extra ENEM</span>' : ''}${weak ? '<span class="qg-pill mt-weak">Fraco</span>' : ''}${topic.verificacao ? `<span class="qg-pill">Verificação ${topic.verificacao.pct}%</span>` : ''}</div>
             <div class="qg-row mt-center mt-actions"><button type="button" class="qg-btn subject" data-mt="study" data-topic="${esc(topic.id)}" data-item="${esc(focus)}">${B.ph('play')} Estudar agora</button><button type="button" class="qg-btn light" data-mt="train" data-topic="${esc(topic.id)}">${B.ph('lightning')} Treinar este conteúdo</button><button type="button" class="qg-btn light" data-mt="check" data-topic="${esc(topic.id)}">${B.ph('target')} Verificação 70%</button>${window.KingRevisoes ? `<button type="button" class="qg-btn light" data-mt="dates" data-topic="${esc(topic.id)}">${B.ph('calendar-blank')} Datas de revisão</button>` : ''}${window.KingCadernos ? `<button type="button" class="qg-btn light" data-mt="caderno" data-topic="${esc(topic.id)}">${B.ph('note-pencil')} ${window.KingCadernos.temCaderno(subject, topic) ? 'Abrir caderno' : 'Escrever no caderno'}</button>` : ''}</div></section>
             <section class="mt-block"><h2>Resumo</h2>${totals(stat)}<p class="qg-muted mt-line">${stat.questions ? `${stat.questions} questões, ${stat.pct}% de acerto.` : 'Nenhuma questão registrada.'}</p></section>
             <section class="mt-block"><h2>Assuntos <small class="qg-muted">${items.filter(item => item.feito).length} de ${items.length}</small></h2><div class="mt-chips">${items.map(item => chip(topic, item, focus)).join('')}</div><form class="qg-row mt-add inside" data-mt-form="item"><input name="nome" maxlength="100" placeholder="Acrescentar um assunto" aria-label="Acrescentar um assunto"><button class="qg-btn light">${B.ph('plus')} Adicionar</button></form></section>

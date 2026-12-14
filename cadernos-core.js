@@ -413,6 +413,38 @@
         const semTitulos = md.replace(/^\s*>\s*\[!\w+\][^\n]*$/gm, '');
         return { perguntas: [...grupos.revisao, ...grupos.chave].slice(0, 12), resposta: temTexto(semTitulos) ? md.slice(0, 8000) : '' };
     }
+    /* "Conferir" da revisão: o pedaço do caderno que fala do que a questão cobra.
+       textos = [{ titulo, texto }]; busca = enunciado, certa = resposta certa e explicação (vale em dobro). */
+    const COMUNS = new Set('sobre entre quando onde como para pela pelo pelas pelos mais menos muito muita esse essa este esta isso isto aquele aquela seus suas dele dela eles elas cada todo toda todos todas outro outra outros outras mesmo mesma qual quais foram eram seria sendo sido pode podem deve devem apenas também ainda assim partir texto questao alternativa correta afirmar seguinte seguintes acordo figura resposta porque porém porem após apos antes depois desde durante segundo conforme'.split(' '));
+    const palavras = texto => (String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]{4,}/g) || []).filter(p => !COMUNS.has(p)).map(p => p.length > 5 ? p.replace(/(?:coes|cao)$/, 'c').replace(/(?:es|s)$/, '') : p.replace(/s$/, ''));
+    function pontosDoCaderno(textos) {
+        const pontos = [];
+        for (const { titulo = '', texto = '' } of textos || []) {
+            let atual = { caderno: titulo, titulo, linhas: [] };
+            const fechar = () => { const corpo = atual.linhas.join('\n').trim(); if (temTexto(corpo)) pontos.push({ caderno: atual.caderno, titulo: atual.titulo, texto: corpo }); };
+            for (const linha of String(texto).split(/\r?\n/)) {
+                const cabeca = linha.match(/^#{1,4}\s+(.+)$/) || linha.match(/^\s*>\s*\[!\w+\]\s*(.*)$/);
+                if (cabeca) { fechar(); atual = { caderno: titulo, titulo: (cabeca[1] || '').replace(/[*_#`]/g, '').trim() || atual.titulo, linhas: /^#/.test(linha) ? [] : [linha] }; }
+                else atual.linhas.push(linha);
+            }
+            fechar();
+        }
+        // Só perguntas não explicam nada: ficam de fora.
+        return pontos.filter(ponto => !/^perguntas/i.test(ponto.titulo) && !/^\s*>\s*\[!(?:revisao|chave)\]/i.test(ponto.texto));
+    }
+    function pontoDoErro(textos, { busca = '', certa = '' } = {}) {
+        const pontos = pontosDoCaderno(textos).map(ponto => ({ ...ponto, tem: new Set(palavras(`${ponto.titulo} ${ponto.texto}`)), nome: new Set(palavras(ponto.titulo)) }));
+        if (!pontos.length) return null;
+        const fracas = new Set(palavras(busca)), fortes = new Set(palavras(certa)), peso = p => Math.log(1 + pontos.length / pontos.filter(ponto => ponto.tem.has(p)).length);
+        let melhor = null;
+        for (const ponto of pontos) {
+            const comuns = [...new Set([...fracas, ...fortes])].filter(p => ponto.tem.has(p));
+            if (comuns.length < 2) continue;
+            const nota = comuns.reduce((n, p) => n + peso(p) * (fortes.has(p) ? 2 : 1) * (ponto.nome.has(p) ? 1.5 : 1), 0) / Math.sqrt(12 + ponto.tem.size);
+            if (!melhor || nota > melhor.nota) melhor = { caderno: ponto.caderno, titulo: ponto.titulo, texto: ponto.texto.slice(0, 4000), nota };
+        }
+        return melhor;
+    }
     const temTexto = texto => semImagens(texto).replace(/[#>*_`|\-\s]/g, '').length >= 30;
     function fonteIa(partes, limite = 12000) {
         const usadas = [], vazias = [];
@@ -694,7 +726,7 @@
     return { STATUS, CORES, MAX_VERSOES, MAX_IMAGEM, key, slug, ensure, nota, chave, doAssunto, criar, salvar, versoes, restaurar, apagar, revisei,
         destaques, destacar, apagarDestaques, faixas, inicio, anotar, anotacao, destaquePorId, destaqueEm, notaDoDestaque, corDoDestaque, tirarCor, apagarDestaque, prenderNota, migrarAnotacao, marcacoes, urlImagem, inline, render, sumario, lerArquivo, paraMarkdown,
         temTexto, fonteIa, periodo, estudados, word, backup, tamanho, arvore, porChave, trecho, buscar, abriu, recentes,
-        FORMATO, DIAS_DESFAZER, perguntasRevisao, apagarTudo, podeRecuperar, recuperarTudo, limparLixeira, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, semModelo, limparModelo, blocoHtml, papel,
+        FORMATO, DIAS_DESFAZER, perguntasRevisao, pontoDoErro, apagarTudo, podeRecuperar, recuperarTudo, limparLixeira, migrar, podeDesfazer, desfazerMigracao, limparMigracao, BLOCOS, MODELO, semModelo, limparModelo, blocoHtml, papel,
         LINK_CADERNO, ligacoesDe, citadoEm, chaveDaNota, visivelNaRevisao,
         CANETA, tracos, addTraco, apagarTraco, desfazerTraco, assinatura, blocoDoTraco, caminho, largura };
 });

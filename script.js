@@ -823,7 +823,7 @@ function soltarRevisoesDasSessoes(sessoes) {
     for (const sessao of sessoes) {
         const restante = appData.historyItems.some(item => sessao.topicId ? String(item.topicId || '') === String(sessao.topicId) : mesmo(item.materia, sessao.materia) && mesmo(item.assunto, sessao.assunto));
         if (restante || !(sessao.topicId || sessao.assunto)) continue;
-        const minhas = antes.filter(item => revisaoEstaAtiva(item) && !item.respostas?.length && /^(trilha|sessao)/.test(item.origem || '')
+        const minhas = antes.filter(item => revisaoEstaAtiva(item) && !item.dataManual && !item.respostas?.length && /^(trilha|sessao)/.test(item.origem || '')
             && (sessao.topicId && item.topicId ? String(item.topicId) === String(sessao.topicId) : mesmo(item.materia, sessao.materia) && mesmo(item.assunto, sessao.assunto)));
         const topico = sessao.topicId && window.KingTopicCore?.findById(appData, sessao.topicId)?.topic;
         const etapas = topico?.trilha?.etapas || [], respondida = etapas.some(etapa => etapa.status === 'concluida' || Number(etapa.tentativasFracas) > 0);
@@ -1537,7 +1537,8 @@ function sincronizarEspelhoTrilha(materia, topico) {
             motivos: ['reforcar'], status: 'pendente', prioridade: etapa.tentativasFracas ? 'alta' : 'media', criadoEm: agora });
         appData.revisoesItems.push(espelho);
     } else {
-        espelho.dataAlvo = etapa.dataPrevista;
+        // Data escolhida à mão nunca é trocada pela trilha.
+        if (!espelho.dataManual) espelho.dataAlvo = etapa.dataPrevista;
         espelho.status = etapa.tentativasFracas ? 'fraco' : 'pendente';
         if (etapa.tentativasFracas) espelho.prioridade = 'alta';
     }
@@ -2642,9 +2643,11 @@ async function salvarRevisao(e) {
     if (idEdit) {
         const indice = appData.revisoesItems.findIndex(item => item.id === idEdit);
         if (indice < 0) return;
+        // Trocou a data aqui: ela passa a ser sua (manual).
+        if (dados.dataAlvo && dados.dataAlvo !== itemAnterior.dataAlvo) Object.assign(dados, { dataManual: true, dataAutomatica: itemAnterior.dataAutomatica || itemAnterior.dataAlvo });
         appData.revisoesItems[indice] = normalizarItemRevisao({ ...appData.revisoesItems[indice], ...dados });
     } else {
-        appData.revisoesItems.push(normalizarItemRevisao({ id: idRegistro, ...dados, status: 'pendente', criadoEm: Date.now() }));
+        appData.revisoesItems.push(normalizarItemRevisao({ id: idRegistro, ...dados, dataManual: Boolean(dados.dataAlvo), status: 'pendente', criadoEm: Date.now() }));
     }
     saveAppData();
     renderizarRevisoes();
@@ -2728,6 +2731,8 @@ function salvarReagendamentoRevisao(e) {
     const id = Number(document.getElementById('reagendarRevisaoId').value);
     const item = appData.revisoesItems.find(revisao => revisao.id === id);
     if (!item) return;
+    if (!item.dataManual) item.dataAutomatica = window.KingRevisoes?.dueOf?.(item) || item.dataAlvo;
+    item.dataManual = true;
     item.dataAlvo = document.getElementById('reagendarRevisaoData').value;
     if (item.origem === 'trilha') window.KingReviewTrailCore?.reschedule(encontrarAssuntoDaTrilha(item)?.topic, item.dataAlvo);
     item.status = 'pendente';
@@ -2861,6 +2866,8 @@ async function abrirImagemRevisao(imageId, nome = 'Foto da revisão') {
 function definirDataRevisaoFechamento(id, dias) {
     const item = appData.revisoesItems.find(revisao => revisao.id === Number(id));
     if (!item) return;
+    if (!item.dataManual) item.dataAutomatica = window.KingRevisoes?.dueOf?.(item) || item.dataAlvo;
+    item.dataManual = true;
     item.dataAlvo = dataRevisaoComDias(Number(dias) || 0);
     if (item.origem === 'trilha') window.KingReviewTrailCore?.reschedule(encontrarAssuntoDaTrilha(item)?.topic, item.dataAlvo);
     item.status = 'pendente';

@@ -205,3 +205,6 @@ html.mt-side-off:has(#planejamento.active) .qg-side { transform: translateX(-100
 .lz-info small { color: var(--text-muted); }
 .lz-row select { min-height: 40px; min-width: 0; border: 1px solid var(--border-color); border-radius: 10px; background: var(--input-bg, var(--card-bg)); color: var(--text-main); padding: 0 8px; }
 @media (max-width: 640px) { .lz-row { grid-template-columns: 1fr auto; } .lz-row select { grid-column: 1 / -1; grid-row: 2; } .lz-row .qg-btn { grid-row: 3; } }
+/* Selo "Pronto": 75% ou mais em questões novas, em 2 revisões seguidas */
+.mt-tag.ready { display: inline-flex; align-items: center; gap: 4px; background: color-mix(in srgb, var(--ok) 16%, var(--qg-up, var(--card-bg))); color: var(--ok); }
+.mt-tag.ready [data-ph] { width: 14px; font-size: 14px; }

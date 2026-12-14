@@ -77,6 +77,12 @@
         for (const subject of appData.cycleItems) for (const topic of subject.topicos || []) { const stat = Check.stats(appData.historyItems, subject, topic), memory = window.KingRevisoes?.strength(topic) ?? null; if (stat.questions >= 5 || memory !== null) rows.push({ subject, topic, questions: stat.questions, pct: stat.pct, memory, flag: Boolean(topic.fraco) }); }
         return Core.weak(rows);
     }
+    /* Conteúdos com o selo "Pronto", por matéria e no total. */
+    function readyHtml() {
+        const { rows, ready, total } = window.KingRevisoesCore?.readyCount(appData.cycleItems) || { rows: [], ready: 0, total: 0 };
+        if (!total) return '';
+        return `<section class="dp-q dp-ready"><p class="qg-kick">O que já está pronto?</p><h2>${ready ? `${ready} de ${total} conteúdos ${ready === 1 ? 'está pronto' : 'estão prontos'} (${Math.round(ready / total * 100)}%).` : `Nenhum conteúdo pronto ainda, de ${total}.`}</h2><p class="qg-muted">Fica pronto quem acerta 75% ou mais em questões novas, em 2 revisões seguidas.</p><div class="dp-rows">${[...rows].sort((a, b) => b.ready / b.total - a.ready / a.total || b.ready - a.ready).map(x => `<div class="dp-row" data-tip="${esc(x.name)}|${x.ready} de ${x.total} conteúdos prontos" ${color(x.name)}>${B.icon(x.name, 30)}<span class="dp-name">${esc(x.name)}</span><span class="dp-track"><i style="width:${x.ready / x.total * 100}%"></i></span><b>${x.ready}</b><small>de ${x.total}</small></div>`).join('')}</div></section>`;
+    }
     function weakHtml(r) {
         const rows = weakRows(), errors = (appData.cadernoErrosItems || []).filter(item => item.causaOk !== false && dataLocalISO(new Date(item.criadoEm || 0)) >= r.from), total = errors.length, causes = Err.CAUSES.map(([id, name]) => ({ id, name, count: errors.filter(item => item.tipo === id).length })).filter(c => c.count).sort((a, b) => b.count - a.count);
         const answer = rows.length ? `O mais fraco agora é ${rows[0].topic.nome}.` : 'Ainda não há dados suficientes.';
@@ -86,7 +92,7 @@
     function render() {
         if (!document.getElementById('historico').classList.contains('active')) return;
         const all = entries(), today = dataLocalISO(), first = all.reduce((min, e) => e.date < min ? e.date : min, today), r = Core.range(state.period, today, first);
-        const html = `<div class="qg-row dp-top"><h1 class="qg-sp">Desempenho</h1><div class="qs-seg" role="group" aria-label="Período">${Object.entries(Core.PERIODS).map(([id, label]) => `<button type="button" data-dp="period" data-id="${id}" aria-pressed="${id === state.period}">${label}</button>`).join('')}</div></div>${studiedHtml(all, r)}${metasHtml(today)}${distracoesHtml(r)}${rightHtml(all, r)}${weakHtml(r)}`;
+        const html = `<div class="qg-row dp-top"><h1 class="qg-sp">Desempenho</h1><div class="qs-seg" role="group" aria-label="Período">${Object.entries(Core.PERIODS).map(([id, label]) => `<button type="button" data-dp="period" data-id="${id}" aria-pressed="${id === state.period}">${label}</button>`).join('')}</div></div>${studiedHtml(all, r)}${metasHtml(today)}${distracoesHtml(r)}${rightHtml(all, r)}${readyHtml()}${weakHtml(r)}`;
         if (html === state.signature) return;
         state.signature = html; box.innerHTML = html; B.hydrate(box);
     }

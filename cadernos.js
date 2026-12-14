@@ -1596,6 +1596,16 @@ Saem os textos, as versões, os destaques, as anotações e os traços de caneta
         const m = arvore().find(x => String(x.subject.id) === String(subjectId)), c = m?.conteudos.find(x => String(x.topic.id) === String(topicId));
         return c?.linhas || [];
     }
+    /* Textos dos cadernos de um conteúdo (o que você escreveu e os arquivos do site), para a revisão. */
+    async function textosDoConteudo(subjectId, topicId) {
+        await carregarIndice();
+        const saida = [];
+        for (const a of doConteudo(subjectId, topicId)) {
+            if (a.arquivo) try { saida.push({ titulo: tituloDe(a), texto: C.lerArquivo(await lerArquivo(a.arquivo.arquivo)).corpo }); } catch { /* sem o arquivo agora */ }
+            if (a.nota?.texto) saida.push({ titulo: tituloDe(a), texto: a.nota.texto });
+        }
+        return saida;
+    }
     async function abrirSobre(subjectId, topicId, itemId = '') {
         await carregarIndice();
         const todas = doConteudo(subjectId, topicId), pedido = itemId ? todas.find(a => String(a.item?.id || '') === String(itemId)) : null;
@@ -1660,5 +1670,5 @@ Saem os textos, as versões, os destaques, as anotações e os traços de caneta
     window.addEventListener('king-master-data-changed', () => { if (!salvandoAqui && !timerSalvar && document.getElementById('caderno-revisao')?.classList.contains('active') && !box.contains(document.activeElement)) render(); });
     try { state.sel = sessionStorage.getItem('qg_caderno_sel') || ''; } catch { /* nada */ }
     carregarIndice().then(() => { window.KingRevisoes?.renderMap?.(); window.KingMaterias?.render?.(); render(); });
-    window.KingCadernos = { render, temCaderno, abrirSobre, abrirConteudo, carregarIndice };
+    window.KingCadernos = { render, temCaderno, textosDoConteudo, abrirSobre, abrirConteudo, carregarIndice };
 })();

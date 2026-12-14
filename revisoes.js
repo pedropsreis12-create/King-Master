@@ -25,6 +25,7 @@
     }
     /* A revisão de 24h do formato antigo (criada antes de dez/2026) continua em 7 dias; as novas vêm em 1 dia. */
     function dueOf(item) {
+        if (item.dataManual) return item.dataAlvo;
         if (item.status === 'fraco' || item.respostas?.length || !item.dataAlvo) return item.dataAlvo;
         // Data escolhida pelo aluno vale sempre.
         if ((item.historicoRevisoes || []).some(entry => ['adiada', 'reagendada'].includes(entry.acao))) return item.dataAlvo;
@@ -34,11 +35,15 @@
     const subjectOf = item => appData.cycleItems.find(subject => String(subject.id) === String(item.materiaIds?.[0])) || appData.cycleItems.find(subject => key(subject.subject) === key(item.materia)) || null;
     const topicOf = (item, subject = subjectOf(item)) => { const all = subject?.topicos || []; return all.find(topic => String(topic.id) === String(item.topicId || '')) || all.find(topic => key(topic.nome) === key(item.assunto)) || null; };
     const weightOf = (subject, name) => Number(/matem|natureza|f[ií]sica|qu[ií]mica|biologia/i.test(`${subject?.area || ''} ${subject?.subject || name || ''}`));
+    /* Conteúdo com questões no banco leva as 3 etapas: mais minutos por conteúdo, menos conteúdos por dia. */
+    const noBank = new Set();
+    const quizSize = () => Core.questionCount(budget());
+    const quizMinutes = topic => topic && Check?.banks(topic).length && !noBank.has(String(topic.id)) ? Core.quizMinutes(quizSize()) : 0;
     const accuracy = topic => Number(topic?.questoes) > 0 ? (Number(topic.acertos) || 0) / Number(topic.questoes) : .5;
     function entries() {
         const list = [], now = today();
         const add = (kind, id, due, subject, name, topic) => list.push({ kind, id, key: `${kind}-${id}`, due, subject, topic, weight: weightOf(subject, name), performance: accuracy(topic), minutes: Core.MINUTES[kind] });
-        for (const item of appData.revisoesItems) if (revisaoEstaAtiva(item) && item.dataAlvo) { const subject = subjectOf(item); add('review', item.id, dueOf(item), subject, item.materia, topicOf(item, subject)); if (!item.respostas?.length && intervalOf(item) === 1) list.at(-1).minutes = Core.FLASH_MINUTES; if (item.dataManual) list.at(-1).manual = true; }
+        for (const item of appData.revisoesItems) if (revisaoEstaAtiva(item) && item.dataAlvo) { const subject = subjectOf(item); add('review', item.id, dueOf(item), subject, item.materia, topicOf(item, subject)); if (!item.respostas?.length && intervalOf(item) === 1) list.at(-1).minutes = Core.FLASH_MINUTES; list.at(-1).minutes = quizMinutes(list.at(-1).topic) || list.at(-1).minutes; if (item.dataManual) list.at(-1).manual = true; }
         for (const item of obterItensCadernoErros()) if (!Err.won(item)) { const subject = subjectOf(item); add('error', item.id, item.proximaRevisao || now, subject, item.materia, topicOf(item, subject)); }
         // Flashcards: vencidos e os novos do dia (limite de novos), 1 min cada.
         if (Cards && Cards.ensure(appData).version >= 2) {
@@ -54,10 +59,10 @@
     }
     function spent() {
         const isToday = at => Number(at) > 0 && dataLocalISO(new Date(Number(at))) === today();
-        const reviews = appData.revisoesItems.reduce((n, item) => n + (item.historicoRevisoes || []).filter(entry => Core.ANSWERS.includes(entry.acao) && isToday(entry.em)).length, 0);
+        const graded = appData.revisoesItems.flatMap(item => (item.historicoRevisoes || []).filter(entry => Core.ANSWERS.includes(entry.acao) && isToday(entry.em))), reviews = graded.length;
         const errors = obterItensCadernoErros().filter(item => (item.historicoRevisoes || []).some(entry => ['again', 'remembered'].includes(entry.resultado) && isToday(entry.em))).length;
         const cards = new Set((appData.flashcards?.reviews || []).filter(entry => isToday(entry.at)).map(entry => entry.cardId)).size;
-        return { count: reviews + errors + cards, minutes: reviews * Core.MINUTES.review + errors * Core.MINUTES.error + cards * Core.MINUTES.card };
+        return { count: reviews + errors + cards, minutes: graded.reduce((n, entry) => n + (Number(entry.minutos) || Core.MINUTES.review), 0) + errors * Core.MINUTES.error + cards * Core.MINUTES.card };
     }
     function view() {
         const all = entries(), done = spent(), options = { today: today(), budget: budget(), spent: done.minutes };
@@ -75,37 +80,61 @@
         return out;
     }
     const save = () => { try { saveAppData(); return true; } catch { showToast('Não foi possível salvar a revisão. Tente de novo.', true); return false; } };
-    function rate(id, answer, { seconds = 0, forgot = [] } = {}) {
+    /* Datas suas criadas só no calendário e ainda sem revisão feita. */
+    const placeholder = item => Boolean(item.dataManual) && item.origem === 'agenda-manual' && !item.respostas?.length && !Core.lastGrade(item);
+    const sameTopic = (item, base) => base.topicId && item.topicId ? String(item.topicId) === String(base.topicId) : key(item.assunto) === key(base.assunto) && String(item.materiaIds?.[0] || item.materia) === String(base.materiaIds?.[0] || base.materia);
+    const nextPlanned = item => appData.revisoesItems.filter(other => other !== item && revisaoEstaAtiva(other) && placeholder(other) && sameTopic(other, item) && other.dataAlvo > today()).sort((a, b) => a.dataAlvo.localeCompare(b.dataAlvo))[0] || null;
+    /* Quem trava esta revisão: ela mesma ou, numa data sua que ainda não chegou, a revisão do conteúdo que já tem nota. */
+    function lockedBy(item) {
+        if (Core.locked(item, dueOf(item), today())) return item;
+        if (!placeholder(item) || dueOf(item) <= today()) return null;
+        return appData.revisoesItems.find(other => other !== item && revisaoEstaAtiva(other) && sameTopic(other, item) && Core.locked(other, dueOf(other), today())) || null;
+    }
+    /* A revisão a fazer de um conteúdo: a de data mais próxima. */
+    const activeOf = (subject, topic) => {
+        const list = appData.revisoesItems.filter(item => revisaoEstaAtiva(item) && String(item.topicId || '') === String(topic.id)), pick = list.length ? list : appData.revisoesItems.filter(item => revisaoEstaAtiva(item) && key(item.assunto) === key(topic.nome) && subjectOf(item) === subject);
+        return [...pick].sort((a, b) => String(dueOf(a) || '9').localeCompare(String(dueOf(b) || '9')))[0] || null;
+    };
+    function rate(id, answer, { seconds = 0, forgot = [], quiz = [], minutes = 0 } = {}) {
         const item = appData.revisoesItems.find(entry => Number(entry.id) === Number(id));
         if (!item || !revisaoEstaAtiva(item) || !Core.ANSWERS.includes(answer)) return null;
         // Nota dada não se troca: até a próxima data a revisão é só leitura.
-        if (Core.locked(item, dueOf(item), today())) return null;
+        if (lockedBy(item)) return null;
         const before = structuredClone({ revisoesItems: appData.revisoesItems, cycleItems: appData.cycleItems });
         const now = Date.now(), current = intervalOf(item), answers = item.respostas || [], result = Core.next(current, answer, answers);
         let date = result.mastered ? '' : Core.level(window.KingReviewTrailCore.dueDate(today(), result.interval, dataProvaParaTrilha()), load(item.id), budget(), today());
         if (date && agendaOn()) date = Core.nextDay(date, week(), extra()) || date;
+        // O ajuste manual vence: havendo uma data sua mais à frente, é nela que o conteúdo volta.
+        const planned = nextPlanned(item), automatic = { dataAutomatica: date || Core.addDays(today(), result.interval), intervaloAutomatico: result.interval };
+        if (planned) { date = planned.dataAlvo; Object.assign(result, { interval: Core.daysBetween(today(), date), mastered: false }); }
         const weak = answer === 'facil' ? [] : [...new Set([...[].concat(forgot || []).filter(Boolean).map(text => String(text).trim().slice(0, 160)), ...(item.topicosFracos || [])])].slice(0, 5);
         const shared = { intervaloDias: result.interval, respostas: [...answers, answer].slice(-20), topicosFracos: weak, tempoGastoSeg: (Number(item.tempoGastoSeg) || 0) + Math.max(0, Math.round(seconds)) };
-        item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: answer, em: now, dataAlvo: item.dataAlvo, segundos: Math.round(seconds), intervalo: current, proximo: result.interval }].slice(-20);
+        item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: answer, em: now, dataAlvo: item.dataAlvo, segundos: Math.round(seconds), intervalo: current, proximo: result.interval, ...(minutes ? { minutos: minutes } : {}), ...(quiz.length ? { questoes: quiz.length, acertos: quiz.filter(entry => entry.ok).length } : {}) }].slice(-20);
         item.atualizadoEm = now;
-        delete item.dataManual;
+        delete item.dataManual; delete item.dataAutomatica; delete item.intervaloAutomatico;
+        let nextItem = item;
         const topic = topicOf(item), link = item.origem === 'trilha' ? encontrarAssuntoDaTrilha(item) : null, active = link && window.KingReviewTrailCore.active(link.topic);
         if (active && active.numero === Number(item.trilhaEtapa)) {
             const step = window.KingReviewTrailCore.adapt(link.topic, { weak: result.weak, mastered: result.mastered, date, interval: result.interval, today: today() });
             if (result.weak) Object.assign(item, shared, { status: 'fraco', prioridade: 'alta', dataAlvo: date });
             else {
                 Object.assign(item, shared, { status: 'revisado', revisadoEm: now, dominadoEm: result.mastered ? now : null });
-                if (step) { const mirror = sincronizarEspelhoTrilha(link.subject, link.topic); if (mirror && mirror !== item) Object.assign(mirror, shared, { tempoGastoSeg: 0 }); }
+                if (step) { const mirror = sincronizarEspelhoTrilha(link.subject, link.topic); if (mirror && mirror !== item) { Object.assign(mirror, shared, { tempoGastoSeg: 0 }); nextItem = mirror; } }
             }
         } else if (result.mastered) Object.assign(item, shared, { status: 'revisado', revisadoEm: now, dominadoEm: now, dataAlvo: '' });
         else Object.assign(item, shared, { status: result.weak ? 'fraco' : 'pendente', dataAlvo: date, ultimaRevisaoEm: today() });
+        if (planned && revisaoEstaAtiva(nextItem)) {
+            Object.assign(nextItem, automatic, { dataManual: true });
+            appData.revisoesItems = appData.revisoesItems.filter(entry => entry !== planned);
+        }
+        const ready = Core.registerQuiz(topic, quiz, now);
         if (topic) {
             if (result.weak) topic.fraco = true; else if (answer === 'facil') delete topic.fraco;
             if (result.mastered) { topic.nivelDominio = 3; topic.concluido = true; }
         }
         if (!save()) { Object.assign(appData, before); return null; }
-        if (result.mastered) B.celebrate();
-        return { ...result, date };
+        if (result.mastered || ready === 'ganhou') B.celebrate();
+        return { ...result, date, ready, manual: Boolean(planned) };
     }
     function rateCard(id, rating) {
         const fc = Cards.ensure(appData), now = Date.now(), before = fc.states[id], card = fc.cards.find(item => item.id === id), deck = card && Cards.deckOf(appData, card);
@@ -137,11 +166,13 @@
         if (!run) return;
         document.removeEventListener('keydown', escape);
         const { node, focus } = run;
+        clearInterval(run.clock);
         stopVoice(); node.remove(); run = null;
         document.documentElement.classList.remove('tr-open');
         focus?.focus?.();
         refresh();
     }
+    const manualTag = `<span class="rv-tag-manual" title="Data escolhida por você: o site não muda">${B.ph('hand-palm')} manual</span>`;
     const color = subject => subject ? window.KingMaterias.color(subject) : 'data-subject-color="outra" style="--c:var(--accent-color)"';
     const picture = (entry, size) => entry.topic ? window.KingMaterias.topicIcon(entry.subject, entry.topic, size) : entry.subject ? B.icon(entry.subject.subject, size) : B.picture('books', size);
     const exists = entry => entry.kind === 'review' ? reviewItem(entry) : entry.kind === 'error' ? window.KingErros.find(entry.id) : appData.flashcards.cards.some(card => card.id === entry.id);
@@ -154,7 +185,8 @@
         r.card = { startedAt: Date.now(), checked: false, text: '', forgot: new Set(), flipped: false, rated: false, quick: null, quickAt: 0, right: 0, source: '', graded: '' };
         if (entry.kind === 'review') {
             const item = reviewItem(entry);
-            r.card.locked = Boolean(item && Core.locked(item, dueOf(item), today()));
+            r.card.lockedBy = item ? lockedBy(item) : null;
+            r.card.locked = Boolean(r.card.lockedBy);
             return prepare(entry);
         }
         draw(true);
@@ -163,7 +195,7 @@
     function frame(entry, body, foot, enter) {
         const r = run;
         r.node.innerHTML = `<header class="qs-top"><button type="button" class="qg-round" data-rv="quit" aria-label="Sair">${B.ph('x')}</button><div class="qs-progress"><i style="width:${r.index / r.queue.length * 100}%"></i></div><b>${r.index + 1}/${r.queue.length}</b></header>
-            <article class="rv-card${enter ? ' enter' : ''}" ${color(entry.subject)}><header>${picture(entry, 64)}<div><small>${esc(entry.subject?.subject || '')}${entry.subject ? ' · ' : ''}${{ review: 'Conteúdo', error: 'Erro', card: 'Flashcard' }[entry.kind]}</small><h1>${esc(titleOf(entry))}</h1></div></header>${body}</article><footer class="qs-foot">${foot}</footer>`;
+            <article class="rv-card${enter ? ' enter' : ''}" ${color(entry.subject)}><header>${picture(entry, 64)}<div><small>${esc(entry.subject?.subject || '')}${entry.subject ? ' · ' : ''}${{ review: 'Conteúdo', error: 'Erro', card: 'Flashcard' }[entry.kind]}${entry.kind === 'review' && reviewItem(entry)?.dataManual ? ` ${manualTag}` : ''}</small><h1>${esc(titleOf(entry))}</h1></div></header>${body}</article><footer class="qs-foot">${foot}</footer>`;
         B.hydrate(r.node);
         if (enter) r.node.scrollTop = 0;
     }
@@ -179,8 +211,8 @@
         ({ review: drawReview, error: drawError, card: drawCard })[entry.kind](entry, enter);
     }
 
-    /* Conteúdo: 1) perguntas do caderno do assunto; 2) sem caderno, 2 ou 3 questões do banco (ENEM primeiro);
-       3) sem banco, 3 perguntas curtas da IA (guardadas para não gerar de novo). A resposta só aparece depois de tentar. */
+    /* Conteúdo em 3 etapas: De cabeça (2 min), Questões (5 a 8 do banco, ENEM primeiro; depois as perguntas do caderno) e Conferir.
+       Sem questões no banco: perguntas do caderno; sem caderno, 3 perguntas curtas da IA (guardadas para não gerar de novo). */
     const reviewItem = entry => entry.item || appData.revisoesItems.find(item => item.id === entry.id);
     const Cad = () => window.KingCadernosCore;
     const isEnem = q => q.fonte === 'enem' || q.fonte === 'enemp' || /^ENEM\b/.test(String(q.prova || ''));
@@ -188,9 +220,9 @@
         if (!appData.revisaoPerguntasIa || typeof appData.revisaoPerguntasIa !== 'object' || Array.isArray(appData.revisaoPerguntasIa)) appData.revisaoPerguntasIa = {};
         return appData.revisaoPerguntasIa;
     }
-    function cadernoQuestions(topic) {
+    function cadernoQuestions(topic, textos = null) {
         if (!topic || !Cad()) return null;
-        const notas = Cad().ensure(appData).notas.filter(nota => String(nota.topicId) === String(topic.id)), perguntas = [], respostas = [];
+        const notas = textos || Cad().ensure(appData).notas.filter(nota => String(nota.topicId) === String(topic.id)), perguntas = [], respostas = [];
         for (const nota of notas) {
             const lido = Cad().perguntasRevisao(nota.texto);
             for (const p of lido.perguntas) if (!perguntas.includes(p)) perguntas.push(p);
@@ -199,20 +231,27 @@
         return perguntas.length ? { source: 'caderno', perguntas: perguntas.slice(0, 8).map(p => ({ p })), resposta: respostas.join('\n\n') } : null;
     }
     function savedIa(topic) { const saved = topic && iaStore()[topic.id]; return saved?.itens?.length ? { source: 'ia', perguntas: saved.itens } : null; }
+    /* ENEM, vestibulares, as outras provas e, por último, as criadas pela IA. */
+    const rankOf = q => isEnem(q) ? 0 : { vest: 1, militar: 2, imp: 2, ia: 3 }[window.KingQuestoesBanco?.origemDe?.(q)] ?? 1;
     async function bankQuestions(entry) {
-        if (!entry.topic || !window.KingTreino?.poolFor || !window.KingTrainerCore) return [];
+        if (!entry.topic || !window.KingTreino?.poolFor) return [];
         const pool = await window.KingTreino.poolFor([{ subject: entry.subject, topic: entry.topic, item: null }]), answered = window.KingQuestoesBanco?.banco().respondidas || {};
-        const enem = window.KingTrainerCore.pick(pool.filter(isEnem), { answered, count: 3, useMix: false });
-        return [...enem, ...(enem.length < 3 ? window.KingTrainerCore.pick(pool.filter(q => !isEnem(q)), { answered, count: 3 - enem.length, useMix: false }) : [])].slice(0, 3);
+        noBank[pool.length ? 'delete' : 'add'](String(entry.topic.id));
+        return Core.pickQuestions(pool, { count: quizSize(), answered, log: entry.topic.revisoesQuestoes || [], rankOf }).map(q => ({ q, nova: !answered[q.id] }));
     }
     async function prepare(entry) {
         const r = run, c = r.card, item = reviewItem(entry);
         if (!item) return;
-        const own = cadernoQuestions(entry.topic) || (c.locked ? savedIa(entry.topic) : null);
-        if (own || c.locked) { Object.assign(c, own || { source: 'nada' }); return draw(true); }
-        c.loading = true; draw(true);
-        try { const list = await bankQuestions(entry); if (list.length) Object.assign(c, { source: 'banco', quick: list }); } catch { /* sem banco agora: tenta a IA */ }
-        if (!c.source && entry.topic) {
+        if (c.locked) { Object.assign(c, cadernoQuestions(entry.topic) || savedIa(entry.topic) || { source: 'nada' }); return draw(true); }
+        Object.assign(c, { stage: 'recall', quick: [], answers: [], textos: [], extra: '', ready: false });
+        draw(true);
+        // Enquanto você escreve de cabeça, as questões vão chegando.
+        try { c.quick = await bankQuestions(entry); } catch { /* sem banco agora: caderno e IA */ }
+        try { c.textos = entry.topic && await window.KingCadernos?.textosDoConteudo?.(entry.subject?.id, entry.topic.id) || []; } catch { /* sem caderno agora */ }
+        const own = cadernoQuestions(entry.topic, c.textos.length ? c.textos : null);
+        if (own) Object.assign(c, own);
+        else if (c.quick.length) c.source = 'banco';
+        else if (entry.topic) {
             const saved = savedIa(entry.topic);
             if (saved) Object.assign(c, saved);
             else try {
@@ -225,53 +264,117 @@
             } catch (error) { c.iaError = error.message || 'A IA não respondeu agora.'; }
         }
         if (!c.source) c.source = 'nada';
-        c.loading = false;
-        if (run === r && r.card === c) draw();
+        c.ready = true;
+        if (run === r && r.card === c && c.stage !== 'recall') draw();
     }
     const questionsHtml = (list, open) => `<ol class="rv-qs">${list.map(({ p, r }) => `<li><b>${esc(p)}</b>${open && r ? `<p>${esc(r)}</p>` : ''}</li>`).join('')}</ol>`;
     const answerHtml = md => md && Cad() ? `<div class="rv-answer markdown-cad">${Cad().render(md).html}</div>` : '';
+    const STAGES = [['recall', 'De cabeça'], ['questions', 'Questões'], ['check', 'Conferir']];
+    const stepper = stage => { const at = STAGES.findIndex(([id]) => id === stage); return `<ol class="rv-steps" aria-label="Etapas da revisão">${STAGES.map(([, label], i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><i>${i < at ? B.ph('check') : i + 1}</i><span>${label}</span></li>`).join('')}</ol>`; };
+    const quizOf = c => { const right = c.answers?.filter(answer => answer.ok).length || 0, total = c.answers?.length || 0; return { right, total, pct: total ? Math.round(right / total * 100) : 0 }; };
+    const writeHtml = (value, label, placeholder) => `<div class="rv-write"><textarea class="qg-input" data-recall rows="6" maxlength="3000" aria-label="${label}" placeholder="${placeholder}">${esc(value)}</textarea>${voice ? `<button type="button" class="qg-round" data-rv="voice" aria-pressed="${Boolean(listening)}" aria-label="Falar">${B.ph('microphone')}</button>` : ''}</div>`;
+    // Onde o texto escrito (ou falado) é guardado em cada etapa.
+    const fieldOf = c => c.stage === 'questions' ? 'extra' : 'text';
+    function wireWrite(enter) {
+        const c = run.card, area = run.node.querySelector('[data-recall]');
+        area?.addEventListener('input', () => { c[fieldOf(c)] = area.value; });
+        if (enter) area?.focus({ preventScroll: true });
+    }
     function drawReview(entry, enter) {
-        const c = run.card, item = reviewItem(entry), points = entry.topic ? Check.items(entry.topic) : [], weak = item?.topicosFracos || [];
+        const c = run.card, item = reviewItem(entry), weak = item?.topicosFracos || [];
         if (!item) return next();
-        if (c.loading) return frame(entry, `<p class="rv-ask">Buscando perguntas…</p><div class="qs-load"><i></i><i></i><i></i></div>`, '', enter);
-        if (c.source === 'banco' && !c.graded && c.quickAt < c.quick.length) return drawQuick(entry, enter);
+        clearInterval(run.clock);
         const caderno = entry.topic && window.KingCadernos ? `<button type="button" class="qg-btn light rv-caderno" data-rv="caderno">${B.ph('note-pencil')} ${window.KingCadernos.temCaderno(entry.subject, entry.topic) ? 'Abrir caderno' : 'Escrever no caderno'}</button>` : '';
         const notes = [item.observacao, item.questao, entry.topic?.contexto].map(text => String(text || '').trim()).filter(Boolean);
         const extras = `${notes.map(text => `<p class="rv-note">${esc(text)}</p>`).join('')}${item.imagem ? `<img class="rv-photo" data-photo="${esc(item.imagem.id)}" alt="Foto da revisão">` : ''}`;
-        const graded = c.graded ? { answer: c.graded, date: c.result?.date } : c.locked ? { answer: Core.lastGrade(item).answer, date: dueOf(item) } : null;
+        const graded = c.graded ? { answer: c.graded, date: c.result?.date } : c.locked ? { answer: Core.lastGrade(c.lockedBy).answer, date: dueOf(item) } : null;
         if (graded) {
-            const head = `<p class="rv-graded ${graded.answer}">${B.ph('check-circle')} <span>${c.locked ? 'Você já revisou este conteúdo. ' : ''}Nota gravada: <b>${LABEL[graded.answer]}</b>${c.quick?.length && c.graded ? ` (${c.right} de ${c.quick.length} certas)` : ''}.</span></p><p class="qg-muted">${graded.date ? `Próxima revisão: ${UI.br(graded.date)}. Até lá, esta revisão fica só para leitura.` : 'Conteúdo dominado.'}</p>`;
+            const quiz = quizOf(c), streak = Core.readyStreak(entry.topic?.revisoesQuestoes), seal = c.result?.ready;
+            const head = `${seal === 'ganhou' ? `<p class="rv-seal win">${B.ph('trophy')} <span><b>Pronto!</b> Você acertou ${Core.READY.WIN}% ou mais em questões novas em 2 revisões seguidas. O conteúdo ganhou o selo.</span></p>` : seal === 'perdeu' ? `<p class="rv-seal lose">${B.ph('warning')} <span>O selo <b>Pronto</b> saiu: o acerto ficou abaixo de ${Core.READY.LOSE}%. Ele volta com 2 revisões boas seguidas.</span></p>` : ''}<p class="rv-graded ${graded.answer}">${B.ph('check-circle')} <span>${c.locked ? 'Você já revisou este conteúdo. ' : ''}Nota gravada: <b>${LABEL[graded.answer]}</b>${quiz.total && c.graded ? ` (${quiz.right} de ${quiz.total} certas)` : ''}.</span></p><p class="qg-muted">${graded.date ? `Próxima revisão: ${UI.br(graded.date)}${c.result?.manual || (c.locked && item.dataManual) ? ' (data sua)' : ''}. Até lá, esta revisão fica só para leitura.` : 'Conteúdo dominado.'}</p>${c.graded && !seal && !Core.isReady(entry.topic) && streak === 1 ? `<p class="qg-muted">Falta 1 revisão com ${Core.READY.WIN}% em questões novas para o selo Pronto.</p>` : ''}`;
             const read = c.source === 'caderno' ? `${questionsHtml(c.perguntas, false)}${answerHtml(c.resposta)}` : c.source === 'ia' ? questionsHtml(c.perguntas, true) : '';
-            frame(entry, `${head}${read}${extras}${caderno}`, `<button type="button" class="qg-btn" data-rv="skip">${run.index + 1 < run.queue.length ? 'Próxima' : 'Concluir'}</button>`, enter);
+            frame(entry, `${head}${quiz.total ? missesHtml(c) : read}${extras}${caderno}`, `<button type="button" class="qg-btn" data-rv="skip">${run.index + 1 < run.queue.length ? 'Próxima' : 'Concluir'}</button>`, enter);
             return photos();
         }
-        const ask = c.source === 'caderno' ? `<p class="rv-ask">Sem olhar: responda às perguntas do seu caderno.</p>${questionsHtml(c.perguntas, false)}`
-            : c.source === 'ia' ? `<p class="rv-ask">Sem olhar: responda às perguntas.</p><p class="qg-muted rv-from">${B.ph('sparkle')} Perguntas feitas pela IA para este assunto.</p>${c.checked ? '' : questionsHtml(c.perguntas, false)}`
-            : `<p class="rv-ask">Este conteúdo ainda não tem perguntas.</p><p class="qg-muted">${c.iaError ? `${esc(c.iaError)} ` : ''}Escreva Perguntas de revisão no caderno do assunto para a próxima vez. Agora, escreva o que você lembra.</p>`;
-        const write = `<div class="rv-write"><textarea class="qg-input" data-recall rows="5" maxlength="3000" aria-label="Sua resposta" placeholder="Sua resposta (escreva ou fale)">${esc(c.text)}</textarea>${voice ? `<button type="button" class="qg-round" data-rv="voice" aria-pressed="${Boolean(listening)}" aria-label="Falar">${B.ph('microphone')}</button>` : ''}</div>`;
-        const shown = c.checked ? `${c.text ? `<div class="rv-said">${esc(c.text)}</div>` : ''}<h2>Resposta</h2>${c.source === 'caderno' ? answerHtml(c.resposta) || '<p class="qg-muted">O caderno ainda não tem anotações com a resposta.</p>' : c.source === 'ia' ? questionsHtml(c.perguntas, true) : ''}${points.length ? `<p class="qg-muted">Toque no que você esqueceu.</p><div class="rv-points">${points.map(point => `<button type="button" data-rv="forgot" data-name="${esc(point.nome)}" aria-pressed="${c.forgot.has(point.nome)}">${esc(point.nome)}</button>`).join('')}</div>` : ''}${extras}` : write;
-        const body = `${ask}${caderno}${weak.length ? `<p class="rv-weak">${B.ph('warning')} Da última vez você esqueceu: ${esc(weak.join(', '))}</p>` : ''}${shown}
-            ${entry.item ? '' : `<details class="rv-more"><summary>Mais</summary><div class="qg-row"><button type="button" class="qs-link" data-rv="later">Adiar 1 dia</button><button type="button" class="qs-link" data-rv="stop">Não revisar mais</button></div></details>`}`;
-        frame(entry, body, c.checked ? grades() : `<button type="button" class="qg-btn" data-rv="check">Ver resposta</button>`, enter);
-        const area = run.node.querySelector('[data-recall]');
-        area?.addEventListener('input', () => { c.text = area.value; });
-        if (enter) area?.focus({ preventScroll: true });
+        if (c.stage === 'recall') return drawRecall(entry, enter, weak);
+        if (c.stage === 'questions') {
+            if (!c.ready) return frame(entry, `${stepper('questions')}<p class="rv-ask">Buscando questões…</p><div class="qs-load"><i></i><i></i><i></i></div>`, '', enter);
+            if (c.quickAt < c.quick.length) return drawQuick(entry, enter);
+            if (c.perguntas?.length) return drawExtra(entry, enter);
+            c.stage = 'check';
+        }
+        drawCheck(entry, enter, { extras, caderno });
+    }
+    /* Etapa 1: caderno fechado, 2 minutos. Dá para pular. */
+    function drawRecall(entry, enter, weak) {
+        const c = run.card, clock = () => { const left = Math.max(0, Core.QUIZ.RECALL_SECONDS - Math.floor((Date.now() - c.startedAt) / 1000)); return left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Tempo! Continue quando quiser'; };
+        frame(entry, `${stepper('recall')}<p class="rv-ask rv-clocked"><span>Escreva tudo o que lembra deste assunto</span><span class="qg-pill rv-clock" data-clock>${B.ph('timer')} <b>${clock()}</b></span></p><p class="qg-muted rv-hint">Caderno fechado. Vale palavra solta, fórmula ou exemplo.</p>${weak.length ? `<p class="rv-weak">${B.ph('warning')} Da última vez você esqueceu: ${esc(weak.join(', '))}</p>` : ''}${writeHtml(c.text, 'O que você lembra deste assunto', 'Escreva tudo o que lembra deste assunto')}
+            ${entry.item ? '' : `<details class="rv-more"><summary>Mais</summary><div class="qg-row"><button type="button" class="qs-link" data-rv="later">Adiar 1 dia</button><button type="button" class="qs-link" data-rv="stop">Não revisar mais</button></div></details>`}`, '<button type="button" class="qg-btn light" data-rv="toQuestions">Pular</button><button type="button" class="qg-btn" data-rv="toQuestions">Ir para as questões</button>', enter);
+        wireWrite(enter);
+        const node = run.node.querySelector('[data-clock] b');
+        run.clock = setInterval(() => { if (node?.isConnected) node.textContent = clock(); }, 1000);
+    }
+    /* Perguntas do caderno (ou da IA): complemento das questões, ou a etapa inteira quando o banco não tem o assunto. */
+    function drawExtra(entry, enter) {
+        const c = run.card, after = c.quick.length > 0;
+        frame(entry, `${stepper('questions')}<p class="rv-ask">${after ? 'Complemento: perguntas do seu caderno' : c.source === 'ia' ? 'Sem olhar: responda às perguntas' : 'Sem olhar: responda às perguntas do seu caderno'}</p>${c.source === 'ia' ? `<p class="qg-muted rv-from">${B.ph('sparkle')} Perguntas feitas pela IA para este assunto.</p>` : ''}${after ? '<p class="qg-muted rv-hint">Não muda a nota. A resposta aparece em Conferir.</p>' : ''}${questionsHtml(c.perguntas, false)}${writeHtml(c.extra, 'Sua resposta', 'Sua resposta (escreva ou fale)')}`, `${after ? '<button type="button" class="qg-btn light" data-rv="check">Pular</button>' : ''}<button type="button" class="qg-btn" data-rv="check">Ver resposta</button>`, enter);
+        wireWrite(enter);
+    }
+    /* Errou: a questão, a resposta certa e só o pedaço do caderno que explica aquilo. */
+    function missesHtml(c) {
+        const misses = c.answers.filter(answer => !answer.ok);
+        if (!misses.length) return `<p class="rv-allok">${B.ph('check-circle')} Você acertou todas.</p>`;
+        return `<h2>${misses.length === 1 ? 'O que você errou' : `As ${misses.length} que você errou`}</h2><div class="rv-misses">${misses.map(answer => {
+            const q = answer.q, point = answer.point, text = String(q?.contexto || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[IMAGE \d+\]/g, '').replace(/[*_#>]/g, '').replace(/\s+/g, ' ').trim(), ask = String(q?.introducao || '').trim() || text.slice(-220), right = q?.alternativas?.[q.correta];
+            return `<article class="rv-miss"><header>${B.ph('x-circle')}<b>${esc(q?.rotulo || `${answer.entry.prova || 'Questão'} ${answer.entry.ano || ''}`)}</b>${answer.skipped ? '<span class="qg-pill">não respondida</span>' : ''}</header>${ask ? `<p>${ask === text.slice(-220) && text.length > 220 ? '…' : ''}${esc(ask)}</p>` : ''}${right ? `<p class="rv-right">Certa: <b>${esc(right.letra)}</b> ${right.imagem ? '(figura)' : esc(right.texto)}</p>` : ''}${point ? `<details open><summary>${B.ph('book-open')} No seu caderno: <b>${esc(point.titulo || point.caderno)}</b></summary><div class="rv-answer markdown-cad">${Cad().render(point.texto).html}</div></details>` : `<p class="qg-muted">${c.textos.length ? 'Seu caderno ainda não fala deste ponto.' : 'Este conteúdo ainda não tem caderno.'}</p>`}</article>`;
+        }).join('')}</div>`;
+    }
+    /* Etapa 3: resultado, o que errei com o ponto do caderno, e a nota (já marcada pelo acerto). */
+    function drawCheck(entry, enter, { extras, caderno }) {
+        const c = run.card, quiz = quizOf(c), points = entry.topic ? Check.items(entry.topic) : [];
+        if (quiz.total && !c.pick) c.pick = Core.gradeOf(quiz.right, quiz.total);
+        const said = [c.text, c.extra].map(text => String(text || '').trim()).filter(Boolean).map(text => `<div class="rv-said">${esc(text)}</div>`).join('');
+        const answer = c.source === 'caderno' ? answerHtml(c.resposta) || '<p class="qg-muted">O caderno ainda não tem anotações com a resposta.</p>' : c.source === 'ia' ? questionsHtml(c.perguntas, true) : '';
+        const forgot = points.length ? `<p class="qg-muted">Toque no que você esqueceu.</p><div class="rv-points">${points.map(point => `<button type="button" data-rv="forgot" data-name="${esc(point.nome)}" aria-pressed="${c.forgot.has(point.nome)}">${esc(point.nome)}</button>`).join('')}</div>` : '';
+        const fresh = c.answers.filter(entry => entry.nova).length, result = `<section class="rv-result ${c.pick || ''}"><b class="qg-n">${quiz.pct}%</b><div><strong>${quiz.right} de ${quiz.total} certas</strong><small>${plural(fresh, 'questão nova', 'questões novas')} para você</small></div><span class="rv-dots" aria-hidden="true">${c.answers.map(answer => `<i class="${answer.ok ? 'ok' : 'no'}"></i>`).join('')}</span></section>`;
+        const none = `<p class="rv-ask">Este conteúdo ainda não tem perguntas.</p><p class="qg-muted">${c.iaError ? `${esc(c.iaError)} ` : ''}Escreva Perguntas de revisão no caderno do assunto para a próxima vez.</p>`;
+        const body = quiz.total ? `${result}${missesHtml(c)}${said ? `<details class="rv-more"><summary>O que você escreveu</summary>${said}</details>` : ''}${answer ? `<details class="rv-more"><summary>Respostas das perguntas do caderno</summary>${questionsHtml(c.perguntas, false)}${answer}</details>` : ''}${forgot}`
+            : `${answer ? '' : none}${said}${answer ? `<h2>Resposta</h2>${c.source === 'caderno' ? questionsHtml(c.perguntas, false) : ''}${answer}` : ''}${forgot}`;
+        const note = quiz.total ? `<p class="rv-pickhint">Nota pelo seu acerto: <b>${LABEL[Core.gradeOf(quiz.right, quiz.total)]}</b>. Dá para trocar antes de confirmar.</p><div class="rv-picks" role="group" aria-label="Nota">${Core.ANSWERS.map(answer => `<button type="button" class="rv-pick ${answer}" data-rv="pick" data-answer="${answer}" aria-pressed="${c.pick === answer}">${c.pick === answer ? B.ph('check') : ''}${LABEL[answer]}</button>`).join('')}</div>` : '';
+        frame(entry, `${stepper('check')}${body}${extras}${caderno}${note}`, quiz.total ? '<button type="button" class="qg-btn" data-rv="confirm">Confirmar nota</button>' : grades(), enter);
         photos();
+    }
+    /* Questões respondidas: busca o texto das puladas e o ponto do caderno de cada erro, e abre o Conferir. */
+    async function toCheck() {
+        const r = run, c = r.card;
+        stopVoice();
+        for (const answer of c.answers) if (!answer.ok && answer.point === undefined) {
+            if (!answer.q) try { answer.q = await window.KingQuestoesBanco.conteudo(answer.entry); } catch { answer.q = null; }
+            const q = answer.q, right = q?.alternativas?.[q.correta]?.texto || '';
+            answer.point = q && Cad()?.pontoDoErro ? Cad().pontoDoErro(c.textos, { busca: `${q.contexto} ${q.introducao || ''}`, certa: `${right} ${q.explicacao || ''}` }) : null;
+        }
+        if (run !== r || r.card !== c) return;
+        c.stage = 'check'; draw(); r.node.scrollTop = 0;
     }
     function photos() {
         const photo = run.node.querySelector('[data-photo]'), item = reviewItem(run.queue[run.index]);
         if (photo && item?.imagem) obterImagemRevisao(photo.dataset.photo).then(image => { photo.src = image.dataUrl; }).catch(() => photo.remove());
     }
     function drawQuick(entry, enter) {
-        const c = run.card, question = c.quick[c.quickAt];
-        frame(entry, `<p class="rv-ask">Questão ${c.quickAt + 1} de ${c.quick.length}${isEnem(question) ? ' · ENEM' : ''}</p><p class="qg-muted">A nota sai do seu acerto.</p><div class="rv-question"></div>`, `<button type="button" class="qg-btn" data-rv="quickNext" disabled>${c.quickAt + 1 < c.quick.length ? 'Próxima questão' : 'Ver nota'}</button>`, enter);
-        window.KingTreino.embed(run.node.querySelector('.rv-question'), question, { onDone: ok => { c.right += Number(ok); run.node.querySelector('[data-rv=quickNext]').disabled = false; } });
+        const c = run.card, { q: question, nova } = c.quick[c.quickAt], last = c.quickAt + 1 >= c.quick.length;
+        frame(entry, `${stepper('questions')}<p class="rv-ask">Questão ${c.quickAt + 1} de ${c.quick.length}${isEnem(question) ? ' · ENEM' : ''}${nova ? '' : ' · já feita antes'}</p><p class="qg-muted rv-hint">A nota sai do seu acerto.</p><div class="rv-question"></div>`, `<button type="button" class="qs-link" data-rv="quickSkip">Não sei</button><button type="button" class="qg-btn" data-rv="quickNext" disabled>${!last ? 'Próxima questão' : c.perguntas?.length ? 'Continuar' : 'Conferir'}</button>`, enter);
+        let content = null;
+        window.KingTreino.embed(run.node.querySelector('.rv-question'), question, { onAnswer: (_, answer) => { content = answer.q; }, onDone: ok => { c.answers.push({ id: question.id, entry: question, q: content, ok, nova }); const foot = run.node; foot.querySelector('[data-rv=quickNext]').disabled = false; foot.querySelector('[data-rv=quickSkip]')?.remove(); } });
+    }
+    function afterQuick() {
+        const c = run.card;
+        c.quickAt++; run.node.scrollTop = 0;
+        if (c.quickAt >= c.quick.length && !c.perguntas?.length) toCheck(); else draw(c.quickAt >= c.quick.length);
     }
     /* A nota fica gravada; só dá para desfazer nos primeiros segundos (clique errado). */
     function grade(entry, answer, { stay = false } = {}) {
         const r = run, c = r.card, snapshot = structuredClone({ revisoesItems: appData.revisoesItems, cycleItems: appData.cycleItems });
         if (entry.item && !appData.revisoesItems.includes(entry.item)) appData.revisoesItems.push(entry.item);
-        const result = rate(entry.item?.id || entry.id, answer, { seconds: Math.min(1800, (Date.now() - c.startedAt) / 1000), forgot: [...c.forgot] });
+        const result = rate(entry.item?.id || entry.id, answer, { seconds: Math.min(3600, (Date.now() - c.startedAt) / 1000), forgot: [...c.forgot], quiz: (c.answers || []).map(({ id, ok, nova }) => ({ id, ok, nova })), minutes: c.answers?.length ? Core.quizMinutes(c.answers.length) : 0 });
         if (!result) return null;
         const counts = { done: 1, weak: Number(answer === 'esqueci'), mastered: Number(Boolean(result.mastered)) };
         r.done += counts.done; r.weak += counts.weak; r.mastered += counts.mastered;
@@ -287,7 +390,7 @@
                 show();
             } else refresh();
         }, Core.UNDO_MS);
-        if (stay) { c.graded = answer; c.result = result; draw(); } else next();
+        if (stay) { c.graded = answer; c.result = result; draw(); r.node.scrollTop = 0; } else next();
         return result;
     }
 
@@ -368,14 +471,19 @@
         const entry = r.queue[r.index], c = r.card, action = button.dataset.rv;
         const actions = {
             quit: close, close, skip: next,
-            check() { stopVoice(); c.checked = true; draw(); r.node.scrollTop = 0; },
+            check() { if (entry.kind === 'review') return toCheck(); stopVoice(); c.checked = true; draw(); r.node.scrollTop = 0; },
+            toQuestions() { stopVoice(); clearInterval(r.clock); c.stage = 'questions'; draw(); r.node.scrollTop = 0; },
             forgot() { const name = button.dataset.name; c.forgot.has(name) ? c.forgot.delete(name) : c.forgot.add(name); button.setAttribute('aria-pressed', String(c.forgot.has(name))); },
             voice: toggleVoice, caderno: () => window.KingCadernos?.abrirSobre(entry.subject?.id, entry.topic?.id), twin: () => twin(entry),
-            quickNext() {
-                c.quickAt++;
-                // Questões do banco: a nota sai do acerto (errou tudo, acertou parte, acertou tudo).
-                if (c.quickAt >= c.quick.length) { if (!grade(entry, Core.gradeOf(c.right, c.quick.length), { stay: true })) c.quickAt--; } else draw();
+            quickNext: afterQuick,
+            quickSkip() {
+                const { q, nova } = c.quick[c.quickAt];
+                // Questão que não abriu (internet) sai da conta; "Não sei" vale como erro.
+                if (r.node.querySelector('.rv-question .qs-fail')) { c.quick.splice(c.quickAt, 1); c.quickAt--; } else c.answers.push({ id: q.id, entry: q, q: null, ok: false, nova, skipped: true });
+                afterQuick();
             },
+            pick() { const top = r.node.scrollTop; c.pick = button.dataset.answer; draw(); r.node.scrollTop = top; r.node.querySelector(`[data-rv=pick][data-answer=${c.pick}]`)?.focus({ preventScroll: true }); },
+            confirm() { if (!c.locked && !c.graded && c.pick) grade(entry, c.pick, { stay: true }); },
             flip() { c.flipped = true; draw(); },
             card() { const g = button.dataset.g; if (!rateCard(entry.id, g)) return; r.done++; if (g === 'again') r.weak++; next(); },
             self() { c.rated = true; settle(window.KingErros.find(entry.id), button.dataset.ok === '1'); draw(); },
@@ -406,13 +514,15 @@
         if (listening) { stopVoice(); return draw(); }
         listening = new voice(); listening.lang = 'pt-BR'; listening.continuous = true;
         const mine = listening;
-        mine.onresult = event => { if (run !== r || r.card !== c) return; for (let i = event.resultIndex; i < event.results.length; i++) if (event.results[i].isFinal) c.text = `${c.text} ${event.results[i][0].transcript}`.trim().slice(0, 3000); const area = r.node.querySelector('[data-recall]'); if (area) area.value = c.text; };
+        mine.onresult = event => { if (run !== r || r.card !== c) return; for (let i = event.resultIndex; i < event.results.length; i++) if (event.results[i].isFinal) c[fieldOf(c)] = `${c[fieldOf(c)]} ${event.results[i][0].transcript}`.trim().slice(0, 3000); const area = r.node.querySelector('[data-recall]'); if (area) area.value = c[fieldOf(c)]; };
         mine.onerror = () => showToast('O microfone não respondeu. Você pode escrever.', true);
         mine.onend = () => { if (listening === mine) listening = null; r.node.querySelector('[data-rv=voice]')?.setAttribute('aria-pressed', 'false'); };
         try { mine.start(); draw(); } catch { listening = null; }
     }
 
     /* ---------- tela Sessão do dia ---------- */
+    /* Quanto leva cada conteúdo com as 3 etapas. */
+    const costNote = () => `<p class="qg-muted rv-cost">Cada conteúdo leva cerca de ${Core.quizMinutes(quizSize())} min (de cabeça, ${quizSize()} questões e conferir).</p>`;
     function forecastHtml(data) {
         if (data.agenda) return weekHtml(data);
         const max = Math.max(data.budget, ...data.forecast.map(day => day.minutes));
@@ -472,39 +582,79 @@
         applyMoves(changes, { message: `${plural(changes.length, 'revisão espalhada', 'revisões espalhadas')} pelos dias marcados.` });
     }
     /* ---------- datas de revisão de um conteúdo (calendário) ---------- */
-    function sameTopic(item, base) {
-        if (base.topicId && item.topicId) return String(item.topicId) === String(base.topicId);
-        return key(item.assunto) === key(base.assunto) && String(item.materiaIds?.[0] || item.materia) === String(base.materiaIds?.[0] || base.materia);
-    }
     function datesOf(base) {
         const list = appData.revisoesItems.filter(item => revisaoEstaAtiva(item) && item.dataAlvo && sameTopic(item, base)), out = new Map();
         for (const item of list) { const date = dueOf(item); if (!out.has(date) || item.dataManual) out.set(date, { item, manual: Boolean(item.dataManual) }); }
         return out;
     }
-    let datesMonth = 0, picked = '';
+    let datesMonth = 0, picked = '', typed = '';
+    const myIntervals = () => Core.parseIntervals(log().reviewIntervals);
+    const isMine = base => [...datesOf(base).values()].some(mark => mark.manual);
     const longDate = date => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
     function calendarHtml(base) {
         const marks = datesOf(base), now = today(), [y, m] = now.split('-').map(Number), first = new Date(y, m - 1 + datesMonth, 1, 12), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
         const iso = d => `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const cells = [...Array(first.getDay()).fill('<span></span>'), ...Array.from({ length: days }, (_, i) => { const date = iso(i + 1), mark = marks.get(date), past = date < now; return `<button type="button" class="rv-cal-day${mark ? mark.manual ? ' manual' : ' auto' : ''}${date === now ? ' today' : ''}${picked === date ? ' picked' : ''}" data-cal="${date}"${past ? ' disabled' : ''} aria-pressed="${picked === date}" aria-label="${longDate(date)}${mark ? mark.manual ? ', você escolheu' : ', o site marcou' : ''}">${i + 1}</button>`; })];
+        const cells = [...Array(first.getDay()).fill('<span></span>'), ...Array.from({ length: days }, (_, i) => { const date = iso(i + 1), mark = marks.get(date), past = date < now; return `<button type="button" class="rv-cal-day${mark ? mark.manual ? ' manual' : ' auto' : ''}${date === now ? ' today' : ''}${picked === date ? ' picked' : ''}" data-cal="${date}"${past ? ' disabled' : ''} aria-pressed="${picked === date}" aria-label="${longDate(date)}${mark ? mark.manual ? ', você escolheu' : ', o site marcou' : ''}">${i + 1}${mark?.manual ? B.ph('hand-palm') : ''}</button>`; })];
         const hint = picked ? `<div class="rv-cal-pick" role="status"><span class="qg-sp">Data de <b>${longDate(picked)}</b> selecionada: toque em outro dia para mover.</span><button type="button" class="qg-btn light" data-cal-do="remove">${B.ph('trash')} Apagar</button><button type="button" class="qs-link" data-cal-do="keep">Deixar</button></div>` : '<p class="qg-muted">Toque num dia livre para marcar uma revisão sua. Toque numa data sua para mover ou apagar. Toque numa data do site para ela virar sua. As datas que você escolhe nunca são remarcadas.</p>';
-        return `<div class="qg-row rv-cal-head"><button type="button" class="qg-round" data-cal-move="-1" aria-label="Mês anterior"${datesMonth <= 0 ? ' disabled' : ''}>${B.ph('caret-left')}</button><b class="qg-sp">${first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button type="button" class="qg-round" data-cal-move="1" aria-label="Próximo mês"${datesMonth >= 5 ? ' disabled' : ''}>${B.ph('caret-right')}</button></div><div class="rv-cal">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<small>${d}</small>`).join('')}${cells.join('')}</div><p class="rv-cal-legend"><span><i class="auto"></i> o site marcou</span><span><i class="manual"></i> você escolheu</span></p>${hint}`;
+        return `<div class="qg-row rv-cal-head"><button type="button" class="qg-round" data-cal-move="-1" aria-label="Mês anterior"${datesMonth <= 0 ? ' disabled' : ''}>${B.ph('caret-left')}</button><b class="qg-sp">${first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button type="button" class="qg-round" data-cal-move="1" aria-label="Próximo mês"${datesMonth >= 5 ? ' disabled' : ''}>${B.ph('caret-right')}</button></div><div class="rv-cal">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<small>${d}</small>`).join('')}${cells.join('')}</div><p class="rv-cal-legend"><span><i class="auto"></i> o site marcou</span><span><i class="manual"></i> ${B.ph('hand-palm')} você escolheu (manual)</span></p>${hint}${intervalsHtml(base)}`;
+    }
+    /* Atalhos: meus intervalos, contados a partir de hoje, e a volta para o automático. */
+    function intervalsHtml(base) {
+        const mine = myIntervals(), presets = [...new Map([...(mine.length ? [mine] : []), ...Core.INTERVAL_PRESETS].map(list => [list.join(', '), list])).values()].slice(0, 4);
+        return `<section class="rv-int"><h3>Aplicar meus intervalos</h3><p class="qg-muted">Dias contados a partir de hoje. As datas viram suas (manual).</p><div class="qg-row">${presets.map(list => `<button type="button" class="qg-pill" data-int="${list.join(',')}">${list.join(', ')}</button>`).join('')}</div><form class="qg-row" data-int-form><input class="qg-input qg-sp" name="dias" inputmode="numeric" maxlength="60" aria-label="Meus intervalos em dias" placeholder="Outros: 1, 4, 10, 25" value="${esc(typed)}"><button class="qg-btn light">Aplicar</button></form>${isMine(base) ? `<button type="button" class="qg-btn light rv-auto" data-int-auto>${B.ph('arrow-counter-clockwise')} Voltar para o automático</button>` : ''}</section>`;
+    }
+    /* A data passa a ser sua; a que o site tinha marcado fica guardada para a volta. */
+    function toManual(item, date, via) {
+        if (!item.dataManual) { item.dataAutomatica = dueOf(item); if (Number(item.intervaloDias) > 0) item.intervaloAutomatico = Number(item.intervaloDias); }
+        const moved = item.dataAlvo !== date;
+        item.dataManual = true; item.dataAlvo = date; item.atualizadoEm = Date.now();
+        if (!moved) return;
+        item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: 'reagendada', via, em: Date.now(), dataAlvo: date }].slice(-20);
+        if (item.origem === 'trilha') window.KingReviewTrailCore?.reschedule(encontrarAssuntoDaTrilha(item)?.topic, date);
+    }
+    function toAutomatic(item) {
+        const date = item.dataAutomatica || item.dataAlvo, interval = Number(item.intervaloAutomatico) || 0, moved = item.dataAlvo !== date;
+        delete item.dataManual; delete item.dataAutomatica; delete item.intervaloAutomatico;
+        item.dataAlvo = date; item.atualizadoEm = Date.now();
+        if (interval) item.intervaloDias = interval;
+        if (!moved) return;
+        item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: 'reagendada', via: 'automatico', em: Date.now(), dataAlvo: date }].slice(-20);
+        if (item.origem === 'trilha') window.KingReviewTrailCore?.reschedule(encontrarAssuntoDaTrilha(item)?.topic, date);
+    }
+    const activeFor = base => appData.revisoesItems.filter(item => revisaoEstaAtiva(item) && item.dataAlvo && sameTopic(item, base));
+    const newDate = (base, date) => normalizarItemRevisao({ id: Date.now() + Math.floor(Math.random() * 1e6), materia: base.materia, materiaIds: base.materiaIds, assunto: base.assunto, topicId: base.topicId, motivos: ['reforcar'], origem: 'agenda-manual', dataEstudo: today(), dataAlvo: date, dataManual: true, status: 'pendente', criadoEm: Date.now() });
+    /* Meus intervalos: as revisões que já existem (com o histórico) ocupam as primeiras datas; as outras datas são criadas. */
+    function applyIntervals(base, value) {
+        const days = Core.parseIntervals(value);
+        if (!days.length) return null;
+        const dates = days.map(day => Core.addDays(today(), day)), all = activeFor(base), real = all.filter(item => !placeholder(item)).sort((a, b) => dueOf(a).localeCompare(dueOf(b))), gone = new Set(all.filter(placeholder));
+        appData.revisoesItems = appData.revisoesItems.filter(item => !gone.has(item));
+        real.slice(0, dates.length).forEach((item, i) => toManual(item, dates[i], 'intervalos'));
+        for (const date of dates.slice(real.length)) appData.revisoesItems.push(newDate(base, date));
+        log().reviewIntervals = days;
+        return save() ? dates : null;
+    }
+    /* Volta para o automático: somem só as datas criadas por você e ainda não feitas; o resto volta à data do site. */
+    function backToAutomatic(base) {
+        const gone = new Set(activeFor(base).filter(placeholder));
+        appData.revisoesItems = appData.revisoesItems.filter(item => !gone.has(item));
+        const kept = activeFor(base);
+        kept.filter(item => item.dataManual).forEach(toAutomatic);
+        save();
+        return kept.length;
     }
     /* Datas escolhidas à mão: adicionar, mover e apagar. Nunca some uma revisão já feita. */
     function addDate(base, date) {
         if (!date || date < today()) return null;
         const mark = datesOf(base).get(date);
-        if (mark) { mark.item.dataManual = true; save(); return 'mine'; }
-        appData.revisoesItems.push(normalizarItemRevisao({ id: Date.now() + Math.floor(Math.random() * 1000), materia: base.materia, materiaIds: base.materiaIds, assunto: base.assunto, topicId: base.topicId, motivos: ['reforcar'], origem: 'agenda-manual', dataEstudo: today(), dataAlvo: date, dataManual: true, status: 'pendente', criadoEm: Date.now() }));
+        if (mark) { toManual(mark.item, date, 'calendario'); save(); return 'mine'; }
+        appData.revisoesItems.push(newDate(base, date));
         save(); return 'in';
     }
     function moveDate(base, from, to) {
         const mark = datesOf(base).get(from);
         if (!mark?.manual || !to || to < today() || from === to) return null;
-        const item = mark.item;
-        item.dataAlvo = to; item.atualizadoEm = Date.now();
-        item.historicoRevisoes = [...(item.historicoRevisoes || []), { acao: 'reagendada', via: 'calendario', em: Date.now(), dataAlvo: to }].slice(-20);
-        if (item.origem === 'trilha') window.KingReviewTrailCore?.reschedule(encontrarAssuntoDaTrilha(item)?.topic, to);
+        toManual(mark.item, to, 'calendario');
         save(); return 'moved';
     }
     /* Apagar uma data sua: a criada só pela data some; a que já existia volta a ser do site. */
@@ -512,16 +662,28 @@
         const mark = datesOf(base).get(date);
         if (!mark?.manual) return null;
         const item = mark.item;
-        if (item.origem === 'agenda-manual' && !item.respostas?.length && !(item.historicoRevisoes || []).some(entry => Core.ANSWERS.includes(entry.acao))) appData.revisoesItems = appData.revisoesItems.filter(entry => entry !== item);
-        else delete item.dataManual;
+        if (placeholder(item)) appData.revisoesItems = appData.revisoesItems.filter(entry => entry !== item);
+        else toAutomatic(item);
         save(); return 'out';
     }
     function openDatesFor(base) {
         if (!base?.assunto) return;
-        datesMonth = 0; picked = '';
+        datesMonth = 0; picked = ''; typed = '';
         const node = UI.modal('rvDates', `Datas de revisão: ${base.assunto}`, `<div data-cal-box>${calendarHtml(base)}</div>`, '<button type="button" class="qg-btn" data-close>Pronto</button>');
         B.hydrate(node);
+        const redraw = focus => { node.querySelector('[data-cal-box]').innerHTML = calendarHtml(base); B.hydrate(node); node.querySelector(focus)?.focus(); };
+        const apply = value => {
+            const dates = applyIntervals(base, value);
+            if (!dates) return showToast('Escreva os dias separados por vírgula. Ex.: 1, 3, 7, 15, 30.', true);
+            picked = ''; datesMonth = 0; typed = '';
+            redraw('[data-int-auto]'); showToast(`${plural(dates.length, 'data marcada', 'datas marcadas')}, até ${longDate(dates.at(-1))}.`);
+        };
+        node.addEventListener('input', event => { if (event.target.name === 'dias') typed = event.target.value; });
+        node.addEventListener('submit', event => { if (!event.target.matches('[data-int-form]')) return; event.preventDefault(); apply(event.target.elements.dias.value); });
         node.addEventListener('click', event => {
+            const preset = event.target.closest('[data-int]');
+            if (preset) return apply(preset.dataset.int);
+            if (event.target.closest('[data-int-auto]')) { const kept = backToAutomatic(base); picked = ''; redraw('[data-int]'); return showToast(kept ? 'De volta ao automático: o site escolhe as datas.' : 'Suas datas saíram. O site marca a próxima depois que você estudar.'); }
             const day = event.target.closest('[data-cal]'), move = event.target.closest('[data-cal-move]'), act = event.target.closest('[data-cal-do]')?.dataset.calDo;
             let focus = '';
             if (move) { datesMonth = Math.max(0, Math.min(5, datesMonth + Number(move.dataset.calMove))); focus = `[data-cal-move="${move.dataset.calMove}"]`; }
@@ -535,8 +697,7 @@
                 else addDate(base, date);
                 focus = `[data-cal="${date}"]`;
             } else return;
-            node.querySelector('[data-cal-box]').innerHTML = calendarHtml(base); B.hydrate(node);
-            node.querySelector(focus)?.focus();
+            redraw(focus);
         });
         node.addEventListener('king-close', refresh);
     }
@@ -594,7 +755,7 @@
     function drawProposal(node) {
         const st = proposalState, moved = new Map(st.changes.map(change => [String(change.id), change.to]));
         const dayOf = row => moved.get(row.id) || row.data, days = st.input.dias.map(day => ({ ...day, minutos: Object.prototype.hasOwnProperty.call(st.extra, day.data) ? st.extra[day.data] : day.minutos }));
-        const html = days.map(day => { const list = st.input.revisoes.filter(row => dayOf(row) === day.data), used = list.reduce((n, row) => n + row.minutos, 0); return list.length || day.minutos ? `<section class="rv-prop-day${used > day.minutos ? ' over' : ''}"><h3>${esc(dayName(day.data))} <small>${used} de ${day.minutos} min</small></h3>${list.length ? `<ul>${list.map(row => `<li class="${moved.has(row.id) ? 'moved' : ''}${row.manual ? ' manual' : ''}"><b>${esc(row.assunto)}</b> <small>${esc(row.materia)}${moved.has(row.id) ? ` · antes: ${esc(dayName(row.data))}` : ''}${row.manual ? ' · data sua' : ''}</small>${st.edit && !row.manual ? `<select class="qg-input" data-prop="${esc(row.id)}" aria-label="Dia de ${esc(row.assunto)}">${UI.options(days.map(d => [d.data, dayName(d.data)]), dayOf(row))}</select>` : ''}</li>`).join('')}</ul>` : '<p class="qg-muted">Livre.</p>'}</section>` : ''; }).join('');
+        const html = days.map(day => { const list = st.input.revisoes.filter(row => dayOf(row) === day.data), used = list.reduce((n, row) => n + row.minutos, 0); return list.length || day.minutos ? `<section class="rv-prop-day${used > day.minutos ? ' over' : ''}"><h3>${esc(dayName(day.data))} <small>${used} de ${day.minutos} min</small></h3>${list.length ? `<ul>${list.map(row => `<li class="${moved.has(row.id) ? 'moved' : ''}${row.manual ? ' manual' : ''}"><b>${esc(row.assunto)}</b> <small>${esc(row.materia)}${moved.has(row.id) ? ` · antes: ${esc(dayName(row.data))}` : ''}${row.manual ? ` ${manualTag}` : ''}</small>${st.edit && !row.manual ? `<select class="qg-input" data-prop="${esc(row.id)}" aria-label="Dia de ${esc(row.assunto)}">${UI.options(days.map(d => [d.data, dayName(d.data)]), dayOf(row))}</select>` : ''}</li>`).join('')}</ul>` : '<p class="qg-muted">Livre.</p>'}</section>` : ''; }).join('');
         node.querySelector('.king-modal-body').innerHTML = `<p class="qg-muted">${st.local ? 'A IA não respondeu agora; esta proposta foi feita pelo próprio site.' : 'Proposta da IA para as próximas 2 semanas.'} ${plural(st.changes.length, 'revisão muda', 'revisões mudam')} de dia. Nenhuma é apagada; as datas que você escolheu ficam onde estão.</p><div class="rv-prop">${html}</div>`;
         node.querySelector('.king-modal-footer').innerHTML = `<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn light" data-prop-do="edit" aria-pressed="${st.edit}">${B.ph('pencil-simple')} Ajustar</button><button type="button" class="qg-btn" data-prop-do="apply">Aplicar</button>`;
         B.hydrate(node);
@@ -620,12 +781,17 @@
     }
     const byIdOf = id => proposalState?.input.revisoes.find(row => row.id === String(id));
     /* Conteúdos marcados: adiar ou tirar sem precisar abrir a sessão. */
-    const marked = () => appData.revisoesItems.filter(item => revisaoEstaAtiva(item) && item.dataAlvo).map(item => { const subject = subjectOf(item); return { item, subject, topic: topicOf(item, subject), due: dueOf(item) }; }).sort((a, b) => a.due.localeCompare(b.due));
+    function marked() {
+        const list = appData.revisoesItems.filter(item => revisaoEstaAtiva(item) && item.dataAlvo).map(item => { const subject = subjectOf(item); return { item, subject, topic: topicOf(item, subject), due: dueOf(item), more: 0 }; }).sort((a, b) => a.due.localeCompare(b.due)), out = [];
+        // Várias datas suas do mesmo conteúdo: uma linha só, com a mais próxima.
+        for (const row of list) { const first = placeholder(row.item) && out.find(other => sameTopic(other.item, row.item)); if (first) first.more++; else out.push(row); }
+        return out;
+    }
     const when = due => { const days = Core.daysBetween(today(), due); return days < 0 ? `${plural(-days, 'dia', 'dias')} de atraso` : days === 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`; };
     let allMarked = false;
     function planHtml() {
         const list = marked(), shown = allMarked ? list : list.slice(0, 6);
-        return list.length ? `<section class="rv-plan"><h2>Conteúdos marcados <span>${list.length}</span></h2>${shown.map(({ item, subject, topic, due }) => `<article ${color(subject)}>${picture({ subject, topic }, 36)}<span><b>${esc(item.assunto)}</b><small class="${due < today() ? 'late' : ''}">${esc(item.materia)} · ${when(due)}</small></span><button type="button" class="qg-round" data-rv-home="now" data-id="${item.id}" aria-label="Revisar ${esc(item.assunto)} agora" title="Revisar agora">${B.ph('play')}</button><button type="button" class="qg-round${item.dataManual ? ' rv-manual' : ''}" data-rv-home="dates" data-id="${item.id}" aria-label="Datas de revisão de ${esc(item.assunto)}" title="Datas de revisão">${B.ph('calendar-blank')}</button><button type="button" class="qg-round" data-rv-home="later" data-id="${item.id}" aria-label="Adiar ${esc(item.assunto)} 1 dia" title="Adiar 1 dia">${B.ph('clock')}</button><button type="button" class="qg-round" data-rv-home="out" data-id="${item.id}" aria-label="Tirar a revisão de ${esc(item.assunto)}" title="Tirar">${B.ph('trash')}</button></article>`).join('')}${list.length > 6 ? `<button type="button" class="qs-link" data-rv-home="all">${allMarked ? 'Mostrar menos' : `Ver os ${list.length}`}</button>` : ''}</section>` : '';
+        return list.length ? `<section class="rv-plan"><h2>Conteúdos marcados <span>${list.length}</span></h2>${shown.map(({ item, subject, topic, due, more }) => `<article ${color(subject)}>${picture({ subject, topic }, 36)}<span><b>${esc(item.assunto)}</b><small class="${due < today() ? 'late' : ''}">${esc(item.materia)} · ${when(due)}${more ? ` · mais ${plural(more, 'data', 'datas')}` : ''}${item.dataManual ? ` ${manualTag}` : ''}</small></span><button type="button" class="qg-round" data-rv-home="now" data-id="${item.id}" aria-label="Revisar ${esc(item.assunto)} agora" title="Revisar agora">${B.ph('play')}</button><button type="button" class="qg-round${item.dataManual ? ' rv-manual' : ''}" data-rv-home="dates" data-id="${item.id}" aria-label="Datas de revisão de ${esc(item.assunto)}" title="Datas de revisão">${B.ph('calendar-blank')}</button><button type="button" class="qg-round" data-rv-home="later" data-id="${item.id}" aria-label="Adiar ${esc(item.assunto)} 1 dia" title="Adiar 1 dia">${B.ph('clock')}</button><button type="button" class="qg-round" data-rv-home="out" data-id="${item.id}" aria-label="Tirar a revisão de ${esc(item.assunto)}" title="Tirar">${B.ph('trash')}</button></article>`).join('')}${list.length > 6 ? `<button type="button" class="qs-link" data-rv-home="all">${allMarked ? 'Mostrar menos' : `Ver os ${list.length}`}</button>` : ''}</section>` : '';
     }
     function removeReview(id) {
         const item = appData.revisoesItems.find(entry => Number(entry.id) === Number(id));
@@ -653,7 +819,7 @@
         box.innerHTML = `${data.agenda ? `<section class="rv-top">${weekHtml(data)}</section>` : ''}<div class="rv-hero">${off ? `<span class="rv-ok">${B.ph('calendar-blank')}</span><h1>Hoje não é dia de revisão</h1><p class="qg-muted">${data.next ? `Próxima: ${dayName(data.next)}.` : 'Marque pelo menos um dia na agenda.'}</p>` : data.today.length ? `<div class="rv-stack">${data.today.slice(0, 4).map(entry => `<span ${color(entry.subject)}>${picture(entry, 46)}</span>`).join('')}</div><h1>${plural(data.today.length, 'cartão', 'cartões')}, cerca de ${data.minutes} min</h1><div class="qg-row rv-kinds">${[['review', 'brain', 'conteúdo', 'conteúdos'], ['error', 'arrow-counter-clockwise', 'erro', 'erros'], ['card', 'cards', 'flashcard', 'flashcards']].filter(([kind]) => counts[kind]).map(([kind, icon, one, many]) => `<span class="qg-pill">${B.ph(icon)} ${plural(counts[kind], one, many)}</span>`).join('')}${late ? `<span class="qg-pill bad">${plural(late, 'atrasado', 'atrasados')}</span>${data.overflow.length ? `<span class="qg-pill">${plural(data.overflow.length, 'fica', 'ficam')} para amanhã</span>` : ''}` : ''}</div><button type="button" class="qg-btn qs-go" data-rv-home="start">${B.ph('play')} Começar sessão</button>` : `<span class="rv-ok">${B.ph('check-circle')}</span><h1>${data.overflow.length ? 'Limite de hoje cumprido' : data.done.count ? 'Sessão de hoje feita' : 'Nada para revisar hoje'}</h1>${data.overflow.length ? `<p class="qg-muted">${plural(data.overflow.length, 'item fica', 'itens ficam')} para amanhã.</p><button type="button" class="qg-btn light" data-rv-home="more">Fazer mais ${data.budget} min</button>` : ''}`}</div>
             ${data.done.count ? `<p class="rv-done qg-muted">Hoje você já revisou ${plural(data.done.count, ...WORDS)}.</p>` : ''}
             ${clean ? `<section class="qs-resume"><div class="qg-sp"><b>As revisões acumularam por 3 dias</b><br><small>Sessão de limpeza: ${friday === today() ? 'hoje à tarde' : 'sexta à tarde'}, cerca de ${data.overdueMinutes} min.</small></div>${friday === today() ? '<button type="button" class="qg-btn" data-rv-home="clean">Começar limpeza</button>' : '<button type="button" class="qg-btn light" data-rv-home="schedule">Marcar na agenda</button>'}</section>` : ''}
-            <div class="rv-cols"><div>${data.agenda ? '' : forecastHtml(data)}<div class="qg-row">${data.agenda ? '' : `<label class="rv-limit">Limite por dia <select class="qg-input" data-rv-limit>${UI.options([10, 15, 20, 25, 30, 40, 60].map(n => [n, `${n} min`]), Core.limit(log().reviewMinutes))}</select></label>`}<button type="button" class="qs-link" data-rv-home="agenda">${B.ph('calendar-blank')} ${data.agenda ? 'Dias de revisão' : 'Escolher os dias de revisão'}</button><button type="button" class="qs-link" data-rv-home="add">${B.ph('plus')} Revisar um conteúdo depois</button></div></div>${planHtml()}</div>`;
+            <div class="rv-cols"><div>${data.agenda ? '' : forecastHtml(data)}<div class="qg-row">${data.agenda ? '' : `<label class="rv-limit">Limite por dia <select class="qg-input" data-rv-limit>${UI.options([10, 15, 20, 25, 30, 40, 60].map(n => [n, `${n} min`]), Core.limit(log().reviewMinutes))}</select></label>`}<button type="button" class="qs-link" data-rv-home="agenda">${B.ph('calendar-blank')} ${data.agenda ? 'Dias de revisão' : 'Escolher os dias de revisão'}</button><button type="button" class="qs-link" data-rv-home="add">${B.ph('plus')} Revisar um conteúdo depois</button></div>${costNote()}</div>${planHtml()}</div>`;
         B.hydrate(box);
     }
     function cleanEvent() {
@@ -703,14 +869,14 @@
         if (!mapBox || !document.getElementById('mapa-memoria').classList.contains('active')) return;
         const rows = mapRows(), all = rows.flatMap(row => row.topics), count = band => all.filter(row => Memory.band(row.value) === band).length;
         mapBox.innerHTML = `<h1>Mapa da memória</h1>${all.length ? `<p class="qg-muted rv-about">Quanto você ainda deve lembrar de cada conteúdo que já estudou. Cai com os dias e sobe quando você revisa. Toque para revisar agora.</p>` : ''}${all.length ? `<div class="qg-row rv-bands">${[['', 'Todos', all.length], ['esquecendo', 'Esquecendo', count('esquecendo')], ['esfriando', 'Esfriando', count('esfriando')], ['forte', 'Forte', count('forte')]].map(([id, label, n]) => `<button type="button" class="qg-pill${state.filter === id ? ' on' : ''}" data-band="${id}" aria-pressed="${state.filter === id}">${id ? `<i class="rv-dot ${id}"></i>` : ''}${label} ${n}</button>`).join('')}</div>
-            ${rows.map(({ subject, topics }) => { const list = topics.filter(row => !state.filter || Memory.band(row.value) === state.filter); return list.length ? `<section class="rv-group" ${window.KingMaterias.color(subject)}><h2>${B.icon(subject.subject, 34)} ${esc(subject.subject)}</h2><div class="rv-map">${list.map(({ topic, value, moment }) => `<div class="rv-item"><button type="button" data-topic="${esc(topic.id)}" data-subject="${esc(subject.id)}">${window.KingMaterias.topicIcon(subject, topic, 40)}<span><b>${esc(topic.nome)}${window.KingCadernos?.temCaderno(subject, topic) ? `<i class="cad-tem" title="Tem caderno" aria-label="Tem caderno">${B.ph('note-pencil')}</i>` : ''}</b><span class="rv-force ${Memory.band(value)}" data-tip="${esc(topic.nome)}|${value}% lembrado, último estudo ${ago(moment)}"><i style="width:${value}%"></i></span><small>Último estudo ${ago(moment)}</small></span><strong>${value}%</strong></button>${window.KingCadernos ? `<button type="button" class="rv-cad" data-cad-sub="${esc(subject.id)}" data-cad-top="${esc(topic.id)}" aria-label="Abrir caderno de ${esc(topic.nome)}" title="Abrir caderno">${B.ph('note-pencil')}</button>` : ''}<button type="button" class="rv-out" data-out="${esc(topic.id)}" data-subject="${esc(subject.id)}" aria-label="Tirar ${esc(topic.nome)} do mapa" title="Tirar do mapa">${B.ph('x')}</button></div>`).join('')}</div></section>` : ''; }).join('')}` : '<p class="qg-muted">Nenhum conteúdo estudado ainda. Cada um aparece aqui depois da primeira sessão ou revisão.</p>'}${forecastHtml(view())}`;
+            ${rows.map(({ subject, topics }) => { const list = topics.filter(row => !state.filter || Memory.band(row.value) === state.filter); return list.length ? `<section class="rv-group" ${window.KingMaterias.color(subject)}><h2>${B.icon(subject.subject, 34)} ${esc(subject.subject)}</h2><div class="rv-map">${list.map(({ topic, value, moment }) => `<div class="rv-item"><button type="button" data-topic="${esc(topic.id)}" data-subject="${esc(subject.id)}">${window.KingMaterias.topicIcon(subject, topic, 40)}<span><b>${esc(topic.nome)}${Core.isReady(topic) ? ` <i class="rv-ready">${B.ph('check-circle')} Pronto</i>` : ''}${window.KingCadernos?.temCaderno(subject, topic) ? `<i class="cad-tem" title="Tem caderno" aria-label="Tem caderno">${B.ph('note-pencil')}</i>` : ''}</b><span class="rv-force ${Memory.band(value)}" data-tip="${esc(topic.nome)}|${value}% lembrado, último estudo ${ago(moment)}"><i style="width:${value}%"></i></span><small>Último estudo ${ago(moment)}</small></span><strong>${value}%</strong></button>${window.KingCadernos ? `<button type="button" class="rv-cad" data-cad-sub="${esc(subject.id)}" data-cad-top="${esc(topic.id)}" aria-label="Abrir caderno de ${esc(topic.nome)}" title="Abrir caderno">${B.ph('note-pencil')}</button>` : ''}<button type="button" class="rv-out" data-out="${esc(topic.id)}" data-subject="${esc(subject.id)}" aria-label="Tirar ${esc(topic.nome)} do mapa" title="Tirar do mapa">${B.ph('x')}</button></div>`).join('')}</div></section>` : ''; }).join('')}` : '<p class="qg-muted">Nenhum conteúdo estudado ainda. Cada um aparece aqui depois da primeira sessão ou revisão.</p>'}${forecastHtml(view())}`;
         B.hydrate(mapBox);
     }
     /* Minissessão de um conteúdo: usa a revisão marcada ou cria uma na hora. */
     function mini(subjectId, topicId) {
         const { subject, topic } = window.KingMaterias.find(subjectId, topicId);
         if (!topic) return;
-        const active = appData.revisoesItems.find(item => revisaoEstaAtiva(item) && String(item.topicId || '') === String(topic.id)) || appData.revisoesItems.find(item => revisaoEstaAtiva(item) && key(item.assunto) === key(topic.nome) && subjectOf(item) === subject);
+        const active = activeOf(subject, topic);
         const item = active || normalizarItemRevisao({ id: Date.now(), materia: subject.subject, materiaIds: [subject.id], assunto: topic.nome, topicId: topic.id, motivos: ['reforcar'], origem: 'mapa', dataEstudo: today(), dataAlvo: today(), status: 'pendente', criadoEm: Date.now() });
         start({ list: [{ kind: 'review', id: item.id, key: `review-${item.id}`, due: today(), subject, topic, minutes: Core.MINUTES.review, ...(active ? {} : { item }) }], title: topic.nome });
     }
@@ -718,10 +884,10 @@
     function rateTopic(subjectId, topicId, answer) {
         const { subject, topic } = window.KingMaterias.find(subjectId, topicId);
         if (!topic) return null;
-        let item = appData.revisoesItems.find(entry => revisaoEstaAtiva(entry) && String(entry.topicId || '') === String(topic.id)) || appData.revisoesItems.find(entry => revisaoEstaAtiva(entry) && key(entry.assunto) === key(topic.nome) && subjectOf(entry) === subject);
+        let item = activeOf(subject, topic);
         const created = !item;
         if (created) { item = normalizarItemRevisao({ id: Date.now(), materia: subject.subject, materiaIds: [subject.id], assunto: topic.nome, topicId: topic.id, motivos: ['reforcar'], origem: 'caderno', dataEstudo: today(), dataAlvo: today(), status: 'pendente', criadoEm: Date.now() }); appData.revisoesItems.push(item); }
-        if (!created && Core.locked(item, dueOf(item), today())) return { locked: true, date: dueOf(item) };
+        if (!created && lockedBy(item)) return { locked: true, date: dueOf(item) };
         const result = rate(item.id, answer);
         if (!result && created) appData.revisoesItems = appData.revisoesItems.filter(entry => entry !== item);
         if (result) refresh();
@@ -755,6 +921,6 @@
     function refresh() { render(); renderMap(); window.KingErros?.render(); window.KingMaterias?.render(); window.KingHoje?.render?.(); atualizarIndicadoresNavegacao(); }
     window.addEventListener('king-master-section', event => { if (event.detail === 'revisoes') render(); if (event.detail === 'mapa-memoria') renderMap(); });
     window.addEventListener('king-master-data-changed', () => { if (!run) { render(); renderMap(); } });
-    window.KingRevisoes = { applyMoves, saveAgenda, openAgenda, openDates, openDatesFor, openTopicDates, addDate, moveDate, removeDate, spread, organize, propose, dueOf, render, renderMap, view, rate, rateTopic, start, startError, mini, strength, mapRows };
+    window.KingRevisoes = { applyMoves, saveAgenda, openAgenda, openDates, openDatesFor, openTopicDates, addDate, moveDate, removeDate, applyIntervals, backToAutomatic, spread, organize, propose, dueOf, render, renderMap, view, rate, rateTopic, start, startError, mini, strength, mapRows };
     render(); renderMap();
 })();

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 330" font-family="Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 330" width="640" height="330" font-family="Arial, sans-serif">
 <rect width="640" height="330" fill="#fff"/>
 <text x="320" y="26" text-anchor="middle" font-size="18" font-weight="bold" fill="#1e293b">Sociedade espartana</text>
 <polygon points="320,45 370,125 270,125" fill="#dc2626"/>

@@ -62,6 +62,26 @@
       "atualizadoEm": "2026-12-08"
     },
     {
+      "assunto": "mat-01.10",
+      "arquivo": "cadernos/matematica/fundamentos-da-matematica/potenciacao.md",
+      "titulo": "Potenciação",
+      "materia": "Matemática",
+      "conteudo": "Fundamentos da Matemática",
+      "secoes": 3,
+      "tamanho": 4713,
+      "atualizadoEm": "2026-12-14"
+    },
+    {
+      "assunto": "mat-01.11",
+      "arquivo": "cadernos/matematica/fundamentos-da-matematica/radiciacao.md",
+      "titulo": "Radiciação",
+      "materia": "Matemática",
+      "conteudo": "Fundamentos da Matemática",
+      "secoes": 3,
+      "tamanho": 5096,
+      "atualizadoEm": "2026-12-14"
+    },
+    {
       "assunto": "mat-01.1",
       "arquivo": "cadernos/matematica/fundamentos-da-matematica/sistema-de-numeracao-decimal.md",
       "titulo": "Sistema de Numeração Decimal",

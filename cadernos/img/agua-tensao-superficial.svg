@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" width="640" height="320" font-family="Arial, sans-serif">
+<defs><marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1e293b"/></marker></defs>
+<rect width="640" height="320" fill="#fff"/>
+<text x="20" y="28" font-size="18" font-weight="bold" fill="#1e293b">Tensão superficial em um copo</text>
+<rect x="30" y="95" width="330" height="205" fill="#bfdbfe"/>
+<line x1="30" y1="95" x2="360" y2="95" stroke="#1d4ed8" stroke-width="6"/>
+<path d="M30 55V300H360V55" fill="none" stroke="#475569" stroke-width="4"/>
+<text x="195" y="70" text-anchor="middle" font-size="15" fill="#475569">ar</text>
+<g stroke="#1e293b" stroke-width="3" marker-end="url(#s)">
+<path d="M110 112H62" marker-end="url(#s)"/><path d="M110 112H158" marker-end="url(#s)"/><path d="M110 112V166" marker-end="url(#s)"/><path d="M110 112L75 148" marker-end="url(#s)"/><path d="M110 112L145 148" marker-end="url(#s)"/>
+<path d="M265 220H213" marker-end="url(#s)"/><path d="M265 220H317" marker-end="url(#s)"/><path d="M265 220V168" marker-end="url(#s)"/><path d="M265 220V272" marker-end="url(#s)"/><path d="M265 220L228 183" marker-end="url(#s)"/><path d="M265 220L302 183" marker-end="url(#s)"/><path d="M265 220L228 257" marker-end="url(#s)"/><path d="M265 220L302 257" marker-end="url(#s)"/>
+</g>
+<g fill="#2563eb" stroke="#1e293b" stroke-width="2"><circle cx="110" cy="112" r="14"/><circle cx="265" cy="220" r="14"/></g>
+<g font-size="15" fill="#334155">
+<text x="380" y="100" font-weight="bold" fill="#1d4ed8">Na superfície</text><text x="380" y="122">sem água em cima: puxada</text><text x="380" y="142">para os lados e para baixo,</text><text x="380" y="162">forma uma "película"</text>
+<text x="380" y="212" font-weight="bold" fill="#1d4ed8">No meio</text><text x="380" y="234">puxada igual para todos</text><text x="380" y="254">os lados: equilíbrio</text>
+</g>
+</svg>

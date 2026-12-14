@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 370" width="640" height="370" font-family="Arial, sans-serif">
+<rect width="640" height="370" fill="#fff"/>
+<text x="20" y="30" font-size="18" font-weight="bold" fill="#1e293b">Duas moléculas de água ligadas</text>
+<g stroke="#475569" stroke-width="9" stroke-linecap="round">
+<line x1="170" y1="110" x2="103" y2="162"/><line x1="170" y1="110" x2="237" y2="162"/>
+<line x1="340" y1="241" x2="413" y2="199"/><line x1="340" y1="241" x2="363" y2="323"/>
+</g>
+<line x1="260" y1="180" x2="305" y2="214" stroke="#2563eb" stroke-width="5" stroke-dasharray="7 6"/>
+<g stroke="#1e293b" stroke-width="2">
+<circle cx="170" cy="110" r="42" fill="#dc2626"/><circle cx="340" cy="241" r="42" fill="#dc2626"/>
+<g fill="#e2e8f0"><circle cx="103" cy="162" r="26"/><circle cx="237" cy="162" r="26"/><circle cx="413" cy="199" r="26"/><circle cx="363" cy="323" r="26"/></g>
+</g>
+<g text-anchor="middle" font-weight="bold">
+<g fill="#fff" font-size="22"><text x="170" y="108">O</text><text x="340" y="239">O</text></g>
+<g fill="#fff" font-size="17"><text x="170" y="130">δ−</text><text x="340" y="261">δ−</text></g>
+<g fill="#1e293b" font-size="16"><text x="103" y="160">H</text><text x="237" y="160">H</text><text x="413" y="197">H</text><text x="363" y="321">H</text></g>
+<g fill="#1e293b" font-size="14"><text x="103" y="177">δ+</text><text x="237" y="177">δ+</text><text x="413" y="214">δ+</text><text x="363" y="338">δ+</text></g>
+</g>
+<g font-size="15">
+<g fill="#334155"><text x="20" y="226" font-weight="bold">Ligação covalente (traço cheio)</text><text x="20" y="247">dentro da molécula, forte</text></g>
+<g fill="#1d4ed8"><text x="290" y="118" font-weight="bold">Ligação de hidrogênio (tracejada)</text><text x="290" y="139">entre moléculas, mais fraca</text></g>
+<g fill="#334155"><text x="465" y="270">δ− lado negativo</text><text x="465" y="292">δ+ lado positivo</text></g>
+</g>
+</svg>

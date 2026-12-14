@@ -2,6 +2,16 @@
   "v": 1,
   "cadernos": [
     {
+      "assunto": "bio-02.1",
+      "arquivo": "cadernos/biologia/citologia-e-moleculas-da-vida/agua-e-sais-minerais.md",
+      "titulo": "Água e Sais Minerais",
+      "materia": "Biologia",
+      "conteudo": "Citologia e Moléculas da Vida",
+      "secoes": 4,
+      "tamanho": 7019,
+      "atualizadoEm": "2026-12-14"
+    },
+    {
       "assunto": "geo-01.1",
       "arquivo": "cadernos/geografia/capitalismo-e-sistemas-economicos/modos-de-producao-ao-longo-da-historia.md",
       "titulo": "Modos de Produção ao Longo da História",

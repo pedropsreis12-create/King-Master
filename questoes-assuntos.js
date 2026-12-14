@@ -324,7 +324,8 @@
                 energia: ['Energia e trabalho', 'energia cinetica energia potencial trabalho potencia conservacao da energia'],
                 impulso: ['Impulso e colisões', 'impulso quantidade de movimento colisao'],
                 gravitacao: ['Gravitação', 'gravitacao kepler orbita satelite'],
-                hidrostatica: ['Estática e hidrostática', 'torque alavanca pressao empuxo densidade pascal arquimedes stevin'],
+                estatica: ['Estática e alavancas', 'torque alavanca gangorra centro de gravidade equilibrio de corpo'],
+                hidrostatica: ['Hidrostática', 'pressao empuxo densidade pascal arquimedes stevin'],
             }),
             termo: T('Termologia', {
                 calorimetria: ['Calor e temperatura', 'temperatura calor calor especifico calor latente mudanca de estado termometr'],

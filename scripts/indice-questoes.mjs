@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 await import(pathToFileURL(path.join(RAIZ, 'questoes-assuntos.js')).href);
 const A = globalThis.KingQuestoesAssuntos;
+const { linhasDasProvas, corrigir, FONTE_PDF } = await import(pathToFileURL(path.join(RAIZ, 'scripts', 'enem-pdf', 'indice.mjs')).href);
 const CACHE = process.argv[2] || path.join(RAIZ, '.cache-questoes');
 fs.mkdirSync(CACHE, { recursive: true });
 const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -48,6 +49,7 @@ async function emCache(nome, gerar) {
 
 const indice = {}; // disc -> { provas: [], q: [] }
 function guardar(disc, fonte, ref, sub, dif, prova, ano, img) {
+    [disc, sub] = corrigir(fonte, ref, disc, sub);
     if (!A.DISCIPLINAS[disc]) return;
     const d = indice[disc] ||= { provas: [], q: [] };
     let p = d.provas.indexOf(prova);
@@ -165,7 +167,6 @@ console.log('bluex', totalBluex);
 console.log('sem pista de subtema', semPista);
 
 // ----- ENEM tirado dos PDFs do INEP (2024, 2025 e 2ª aplicações/PPL), guardado no repositório -----
-const { linhasDasProvas, FONTE_PDF } = await import(pathToFileURL(path.join(RAIZ, 'scripts', 'enem-pdf', 'indice.mjs')).href);
 for (const [disc, ref, sub, ano, img] of linhasDasProvas(A)) guardar(disc, FONTE_PDF, ref, sub, 0, 'ENEM', ano, img);
 
 // ----- Grava -----

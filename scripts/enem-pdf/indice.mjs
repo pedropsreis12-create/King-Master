@@ -9,6 +9,16 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 export const FONTE_PDF = 3;
 const PADRAO = { natureza: 'biologia', matematica: 'matematica' };
 
+// Assuntos conferidos lendo cada questão de Ciências da Natureza (dez/2026): "fonte:ref" -> "disc.tema.sub".
+// A classificação por palavras errava muito; o que está aqui sempre vale mais do que ela.
+export const CORRECOES = JSON.parse(fs.readFileSync(path.join(RAIZ, 'scripts', 'correcoes-natureza.json'), 'utf8'));
+export function corrigir(fonte, ref, disc, sub) {
+    const certo = CORRECOES[`${fonte}:${ref}`];
+    if (!certo) return [disc, sub];
+    const ponto = certo.indexOf('.');
+    return [certo.slice(0, ponto), certo.slice(ponto + 1)];
+}
+
 // Uma linha do índice por questão: [disc, ref, sub, ano, img]. Anuladas e questões sem gabarito ficam de fora.
 export function linhasDasProvas(A, pasta = path.join(RAIZ, 'dados', 'questoes-enem')) {
     const linhas = [];
@@ -21,7 +31,9 @@ export function linhasDasProvas(A, pasta = path.join(RAIZ, 'dados', 'questoes-en
             // Mesma regra do ENEM da api.enem.dev: em Matemática uma pista basta.
             const disc = r.pontos >= 2 || (q.area === 'matematica' && r.pontos >= 1) ? r.disc : PADRAO[q.area];
             const img = /!\[/.test(q.contexto) || q.alternativas.some(a => a.imagem);
-            linhas.push([disc, `${prova.id}:${q.n}`, A.subtemaCompleto(disc, texto, undefined, {}), prova.ano, img]);
+            const ref = `${prova.id}:${q.n}`;
+            const [certa, sub] = corrigir(FONTE_PDF, ref, disc, A.subtemaCompleto(disc, texto, undefined, {}));
+            linhas.push([certa, ref, sub, prova.ano, img]);
         }
     }
     return linhas;

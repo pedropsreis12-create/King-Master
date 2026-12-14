@@ -4,11 +4,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import '../questoes-assuntos.js';
 import '../checklist-data.js';
-import { corrigir, CORRECOES, linhasDasProvas } from '../scripts/enem-pdf/indice.mjs';
+import { corrigir, CORRECOES_NATUREZA as CORRECOES, CORRECOES_MATEMATICA, linhasDasProvas } from '../scripts/enem-pdf/indice.mjs';
 
 const A = globalThis.KingQuestoesAssuntos, DISCS = ['biologia', 'fisica', 'quimica'];
 const ler = f => JSON.parse(fs.readFileSync(new URL(`../dados/questoes/${f}.json`, import.meta.url), 'utf8'));
-const linhas = DISCS.flatMap(disc => ler(disc).q.map(l => ({ disc, chave: `${l[0]}:${l[1]}`, assunto: `${disc}.${l[2]}`, l })));
+const linhas = DISCS.flatMap(disc => ler(disc).q.map(l => ({ disc, chave: `${l[0]}:${l[1]}`, assunto: `${disc}.${l[2]}`, l })))
+    .filter(x => !CORRECOES_MATEMATICA[x.chave]); // vieram depois, de Matemática
 const onde = new Map(linhas.map(x => [x.chave, x.assunto]));
 
 test('corrigir os assuntos não perdeu, repetiu nem trocou nenhuma questão de Natureza', () => {

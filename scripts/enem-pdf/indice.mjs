@@ -9,9 +9,12 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 export const FONTE_PDF = 3;
 const PADRAO = { natureza: 'biologia', matematica: 'matematica' };
 
-// Assuntos conferidos lendo cada questão de Ciências da Natureza (dez/2026): "fonte:ref" -> "disc.tema.sub".
+// Assuntos conferidos lendo cada questão de Ciências da Natureza e de Matemática (dez/2026): "fonte:ref" -> "disc.tema.sub".
 // A classificação por palavras errava muito; o que está aqui sempre vale mais do que ela.
-export const CORRECOES = JSON.parse(fs.readFileSync(path.join(RAIZ, 'scripts', 'correcoes-natureza.json'), 'utf8'));
+const lerCorrecoes = area => JSON.parse(fs.readFileSync(path.join(RAIZ, 'scripts', `correcoes-${area}.json`), 'utf8'));
+export const CORRECOES_NATUREZA = lerCorrecoes('natureza');
+export const CORRECOES_MATEMATICA = lerCorrecoes('matematica');
+const CORRECOES = { ...CORRECOES_NATUREZA, ...CORRECOES_MATEMATICA };
 export function corrigir(fonte, ref, disc, sub) {
     const certo = CORRECOES[`${fonte}:${ref}`];
     if (!certo) return [disc, sub];

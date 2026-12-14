@@ -351,21 +351,24 @@
         } },
         matematica: { nome: 'Matemática', area: 'matematica', temas: {
             aritmetica: T('Aritmética', {
-                porcentagem: ['Porcentagem e juros', 'porcentagem percentual desconto aumento juros lucro taxa reajuste parcela parcelas prestacao financiamento rendimento investimento'],
+                porcentagem: ['Porcentagem', 'porcentagem percentual desconto aumento lucro taxa reajuste'],
+                financeira: ['Juros e matemática financeira', 'juros parcela parcelas prestacao financiamento rendimento investimento emprestimo montante'],
                 razao: ['Razão, proporção e regra de três', 'razao proporcao proporcional regra de tres grandeza diretamente inversamente escala maquete'],
                 medidas: ['Unidades de medida', 'unidade de medida conversao litro litros mililitro metro metros cubico quilometro quilometros centimetro centimetros milimetro grama gramas quilograma tonelada horas minutos'],
                 numeros: ['Números e operações', 'multiplo divisor mdc mmc primo fracao fracoes decimal notacao cientifica potencia numero numeros inteiro inteiros soma produto divisao algarismo'],
             }),
             algebra: T('Álgebra', {
                 equacoes: ['Equações e inequações', 'equacao sistema de equacoes inequacao'],
-                funcoes: ['Funções', 'funcao afim funcao linear funcao quadratica parabola vertice funcao exponencial grafico da funcao'],
-                logaritmos: ['Logaritmos e exponenciais', 'logaritmo exponencial'],
+                funcoes: ['Função do 1º grau e gráficos', 'funcao afim funcao linear grafico da funcao'],
+                quadratica: ['Função do 2º grau', 'funcao quadratica parabola vertice'],
+                exponencial: ['Função exponencial', 'funcao exponencial exponencial'],
+                logaritmos: ['Logaritmos', 'logaritmo'],
                 sequencias: ['Progressões', 'progressao aritmetica progressao geometrica sequencia termo geral'],
                 matrizes: ['Matrizes e sistemas lineares', 'matriz determinante sistema linear'],
             }),
             contagem: T('Contagem e lógica', {
                 combinatoria: ['Análise combinatória', 'combinatoria arranjo permutacao combinacao anagrama principio fundamental da contagem'],
-                logica: ['Lógica', 'logica proposicao'],
+                logica: ['Lógica e conjuntos', 'logica proposicao conjuntos'],
             }),
         } },
         geometria: { nome: 'Geometria', area: 'matematica', temas: {

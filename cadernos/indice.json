@@ -42,6 +42,16 @@
       "atualizadoEm": "2026-12-10"
     },
     {
+      "assunto": "mat-01.6",
+      "arquivo": "cadernos/matematica/fundamentos-da-matematica/criterios-de-divisibilidade.md",
+      "titulo": "Critérios de Divisibilidade",
+      "materia": "Matemática",
+      "conteudo": "Fundamentos da Matemática",
+      "secoes": 3,
+      "tamanho": 4184,
+      "atualizadoEm": "2026-12-15"
+    },
+    {
       "assunto": "mat-01.9",
       "arquivo": "cadernos/matematica/fundamentos-da-matematica/fracoes.md",
       "titulo": "Frações",

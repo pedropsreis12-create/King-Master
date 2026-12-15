@@ -12,6 +12,16 @@
       "atualizadoEm": "2026-12-14"
     },
     {
+      "assunto": "fis-03.1",
+      "arquivo": "cadernos/fisica/cinematica-i/conceitos-fundamentais.md",
+      "titulo": "Conceitos Fundamentais",
+      "materia": "Física",
+      "conteudo": "Cinemática I",
+      "secoes": 3,
+      "tamanho": 5383,
+      "atualizadoEm": "2026-12-15"
+    },
+    {
       "assunto": "geo-01.1",
       "arquivo": "cadernos/geografia/capitalismo-e-sistemas-economicos/modos-de-producao-ao-longo-da-historia.md",
       "titulo": "Modos de Produção ao Longo da História",
@@ -48,7 +58,7 @@
       "materia": "Matemática",
       "conteudo": "Fundamentos da Matemática",
       "secoes": 3,
-      "tamanho": 4184,
+      "tamanho": 4115,
       "atualizadoEm": "2026-12-15"
     },
     {

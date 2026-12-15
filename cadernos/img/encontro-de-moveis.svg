@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" width="640" height="220" font-family="Arial, sans-serif">
+<defs><marker id="k" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1e293b"/></marker><marker id="v" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#16a34a"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#dc2626"/></marker></defs>
+<rect width="640" height="220" fill="#fff"/>
+<text x="20" y="26" font-size="17" font-weight="bold" fill="#1e293b">Encontro: os dois na mesma posição, no mesmo instante</text>
+<line x1="40" y1="140" x2="610" y2="140" stroke="#1e293b" stroke-width="3" marker-end="url(#k)"/>
+<text x="600" y="168" font-size="15" fill="#1e293b">s (m)</text>
+<g stroke="#1e293b" stroke-width="2"><line x1="80" y1="133" x2="80" y2="147"/><line x1="400" y1="133" x2="400" y2="147"/><line x1="560" y1="133" x2="560" y2="147"/></g>
+<g text-anchor="middle" font-size="15" fill="#1e293b"><text x="80" y="168">0</text><text x="400" y="168">200</text><text x="560" y="168">300</text></g>
+<rect x="62" y="108" width="36" height="22" rx="6" fill="#16a34a"/><text x="80" y="124" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">A</text>
+<rect x="542" y="108" width="36" height="22" rx="6" fill="#dc2626"/><text x="560" y="124" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">B</text>
+<line x1="104" y1="96" x2="170" y2="96" stroke="#16a34a" stroke-width="4" marker-end="url(#v)"/><text x="104" y="86" font-size="14" fill="#16a34a">20 m/s</text>
+<line x1="536" y1="96" x2="480" y2="96" stroke="#dc2626" stroke-width="4" marker-end="url(#r)"/><text x="480" y="86" font-size="14" fill="#dc2626">10 m/s</text>
+<circle cx="400" cy="140" r="9" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+<text x="400" y="196" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">encontro em t = 10 s, na posição 200 m</text>
+<g font-size="14" fill="#334155"><text x="40" y="210">S_A = 20t</text><text x="510" y="210">S_B = 300 − 10t</text></g>
+</svg>

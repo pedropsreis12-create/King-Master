@@ -124,3 +124,63 @@ Respostas:
 3. 12 km/h (25 min = 5/12 h, e 5 ÷ 5/12 = 12).
 4. Distância 400 m, deslocamento 0.
 5. 10 s ((85 + 15) ÷ 10).
+
+## Espaço, deslocamento e aceleração
+
+### Espaço (s)
+
+**Espaço** ($s$) é a **posição** do corpo na trajetória, medida a partir de uma origem ($s = 0$). Pode ser **negativo**: é só estar antes da origem, como no desenho abaixo.
+
+- $s_0$ (ou $s_i$): espaço inicial, onde o corpo começou
+- $s$ (ou $s_f$): espaço final
+
+### Distância percorrida x deslocamento
+
+- **Deslocamento** ($\Delta s$): só olha **onde começou e onde terminou**: $\Delta s = s_f - s_0$
+- **Distância percorrida** ($d$): soma **todo o caminho**, idas e voltas.
+
+![Corpo sai de −2 m, vai até 12 m e volta até 2 m: distância 24 m, deslocamento 4 m](cadernos/img/distancia-x-deslocamento.svg)
+
+$$d = d_{ida} + d_{volta} = 14 + 10 = 24 \text{ m} \qquad \Delta s = 2 - (-2) = 4 \text{ m}$$
+
+Só dão o mesmo valor quando o corpo anda **sempre no mesmo sentido**, sem voltar.
+
+### Velocidade média, de novo
+
+$$v_m = \frac{\Delta s}{\Delta t} = \frac{s_f - s_0}{t_f - t_0}$$
+
+Os dois deltas funcionam igual: **final menos inicial**, tanto no espaço quanto no tempo.
+
+### Aceleração média
+
+**Aceleração** mede **quão rápido a velocidade muda**. A velocidade diz como a posição muda; a aceleração diz como a **velocidade** muda.
+
+$$a_m = \frac{\Delta v}{\Delta t} = \frac{v_f - v_0}{t_f - t_0}$$
+
+**Unidade no SI: m/s²**. Ela sai da própria conta:
+
+$$\frac{\text{m/s}}{\text{s}} = \frac{\text{m}}{\text{s}} \cdot \frac{1}{\text{s}} = \frac{\text{m}}{\text{s}^2}$$
+
+Leia "metro por segundo ao quadrado": $3$ m/s² quer dizer que a velocidade **aumenta 3 m/s a cada segundo**.
+
+> **Exemplo:** um carro vai de 0 a 108 km/h em 10 s.
+> 1. Passe para m/s: $108 \div 3{,}6 = 30$ m/s
+> 2. $a_m = \frac{30 - 0}{10} = 3$ m/s²
+
+- Aceleração **positiva**: a velocidade aumenta (**acelerado**).
+- Aceleração **negativa**: a velocidade diminui, como na freada (**retardado**).
+- Aceleração **zero**: a velocidade não muda (é o movimento **uniforme**).
+
+### Cuidado
+
+- $\Delta s = s_f - s_0$ é o **deslocamento**, não a distância. Se o corpo voltou no caminho, os dois são diferentes.
+- Com espaço negativo, cuidado com o sinal: $2 - (-2) = 4$, e não $0$.
+- A unidade da aceleração no SI é m/s², mas a questão pode dar velocidade em km/h. **Passe para m/s antes** de dividir pelo tempo em segundos.
+
+### Para treinar (parte 2)
+
+6. Um corpo sai de $s = 5$ m, vai até $s = 20$ m e volta até $s = 0$. Qual a distância percorrida e qual o deslocamento?
+7. Uma moto vai de 0 a 20 m/s em 5 s. Qual a aceleração média?
+8. Um carro a 30 m/s freia e para em 6 s. Qual a aceleração média?
+
+Respostas: 6) distância 35 m, deslocamento −5 m · 7) 4 m/s² · 8) −5 m/s² (freada)

@@ -17,8 +17,18 @@
       "titulo": "Conceitos Fundamentais",
       "materia": "Física",
       "conteudo": "Cinemática I",
+      "secoes": 4,
+      "tamanho": 8067,
+      "atualizadoEm": "2026-12-15"
+    },
+    {
+      "assunto": "fis-03.2",
+      "arquivo": "cadernos/fisica/cinematica-i/movimento-uniforme.md",
+      "titulo": "Movimento Uniforme",
+      "materia": "Física",
+      "conteudo": "Cinemática I",
       "secoes": 3,
-      "tamanho": 5383,
+      "tamanho": 4457,
       "atualizadoEm": "2026-12-15"
     },
     {

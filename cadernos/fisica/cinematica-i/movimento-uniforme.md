@@ -102,3 +102,57 @@ Respostas:
 3. 3 h, porque 360 ÷ (70 + 50) = 3.
 4. 0,5 h (30 min), porque 15 ÷ (90 − 60) = 0,5.
 5. $t = 5$ s.
+
+## Gráficos do MRU
+
+### Gráfico do espaço (s × t)
+
+A função horária $s = s_0 + v \cdot t$ é de **1º grau**, então o gráfico é sempre uma **reta**.
+
+![No gráfico s × t a reta mais inclinada é a mais rápida; reta subindo é progressivo, descendo é retrógrado](cadernos/img/mru-grafico-posicao-tempo.svg)
+
+- **Quanto mais inclinada a reta, maior a velocidade.**
+- **Crescente (sobe)**: o espaço aumenta, movimento **progressivo**, $v > 0$.
+- **Decrescente (desce)**: o espaço diminui, movimento **retrógrado**, $v < 0$.
+- Onde a reta **corta o eixo s** (em $t = 0$) está o **espaço inicial** $s_0$.
+- Reta **deitada** (horizontal): o espaço não muda, o corpo está **em repouso**.
+
+A inclinação é a própria velocidade: pegue dois pontos da reta e faça $v = \frac{\Delta s}{\Delta t}$.
+
+> **Exemplo:** a reta passa por $(0\text{ s};\ 10\text{ m})$ e $(5\text{ s};\ 30\text{ m})$. Então $v = \frac{30 - 10}{5 - 0} = 4$ m/s, e a função é $s = 10 + 4t$.
+
+### Função horária da velocidade
+
+No MRU a velocidade **não muda**, então a função horária da velocidade é só:
+
+$$v = \text{constante} \quad (v \neq 0)$$
+
+Por isso o gráfico **v × t** é uma **reta deitada** (horizontal): acima do eixo se o movimento é progressivo, abaixo se é retrógrado.
+
+No **movimento variado** (próximo assunto) a velocidade muda e a função vira $v = v_0 + a \cdot t$. No MRU, $a = 0$, e ela volta a ser $v = v_0$.
+
+### A área no gráfico v × t é a distância
+
+![No gráfico v × t, o retângulo de altura 15 m/s e base 4 s tem área 60 m, que é a distância percorrida](cadernos/img/mru-grafico-velocidade-area.svg)
+
+A área embaixo da reta é um retângulo: **base × altura = tempo × velocidade = $v \cdot t$ = distância**.
+
+$$A = 15\ \tfrac{\text{m}}{\text{s}} \cdot 4\ \text{s} = 60\ \text{m}$$
+
+O "s" (segundo) de cima corta com o de baixo e sobra só o **metro**: a área dá uma distância.
+
+Isso vale para **qualquer** gráfico v × t, até quando a velocidade muda (aí a área vira um trapézio ou triângulo).
+
+### Cuidado com os gráficos
+
+- Leia sempre **o que está no eixo vertical**. No gráfico **s × t**, reta inclinada é MRU. No **v × t**, MRU é reta **deitada**. Reta inclinada no v × t já é movimento **variado**.
+- No gráfico s × t, reta deitada é **repouso**, e não "velocidade constante".
+- A área só dá a distância no gráfico **v × t**. A área embaixo do s × t não quer dizer nada.
+
+### Para treinar (gráficos)
+
+6. Dois carros têm retas no gráfico s × t que saem do mesmo ponto. A reta de A é mais inclinada que a de B. Qual é mais rápido?
+7. No gráfico s × t, a reta passa por $(0;\ 50\text{ m})$ e $(10\text{ s};\ 0)$. Qual a velocidade? O movimento é progressivo ou retrógrado?
+8. No gráfico v × t, a reta deitada fica em 20 m/s, de 0 a 6 s. Qual a distância percorrida?
+
+Respostas: 6) A · 7) $v = -5$ m/s, retrógrado (reta descendo) · 8) $20 \cdot 6 = 120$ m

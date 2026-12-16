@@ -130,6 +130,26 @@
       "secoes": 1,
       "tamanho": 2116,
       "atualizadoEm": "2026-12-08"
+    },
+    {
+      "assunto": "qui-01.1",
+      "arquivo": "cadernos/quimica/propriedades-da-materia/estados-fisicos-da-materia.md",
+      "titulo": "Estados Físicos da Matéria",
+      "materia": "Química",
+      "conteudo": "Propriedades da Matéria",
+      "secoes": 3,
+      "tamanho": 3487,
+      "atualizadoEm": "2026-12-16"
+    },
+    {
+      "assunto": "qui-01.2",
+      "arquivo": "cadernos/quimica/propriedades-da-materia/propriedades-gerais-da-materia.md",
+      "titulo": "Propriedades Gerais da Matéria",
+      "materia": "Química",
+      "conteudo": "Propriedades da Matéria",
+      "secoes": 2,
+      "tamanho": 3143,
+      "atualizadoEm": "2026-12-16"
     }
   ]
 }

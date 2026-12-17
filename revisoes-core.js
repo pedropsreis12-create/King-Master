@@ -214,5 +214,28 @@
         for (const date of dates) { if (off.includes(weekday(date))) out[date] = 0; else if (minutes !== null) out[date] = minutes; }
         return out;
     }
-    return { FIRST_INTERVAL, FORGOT_INTERVAL, LADDER, LEGACY_FIRST, LEGACY_BEFORE, FLASH_MINUTES, UNDO_MS, legacy, lastGrade, locked, gradeOf, QUIZ, STEP_MINUTES, questionCount, quizMinutes, pickQuestions, READY, isReady, readyStreak, registerQuiz, readyCount, INTERVAL_PRESETS, parseIntervals, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, mix, build, forecast, backlog, friday, WEEKDAYS, weekday, agenda, dayLimit, nextDay, place, week7, redistribute, proposal, parseRequest };
+    /* ---------- fila simples: só conteúdos, sem cobrança ---------- */
+    // Revisão automática atrasada há mais de 3 dias vai sozinha para o próximo dia com vaga (as datas suas nunca mudam).
+    const LATE_DAYS = 3;
+    function catchUp(entries, { today, capOf = () => 20, spent = 0, horizon = 60 } = {}) {
+        const reviews = entries.filter(entry => entry.kind === 'review' && entry.due);
+        const late = order(reviews.filter(entry => !entry.manual && daysBetween(entry.due, today) > LATE_DAYS)), lateKeys = new Set(late.map(entry => entry.key));
+        const load = { [today]: Math.max(0, spent) };
+        for (const entry of reviews) if (!lateKeys.has(entry.key)) { const date = entry.due < today ? today : entry.due; load[date] = (load[date] || 0) + minutes([entry]); }
+        const out = [];
+        for (const entry of late) {
+            let date = null;
+            for (let i = 0; i <= horizon && !date; i++) { const day = addDays(today, i), cap = capOf(day); if (cap > 0 && ((load[day] || 0) + minutes([entry]) <= cap || !load[day])) date = day; }
+            date ||= addDays(today, 1);
+            load[date] = (load[date] || 0) + minutes([entry]);
+            out.push({ id: entry.id, key: entry.key, from: entry.due, to: date });
+        }
+        return out;
+    }
+    /* "Revisei por fora": as questões informadas viram respostas para o selo Pronto (questões de fora contam como novas). */
+    function outside(total, right, now = Date.now()) {
+        const n = Math.max(0, Math.min(200, Math.floor(Number(total) || 0))), ok = Math.max(0, Math.min(n, Math.floor(Number(right) || 0)));
+        return Array.from({ length: n }, (_, i) => ({ id: `fora-${now}-${i + 1}`, ok: i < ok, nova: true }));
+    }
+    return { LATE_DAYS, catchUp, outside, FIRST_INTERVAL, FORGOT_INTERVAL, LADDER, LEGACY_FIRST, LEGACY_BEFORE, FLASH_MINUTES, UNDO_MS, legacy, lastGrade, locked, gradeOf, QUIZ, STEP_MINUTES, questionCount, quizMinutes, pickQuestions, READY, isReady, readyStreak, registerQuiz, readyCount, INTERVAL_PRESETS, parseIntervals, MASTER_INTERVAL, ANSWERS, MINUTES, limit, addDays, daysBetween, minutes, next, level, order, mix, build, forecast, backlog, friday, WEEKDAYS, weekday, agenda, dayLimit, nextDay, place, week7, redistribute, proposal, parseRequest };
 });

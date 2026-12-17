@@ -46,7 +46,7 @@
         }
         for (let i = 0; i < 8; i++) {
             const s = subs[(i + 2) % subs.length], t = s.topicos[i % 4];
-            if (t && window.normalizarItemRevisao) appData.revisoesItems.push(window.normalizarItemRevisao({ id: agora + 5000 + i, materia: s.subject, materiaIds: [s.id], assunto: t.nome, topicId: t.id, motivos: ['reforcar'], origem: 'sessao', dataEstudo: iso(-8 + i), dataAlvo: iso(-2 + i), status: 'pendente', criadoEm: agora - 8 * DIA }));
+            if (t && window.normalizarItemRevisao) appData.revisoesItems.push(window.normalizarItemRevisao({ id: agora + 5000 + i, materia: s.subject, materiaIds: [s.id], assunto: t.nome, topicId: t.id, motivos: ['reforcar'], origem: 'sessao', dataEstudo: iso(-8 + i), dataAlvo: iso(i ? -2 + i : -6), status: 'pendente', criadoEm: agora - 8 * DIA }));
         }
         const fc = window.KingFlashcardsCore?.ensure(appData);
         if (fc && subs[1]) {

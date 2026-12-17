@@ -53,7 +53,7 @@
             <div class="mt-sumcard mt-time"><span><small>Tempo estudado</small><b class="qg-n">${time(stat.seconds) || '0 min'}</b></span><ul>${Object.entries(Core.TYPES).map(([id, label]) => `<li><span>${label}</span><b>${time(stat.types[id]) || '0 min'}</b></li>`).join('')}</ul></div>
             ${now ? `<button type="button" class="mt-sumcard mt-now" data-mt="hit" data-hash="${esc(MC.hashOf(now.subject, now.topic))}" ${color(now.subject)}>${topicIcon(now.subject, now.topic, 44)}<span><small>Em andamento${busy > 1 ? ` (${busy})` : ''}</small><b>${esc(now.topic.nome)}</b><em>${esc(now.subject.subject)}</em></span></button>`
                 : '<div class="mt-sumcard mt-now"><span><small>Em andamento</small><b>Nenhum conteúdo</b><em>Comece pelo cartão de uma matéria</em></span></div>'}
-            <button type="button" class="mt-sumcard mt-mem" data-mt="reviews"><span><small>Revisões vencidas</small><b class="qg-n">${late}</b></span><span><small>Memória média</small><b class="qg-n">${mem === null ? '–' : `${mem}%`}</b></span></button></section>`;
+            <button type="button" class="mt-sumcard mt-mem" data-mt="reviews"><span><small>Revisões de hoje</small><b class="qg-n">${late}</b></span><span><small>Memória média</small><b class="qg-n">${mem === null ? '–' : `${mem}%`}</b></span></button></section>`;
     }
     function cardHtml(subject) {
         const c = MC.count(subject, opts()), stat = Core.subjectStats(appData.historyItems, subject), busy = MC.inProgress(subject, opts()).length, next = MC.next(subject, opts());

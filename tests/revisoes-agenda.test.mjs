@@ -71,10 +71,10 @@ test('proposta da IA: só remarca, nunca apaga; ignora datas suas, ids inventado
     assert.deepEqual(extra, { '2026-12-12': 25, '2026-12-13': 0 });
     assert.deepEqual(Rev.proposal(null, itens, { today: HOJE }), { changes: [], extra: {} });
 });
-test('tela: semana no topo com Redistribuir e Organizar; dia sem revisão não abre a Sessão do dia', () => {
+test('tela: Redistribuir e Organizar ficam em Ajustes; os próximos 7 dias embaixo da fila; dia sem revisão avisa', () => {
     assert.match(js, /data-rv-home="spread"[^`]*Redistribuir/);
-    assert.match(js, /data-rv-home="organize"[^`]*Organizar minhas revisões/);
-    assert.match(js, /<section class="rv-top">\$\{weekHtml\(data\)\}<\/section>/);
+    assert.match(js, /data-rv-home="organize"[^`]*Organizar com IA/);
+    assert.match(js, /<section class="rv-today">\$\{queue\}[\s\S]*?\$\{forecastHtml\(data\)\}/);
     assert.match(js, /Hoje não é dia de revisão/);
     assert.match(js, /return agendaOn\(\) \? Core\.dayLimit\(today\(\), week\(\), extra\(\)\) : Core\.limit\(log\(\)\.reviewMinutes\)/);
     assert.match(js, /if \(!agendaOn\(\)\) return \{ budget: options\.budget, done, doneToday: done\.count, \.\.\.Core\.build\(all, options\), forecast: Core\.forecast\(all, options\) \};/, 'sem agenda, tudo como antes');

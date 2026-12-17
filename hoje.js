@@ -133,7 +133,7 @@
         const data = window.KingRevisoes?.view();
         if (!data) return '';
         if (!data.today.length) return `<section class="hj-box"><h2>Revisões</h2><p class="qg-muted">${data.done.count ? `${plural(data.done.count, 'item revisado', 'itens revisados')} hoje.` : 'Nada para revisar hoje.'}</p></section>`;
-        return `<section class="hj-box"><h2>${plural(data.today.length, 'revisão', 'revisões')} para hoje <small>cerca de ${data.minutes} min</small></h2><div class="hj-minis">${data.today.slice(0, 4).map(entry => { const name = entry.kind === 'card' ? 'Flashcard' : entry.topic?.nome || entry.subject?.subject || 'Erro'; return `<span ${color(entry.subject)}>${entry.topic ? window.KingMaterias.topicIcon(entry.subject, entry.topic, 34) : entry.subject ? B.icon(entry.subject.subject, 34) : B.picture('books', 34)}<b>${esc(name)}</b><small>${{ review: 'Conteúdo', error: 'Erro', card: 'Cartão' }[entry.kind]}</small></span>`; }).join('')}</div><button type="button" class="qg-btn" data-hj="review">${B.ph('play')} Começar sessão</button></section>`;
+        return `<section class="hj-box"><h2>${plural(data.today.length, 'revisão', 'revisões')} para hoje <small>cerca de ${data.minutes} min</small></h2><div class="hj-minis">${data.today.slice(0, 4).map(entry => { const name = entry.kind === 'card' ? 'Flashcard' : entry.topic?.nome || entry.subject?.subject || 'Erro'; return `<span ${color(entry.subject)}>${entry.topic ? window.KingMaterias.topicIcon(entry.subject, entry.topic, 34) : entry.subject ? B.icon(entry.subject.subject, 34) : B.picture('books', 34)}<b>${esc(name)}</b><small>${{ review: 'Conteúdo', error: 'Erro', card: 'Cartão' }[entry.kind]}</small></span>`; }).join('')}</div><button type="button" class="qg-btn" data-hj="review">${B.ph('arrows-clockwise')} Ver revisões de hoje</button></section>`;
     }
     function examInfo() {
         const plan = appData.studentPlan || {}, today = iso(), own = [plan.examDate, plan.examDate2].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && d >= today).sort()[0], date = own || Core.ENEM.dia1;
@@ -276,8 +276,9 @@
         if (!('Notification' in window) || Notification.permission !== 'granted') return;
         const fire = async (field, body) => { const reg = await navigator.serviceWorker?.ready; await reg?.showNotification('King Master', { body, icon: './assets/app-icon-192.png', tag: `${field}-${today}` }); localStorage.setItem(`king-${field}`, today); };
         if (p.closeDayReminder && clock >= (p.closeDayTime || '21:30') && !closure(today) && localStorage.getItem('king-closeDay') !== today) await fire('closeDay', 'Feche o dia e deixe amanhã montado.');
-        const overdue = p.overdueReminder && clock >= (appData.reminder?.time || '19:00') && localStorage.getItem('king-overdue') !== today ? window.KingRevisoes?.view().overdue || 0 : 0;
-        if (overdue) await fire('overdue', plural(overdue, 'revisão vencida.', 'revisões vencidas.'));
+        // Um aviso por dia, no máximo, com as revisões de hoje (sem falar em atraso).
+        const overdue = p.overdueReminder && clock >= (appData.reminder?.time || '19:00') && localStorage.getItem('king-overdue') !== today ? window.KingRevisoes?.view().today.length || 0 : 0;
+        if (overdue) await fire('overdue', plural(overdue, 'revisão para hoje.', 'revisões para hoje.'));
     }
     box.addEventListener('click', event => {
         const button = event.target.closest('[data-hj]'), action = button?.dataset.hj;
@@ -296,7 +297,7 @@
             mostrarDesfazer(n ? `Feito: ${plural(n, 'assunto marcado', 'assuntos marcados')} no checklist.` : 'Marcado como feito.', () => { saved.forEach((json, topic) => { const old = JSON.parse(json); if (old === null) delete topic.itens; else topic.itens = old; }); mark(id, { estado: 'pendente' }); });
         }
         if (action === 'extra') window.KingEstudo.pick({ title: 'O que estudar agora', whole: true }, next => { window.KingEstudo.study(next.subjectId, next.topicId, next.itemId, 'teoria', true); drawTimer(true); });
-        if (action === 'review') window.KingRevisoes.start();
+        if (action === 'review') showSection('revisoes');
         if (action === 'insight') window.KingRevisoes.mini(insight.subjectId, insight.topicId);
         if (action === 'close') closeDay();
         if (action === 'atv') toggleActivity(button.dataset.id);

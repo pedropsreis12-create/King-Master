@@ -61,11 +61,12 @@ test('pasta: manter, editar e arquivar; nenhum botão apaga', async () => {
     assert.doesNotMatch(pasta, /removeCards|data-in="delete"/);
     assert.match(js, /editing\.cloze === true \? 'qa'/, 'editar cartão de destaque não cria outro');
 });
-test('Sessão do dia: resumo separado e chave para desligar os flashcards', async () => {
+test('Revisões de hoje: só conteúdos; flashcards e erros entram só quando pedidos pelas abas deles', async () => {
     const js = await ler('revisoes.js');
-    assert.match(js, /\['review', 'brain', 'Conteúdos'\], \['error', 'arrow-counter-clockwise', 'Erros'\], \['card', 'cards', 'Flashcards'\]/);
-    assert.match(js, /if \(cardsOn\(\) && Cards && /);
-    assert.match(js, /log\(\)\.reviewCards = event\.target\.checked;/);
+    assert.match(js, /function entries\(\{ all = false \} = \{\}\)/);
+    assert.match(js, /if \(!all\) return list;/);
+    assert.match(js, /entries\(\{ all: true \}\)\.filter\(entry => entry\.due <= now && \(!kinds/);
+    assert.doesNotMatch(js, /reviewCards|cardsOn/);
 });
 
 test('IA do caderno: usa só o texto do caderno e avisa quando ele está vazio ou só tem imagem', async () => {

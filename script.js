@@ -665,7 +665,10 @@ function atualizarIndicadoresNavegacao() {
     const compromissosHoje = (Array.isArray(appData.agendamentoItems) ? appData.agendamentoItems : []).filter(item => !item.completed && item.date === hoje).length;
     const revisoes = window.KingRevisoes?.view().today.length || 0;
     const erros = (appData.cadernoErrosItems || []).filter(item => item?.status !== 'dominado' && (!item?.proximaRevisao || item.proximaRevisao <= hoje)).length;
-    for (const [id, total] of [['navAgendaBadge', compromissosHoje], ['navReviewBadge', revisoes], ['navErrorBadge', erros]]) {
+    // Flashcards de hoje: número discreto na aba deles, fora da fila de revisões.
+    let cartoes = 0;
+    try { cartoes = window.KingFlashcardsCore?.queue(appData)?.items?.length || 0; } catch { cartoes = 0; }
+    for (const [id, total] of [['navAgendaBadge', compromissosHoje], ['navReviewBadge', revisoes], ['navErrorBadge', erros], ['navCardBadge', cartoes]]) {
         const badge = document.getElementById(id);
         if (!badge) continue;
         badge.textContent = total > 99 ? '99+' : String(total);
@@ -2820,11 +2823,8 @@ function formatarPrazoRevisao(item) {
     if (item.dominadoEm) return 'Sem novas revisões';
     if (!item.dataAlvo) return 'Sem data definida';
     const hoje = dataLocalISO();
-    if (item.dataAlvo < hoje) {
-        const dias = Math.max(1, Math.round((dataISOParaLocal(hoje) - dataISOParaLocal(item.dataAlvo)) / 86400000));
-        return `${dias} ${dias === 1 ? 'dia atrasada' : 'dias atrasada'}`;
-    }
-    if (item.dataAlvo === hoje) return 'Hoje';
+    // Sem cobrança: a que passou da data aparece como de hoje.
+    if (item.dataAlvo <= hoje) return 'Hoje';
     if (item.dataAlvo === dataRevisaoComDias(1)) return 'Amanhã';
     return new Date(`${item.dataAlvo}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '');
 }
@@ -2979,8 +2979,7 @@ function formatarDataCadernoErro(valor) {
     if (!data) return 'Data a definir';
     const hoje = dataISOParaLocal(dataLocalISO());
     const diferenca = Math.round((data - hoje) / 86400000);
-    if (diferenca < 0) return `${Math.abs(diferenca)}d atrasada`;
-    if (diferenca === 0) return 'Revisar hoje';
+    if (diferenca <= 0) return 'Revisar hoje';
     if (diferenca === 1) return 'Revisar amanhã';
     return `Revisar em ${data.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')}`;
 }

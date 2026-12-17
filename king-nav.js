@@ -4,8 +4,9 @@
         dashboard: [['dashboard', 'Hoje'], ['cronograma', 'Cronograma'], ['agendamento', 'Agenda']],
         planejamento: [['planejamento', 'Matérias']],
         'question-timer': [['question-timer', 'Banco'], ['treinar', 'Treinar'], ['listas', 'Listas'], ['simulados', 'Simulados'], ['redacao', 'Redação']],
-        revisoes: [['revisoes', 'Sessão do dia'], ['caderno-erros', 'Caderno de Erros'], ['caderno-revisao', 'Caderno de Revisão'], ['mapa-memoria', 'Mapa da memória'], ['flashcards', 'Flashcards']],
-        historico: [['historico', 'Desempenho']]
+        // Revisões: uma fila só de conteúdos; erros e flashcards em abas próprias, com um número discreto. O Mapa da memória fica no Desempenho.
+        revisoes: [['revisoes', 'Revisões de hoje'], ['caderno-erros', 'Caderno de Erros'], ['flashcards', 'Flashcards'], ['caderno-revisao', 'Caderno de Revisão']],
+        historico: [['historico', 'Desempenho'], ['mapa-memoria', 'Mapa da memória']]
     };
     const groupOf = section => Object.keys(GROUPS).find(id => GROUPS[id].some(([name]) => name === section)) || '';
     const bar = document.getElementById('kingSubnav');
@@ -21,8 +22,8 @@
         setTimeout(drawSide, 0);
         const tabs = GROUPS[group] || [];
         bar.hidden = tabs.length < 2;
-        const badge = { revisoes: 'navReviewBadge', 'caderno-erros': 'navErrorBadge', agendamento: 'navAgendaBadge' };
-        bar.innerHTML = tabs.map(([id, label]) => `<button type="button" data-go="${id}"${id === section ? ' aria-current="page"' : ''}>${label}${badge[id] && !document.getElementById(badge[id])?.hidden ? ` <b>${document.getElementById(badge[id]).textContent}</b>` : ''}</button>`).join('');
+        const badge = { revisoes: 'navReviewBadge', 'caderno-erros': 'navErrorBadge', flashcards: 'navCardBadge', agendamento: 'navAgendaBadge' };
+        bar.innerHTML = tabs.map(([id, label]) => `<button type="button" data-go="${id}"${id === section ? ' aria-current="page"' : ''}>${label}${badge[id] && !document.getElementById(badge[id])?.hidden ? ` <b${id === 'revisoes' || id === 'agendamento' ? '' : ' class="soft"'}>${document.getElementById(badge[id]).textContent}</b>` : ''}</button>`).join('');
         const label = tabs.find(([id]) => id === section)?.[1];
         if (section === 'perfil') document.title = 'Perfil · King Master';
         if (label) document.title = `${label} · King Master`;
@@ -30,7 +31,7 @@
     /* Barra lateral: subitens que recolhem, contadores e rodapé do dia. */
     const CLOSED = 'qg_menu_fechados', B = window.KingBase, side = document.getElementById('mainNavigation');
     let closed; try { closed = new Set(JSON.parse(localStorage.getItem(CLOSED) || '[]')); } catch { closed = new Set(); }
-    const COUNT = { revisoes: 'navReviewBadge', 'caderno-erros': 'navErrorBadge' };
+    const COUNT = { revisoes: 'navReviewBadge', 'caderno-erros': 'navErrorBadge', flashcards: 'navCardBadge' };
     side.querySelectorAll('.menu-btn[data-section]').forEach(button => {
         const id = button.dataset.section, tabs = (GROUPS[id] || []).filter(([name]) => name !== 'dashboard');
         if (tabs.length < 2) return;

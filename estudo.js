@@ -399,7 +399,11 @@
             const stats = blocoStats();
             for (const [i, row] of rows.entries()) if (!registrarSessao(row.touched ? row.minutes * 60 : row.seconds, { ...details(row), ...(i ? {} : stats), pendingSession: { ...row.pending } })) return restore(before);
             fimDoBloco(); saveAppData();
-            node.close(); stopAlarm(); closeFocus(); refresh(); celebrateDay(was, rows);
+            node.close(); stopAlarm(); closeFocus(); refresh();
+            // Bloco de Revisão com conteúdos marcados: pergunta se as revisões deles foram feitas.
+            const revisados = rows.filter(row => row.tipo === 'revisao' && row.topicId).map(row => ({ subjectId: row.subjectId, topicId: row.topicId, q: row.q, h: row.h }));
+            const fechar = () => celebrateDay(was, rows);
+            if (revisados.length && window.KingRevisoes?.askDone) window.KingRevisoes.askDone(revisados, fechar); else fechar();
         });
     }
     function manual(preset = {}) {

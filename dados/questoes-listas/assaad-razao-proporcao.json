@@ -1,0 +1,43 @@
+{
+  "id": "assaad-razao-proporcao",
+  "nome": "Lista Assaad · Razão e Proporção",
+  "origem": "caderno-de-erros",
+  "questoes": [
+    {
+      "n": 22,
+      "disc": "matematica",
+      "sub": "aritmetica.razao",
+      "dif": 2,
+      "prova": "UERJ",
+      "ano": 2019,
+      "contexto": "Um homem com apenas R$ 20,00 comprou coco e abacaxi em uma feira. A unidade do coco custou R$ 2,00 e a do abacaxi, R$ 4,00.\n\nCom o dinheiro que possuía, a maior quantidade dessas frutas que ele pode ter comprado é:",
+      "alternativas": ["9", "8", "7", "6"],
+      "correta": 0,
+      "resolucao": "Ele comprou as duas frutas, então pelo menos 1 abacaxi (R$ 4,00).\nSobram R$ 16,00, gastos só com a fruta mais barata: 16 ÷ 2 = 8 cocos.\nTotal: 1 + 8 = **9 frutas**.\nEm questão de \"máximo\", confira se sobrou dinheiro no fim."
+    },
+    {
+      "n": 37,
+      "disc": "matematica",
+      "sub": "aritmetica.razao",
+      "dif": 2,
+      "prova": "FGV RJ",
+      "ano": 2021,
+      "contexto": "O proprietário de um carro fez um rodízio dos cinco pneus de seu carro (os quatro pneus normais mais o pneu reserva) durante os primeiros 20.000 km rodados pelo carro, de modo que todos eles rodaram exatamente a mesma quilometragem.\n\nO número de quilômetros que cada pneu rodou foi",
+      "alternativas": ["4.000", "5.000", "12.000", "16.000", "20.000"],
+      "correta": 3,
+      "resolucao": "O carro sempre roda com 4 pneus no chão.\nTotal rodado pelos pneus: 4 × 20.000 = 80.000 km.\nDividido igualmente entre os 5: 80.000 ÷ 5 = **16.000 km** cada.\nPegadinhas: 20.000 (achar que todos rodaram o percurso todo) e 4.000 (é o quanto cada um fica parado)."
+    },
+    {
+      "n": 40,
+      "disc": "matematica",
+      "sub": "aritmetica.razao",
+      "dif": 2,
+      "prova": "FMP",
+      "ano": 2024,
+      "contexto": "Uma criança que pesa 30 kg fará um tratamento com uma substância S. Considere as seguintes informações:\n\n• a criança receberá doses diárias de 0,5 mg por kg;\n• essa substância é vendida em caixas com 30 comprimidos, contendo cada um 5 mg de S; e\n• 1 caixa é suficiente para o tratamento da criança durante x dias.\n\nDessa forma, o maior valor de x é:",
+      "alternativas": ["5", "10", "15", "20"],
+      "correta": 1,
+      "resolucao": "Dose por dia: 0,5 mg × 30 kg = 15 mg.\nRemédio na caixa: 30 × 5 mg = 150 mg.\nDias: 150 ÷ 15 = **10**.\nDica: liste os dados com a unidade e confira se a resposta está na unidade pedida (dias)."
+    }
+  ]
+}

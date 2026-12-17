@@ -4,6 +4,7 @@
    - ENEM 2024 e 2025 e as 2ª aplicações/PPL (Matemática e Natureza), tirados dos PDFs do INEP e guardados no próprio site (dados/questoes-enem);
    - vestibulares e concursos militares de História e Geografia (acervo CEIA-POSITIVO/vestibular-gen_qa, Hugging Face);
    - FUVEST e UNICAMP 2018–2025 de todas as matérias (acervo BLUEX, Hugging Face);
+   - questões de listas de estudo (com a resolução escrita), guardadas no próprio site (dados/questoes-listas);
    - questões criadas pela IA no estilo de cada prova, guardadas na conta.
    Aqui ficam só os dados; a tela é questoes.js. */
 (() => {
@@ -12,7 +13,8 @@
     const DISC = A.DISCIPLINAS;
     const ENEM_API = 'https://api.enem.dev/v1';
     const HF = 'https://datasets-server.huggingface.co/rows';
-    const VERSAO_INDICE = '20261214-5';
+    const VERSAO_INDICE = '20261217-1';
+    const FONTES = ['enem', 'vest', 'bluex', 'enemp', 'lista'];
     const AREAS = { linguagens: 'Linguagens', humanas: 'Humanas', natureza: 'Natureza', matematica: 'Matemática' };
     const MILITARES = new Set(['EsPCEx', 'ESA', 'EFOMM', 'AFA', 'EEAR', 'EN', 'Escola Naval', 'IME', 'ITA', 'CN', 'Colégio Naval', 'EPCAR', 'EsSA', 'ESPCEX']);
     const LETRAS = 'ABCDE';
@@ -84,6 +86,13 @@
         return { formato: 'markdown', rotulo: `ENEM ${prova.ano}${aplicacao ? ` ${aplicacao}` : ''} · questão ${q.n}`, contexto, introducao: '', alternativas, correta: q.correta, imagens: [],
             temImagem: /!\[/.test(contexto) || alternativas.some(a => a.imagem) };
     }
+    // Questão de lista de estudo (dados/questoes-listas/<lista>.json): texto, alternativas e resolução escrita.
+    function normalizarLista(lista, q) {
+        const alternativas = (Array.isArray(q?.alternativas) ? q.alternativas : []).map((t, i) => ({ letra: LETRAS[i], texto: String(t), imagem: '' }));
+        if (alternativas.length < 4 || alternativas.length > 5 || !(q.correta >= 0 && q.correta < alternativas.length)) return null;
+        return { formato: 'texto', rotulo: `${q.prova} ${q.ano} · questão ${q.n}`, contexto: String(q.contexto || ''), introducao: '', alternativas, correta: q.correta, imagens: [], temImagem: false,
+            explicacao: String(q.resolucao || ''), lista: String(lista?.nome || ''), origem: String(lista?.origem || '') };
+    }
     function normalizarVestibular(o) {
         const alt = o?.alternatives || {};
         let letras = LETRAS.split('').filter(k => String(alt[k] || '').trim());
@@ -117,12 +126,12 @@
         if (!resposta.ok) throw new Error('Não foi possível carregar o índice de questões. Verifique a internet e tente de novo.');
         const { provas, q } = await resposta.json();
         const lista = q.map(([fonte, ref, sub, dif, p, ano, img]) => ({
-            id: `${['enem', 'vest', 'bluex', 'enemp'][fonte]}-${ref}`, fonte: ['enem', 'vest', 'bluex', 'enemp'][fonte], ref, disc, sub: sub || '', dif, prova: provas[p], ano, img: !!img,
+            id: `${FONTES[fonte]}-${ref}`, fonte: FONTES[fonte], ref, disc, sub: sub || '', dif, prova: provas[p], ano, img: !!img,
         }));
         indices.set(disc, lista);
         return lista;
     }
-    const origemDe = e => e.fonte === 'ia' ? 'ia' : e.fonte === 'imp' ? 'imp' : /^ENEM\b/.test(e.prova) ? 'enem' : MILITARES.has(e.prova) ? 'militar' : 'vest';
+    const origemDe = e => e.fonte === 'ia' ? 'ia' : e.fonte === 'imp' ? 'imp' : e.fonte === 'lista' ? 'lista' : /^ENEM\b/.test(e.prova) ? 'enem' : MILITARES.has(e.prova) ? 'militar' : 'vest';
     const temaDe = e => String(e.sub || '').split('.')[0];
 
     // Questões criadas pela IA viram entradas do mesmo jeito que as do índice.
@@ -172,7 +181,7 @@
         const enemPrimeiro = f.ordem === 'enem' ? (e => (origemDe(e) === 'enem' && (e.fonte === 'enem' || e.fonte === 'enemp') ? 0 : 1)) : () => 0;
         return lista.sort((a, c) => enemPrimeiro(a) - enemPrimeiro(c) || (recentes ? anoDe(c) - anoDe(a) : anoDe(a) - anoDe(c)) || ordemFonte(a) - ordemFonte(c) || String(a.ref ?? a.id).localeCompare(String(c.ref ?? c.id), 'pt', { numeric: true }));
     }
-    const ordemFonte = e => ({ enem: 0, enemp: 0, bluex: 1, vest: 2, ia: 3 })[e.fonte] ?? 4;
+    const ordemFonte = e => ({ enem: 0, enemp: 0, bluex: 1, vest: 2, lista: 2, ia: 3 })[e.fonte] ?? 4;
 
     // Contagem por tema e subtema dentro das entradas (para mostrar nos filtros).
     function contarAssuntos(entradas) {
@@ -264,6 +273,12 @@
         if (!provasPdf.has(id)) provasPdf.set(id, fetch(`dados/questoes-enem/${id}.json?v=${VERSAO_INDICE}`, espera()).then(r => { if (!r.ok) throw new Error('falhou'); return r.json(); }).catch(erro => { provasPdf.delete(id); throw erro; }));
         return provasPdf.get(id);
     }
+    const listas = new Map(); // id da lista -> arquivo, baixado uma vez só
+    function lista(id) {
+        if (!/^[\w-]+$/.test(id)) return Promise.reject(new Error('falhou'));
+        if (!listas.has(id)) listas.set(id, fetch(`dados/questoes-listas/${id}.json?v=${VERSAO_INDICE}`, espera()).then(r => { if (!r.ok) throw new Error('falhou'); return r.json(); }).catch(erro => { listas.delete(id); throw erro; }));
+        return listas.get(id);
+    }
     async function buscarConteudo(e) {
         if (e.fonte === 'ia') {
             const q = banco().geradas.find(x => x.id === e.id);
@@ -279,6 +294,11 @@
             if (r.status === 429) throw new Error('pausa');
             if (!r.ok) throw new Error('falhou');
             return normalizarEnem(await r.json());
+        }
+        if (e.fonte === 'lista') {
+            const [id, n] = String(e.ref).split(':');
+            const arquivo = await lista(id);
+            return normalizarLista(arquivo, (arquivo.questoes || []).find(q => String(q.n) === n));
         }
         if (e.fonte === 'enemp') {
             const [id, n] = String(e.ref).split(':');
@@ -300,7 +320,7 @@
     async function conteudo(e) {
         const pronto = conteudos.get(e.id);
         if (pronto && !pronto.erro) return pronto;
-        const daInternet = !['ia', 'imp'].includes(e.fonte), copia = daInternet ? await lerCopia(e.id) : null;
+        const daInternet = !['ia', 'imp', 'lista'].includes(e.fonte), copia = daInternet ? await lerCopia(e.id) : null;
         if (copia) { conteudos.set(e.id, copia); return copia; }
         for (let vez = 0; ; vez++) {
             try { const q = await buscarConteudo(e); if (q) { conteudos.set(e.id, q); if (daInternet && !q.erro) guardarCopia(e.id, q); } return q; }
@@ -477,5 +497,5 @@
         const imagens = (q.imagens || []).filter((_, i) => !usadas.has(i)).map(figura).join('');
         return foto + corpo + imagens;
     }
-    window.KingQuestoesBanco = Object.freeze({ markdown, textoPlano, textoIa, normalizarEnem, normalizarProvaPdf, normalizarVestibular, normalizarBluex, chaveResolucao, filtrar, contarAssuntos, discDaMateria, desempenho, origemDe, resumo: carregarResumo, entradas, porIds, conteudo, registrar, resolver, corpo: corpoDaQuestao, banco, salvar: alternarSalva, MOTIVOS, reportar, liberar, materiaDaEntrada, topicoDaEntrada, gerar, evitar, guardarGeradas, guardarImportadas, excluir: excluirGerada });
+    window.KingQuestoesBanco = Object.freeze({ markdown, textoPlano, textoIa, normalizarEnem, normalizarProvaPdf, normalizarLista, normalizarVestibular, normalizarBluex, chaveResolucao, filtrar, contarAssuntos, discDaMateria, desempenho, origemDe, resumo: carregarResumo, entradas, porIds, conteudo, registrar, resolver, corpo: corpoDaQuestao, banco, salvar: alternarSalva, MOTIVOS, reportar, liberar, materiaDaEntrada, topicoDaEntrada, gerar, evitar, guardarGeradas, guardarImportadas, excluir: excluirGerada });
 })();

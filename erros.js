@@ -206,6 +206,7 @@
             <div class="er-grid"><label>Matéria<select class="qg-input" name="materia">${UI.options([...new Set([Core.NO_SUBJECT, ...appData.cycleItems.map(entry => entry.subject), item.materia])].map(name => [name, name]), item.materia)}</select></label>
             <label>Conteúdo<select class="qg-input" name="topicId">${UI.options([['', topic ? 'Sem conteúdo' : item.assunto], ...topics.map(entry => [entry.id, entry.nome])], topic?.id)}</select></label>
             <label>Causa<select class="qg-input" name="tipo">${UI.options(Core.CAUSES, item.tipo)}</select></label><label>Gatilho<input class="qg-input" name="gatilho" maxlength="120" value="${esc(item.gatilho)}" placeholder="Ex.: estacas em contorno fechado"></label>
+            <label>Próxima revisão<input class="qg-input" type="date" name="proximaRevisao" value="${esc(item.proximaRevisao || '')}"${Core.won(item) ? ' disabled' : ''}></label>
             <label>Minha resposta<input class="qg-input" name="minhaResposta" maxlength="700" value="${esc(item.minhaResposta)}"></label><label>Resposta certa<input class="qg-input" name="respostaCorreta" maxlength="900" value="${esc(item.respostaCorreta)}" placeholder="${esc(hint.resposta ? `IA sugere: ${hint.resposta}` : '')}"></label></div>
             <label>Regra de uma frase<input class="qg-input" name="regra" maxlength="240" value="${esc(item.regra)}" placeholder="${esc(hint.regra ? `IA sugere: ${hint.regra}` : 'Ex.: contorno fechado: estacas = intervalos')}"></label>
             <div class="qg-row"><button type="button" class="qg-btn light" data-do="redo">${B.ph('play')} Refazer agora</button><button type="button" class="qg-btn light" data-do="card">${B.ph('cards')} Flashcard</button><button type="button" class="qg-btn light" data-do="won">${Core.won(item) ? 'Reabrir' : 'Já superei'}</button><button type="button" class="qg-btn light" data-do="del">${B.ph('trash')} Excluir</button></div></form>`, `${hint.regra || hint.resposta ? '<button type="button" class="qg-btn light" data-do="hint">Usar sugestão da IA</button>' : ''}<button type="button" class="qg-btn" data-do="save">Salvar</button>`, true);
@@ -216,7 +217,8 @@
         const read = () => {
             const chosen = appData.cycleItems.find(entry => entry.subject === fields.materia.value)?.topicos?.find(entry => String(entry.id) === fields.topicId.value), same = fields.materia.value === item.materia && !fields.topicId.value && !topic;
             const values = Object.fromEntries(['questao', 'materia', 'tipo', 'gatilho', 'minhaResposta', 'respostaCorreta', 'regra'].map(name => [name, fields[name].value.trim()]));
-            return { ...values, causaOk: item.causaOk === false && values.tipo === item.tipo ? false : true, topicId: chosen?.id || '', assunto: chosen?.nome || (same ? item.assunto : Core.NO_TOPIC), pendente: !values.regra || !values.respostaCorreta };
+            const date = fields.proximaRevisao.value, when = !Core.won(item) && /^\d{4}-\d{2}-\d{2}$/.test(date) ? { proximaRevisao: date } : {};
+            return { ...values, ...when, causaOk: item.causaOk === false && values.tipo === item.tipo ? false : true, topicId: chosen?.id || '', assunto: chosen?.nome || (same ? item.assunto : Core.NO_TOPIC), pendente: !values.regra || !values.respostaCorreta };
         };
         form.addEventListener('submit', event => { event.preventDefault(); if (patch(id, read())) node.close(); });
         form.querySelector('[type=file]').addEventListener('change', async event => {

@@ -3,7 +3,7 @@
     const Core = window.KingQuestoesCore, Pick = window.KingTrainerCore, Check = window.KingChecklistCore, Err = window.KingErrosCore, QB = window.KingQuestoesBanco, A = window.KingQuestoesAssuntos, UI = window.KingUI, B = window.KingBase;
     const bankBox = document.getElementById('bancoRoot'), trainBox = document.getElementById('treinarRoot'), listBox = document.getElementById('listasRoot');
     if (!Core || !QB || !bankBox) return;
-    const { esc } = UI, LETTERS = 'ABCDE', ORIGINS = { enem: 'ENEM', vest: 'Vestibulares', militar: 'Concursos militares', imp: 'Suas provas', ia: 'Criadas pela IA' };
+    const { esc } = UI, LETTERS = 'ABCDE', ORIGINS = { enem: 'ENEM', vest: 'Vestibulares', militar: 'Concursos militares', imp: 'Suas provas', lista: 'Listas de estudo', ia: 'Criadas pela IA' };
     const store = (key, value) => { try { if (value === undefined) return JSON.parse(localStorage.getItem(key) || 'null'); localStorage.setItem(key, JSON.stringify(value)); } catch { return null; } };
     const seed = () => String(Math.random());
     const blankFilter = () => ({ alvos: [], prova: [], ano: [], dif: [], situacao: [], ordem: 'aleatoria', semente: seed(), page: 1, size: 10 });
@@ -45,7 +45,7 @@
         if (c.error) return `<div class="qs-fail" role="status">${B.ph('warning')}<p>${esc(c.error)}</p><div class="qg-row">${skip ? `<button type="button" class="qg-btn" data-qs="skip">Pular para a próxima ${B.ph('caret-right')}</button>` : ''}<button type="button" class="qg-btn light" data-qs="retry">Tentar de novo</button></div></div>`;
         if (!q) return '<div class="qs-load"><i></i><i></i><i></i></div>';
         const done = c.done && !hide;
-        return `<div class="qs-stem">${QB.corpo(q)}${q.introducao ? `<p>${esc(q.introducao)}</p>` : ''}</div><div class="qs-alts" role="group" aria-label="Alternativas">${q.alternativas.map((a, k) => `<div class="qs-alt${done ? k === q.correta ? ' ok' : k === c.choice ? ' no' : '' : c.choice === k ? ' sel' : ''}${c.cut.has(k) ? ' cut' : ''}"><button type="button" data-alt="${k}" aria-pressed="${c.choice === k}"${done ? ' disabled' : ''}><b>${a.letra || LETTERS[k]}</b><span>${a.imagem ? `<img src="${esc(a.imagem)}" alt="Alternativa ${LETTERS[k]}">` : esc(a.texto)}</span></button>${done ? '' : `<button type="button" class="qs-cut" data-cut="${k}" aria-pressed="${c.cut.has(k)}" aria-label="Riscar alternativa ${LETTERS[k]}">${B.ph('scissors')}</button>`}</div>`).join('')}</div>${done ? result(entry, c) : hide ? '' : peek(c)}`;
+        return `<div class="qs-stem">${QB.corpo(q)}${q.introducao ? `<p>${esc(q.introducao)}</p>` : ''}</div><div class="qs-alts" role="group" aria-label="Alternativas">${q.alternativas.map((a, k) => `<div class="qs-alt${done ? k === q.correta ? ' ok' : k === c.choice ? ' no' : '' : c.choice === k ? ' sel' : ''}${c.cut.has(k) ? ' cut' : ''}"><button type="button" data-alt="${k}" aria-pressed="${c.choice === k}"${done ? ' disabled' : ''}><b>${a.letra || LETTERS[k]}</b><span>${a.imagem ? `<img src="${esc(a.imagem)}" alt="Alternativa ${LETTERS[k]}">` : esc(a.texto)}</span></button>${done ? '' : `<button type="button" class="qs-cut" data-cut="${k}" aria-pressed="${c.cut.has(k)}" aria-label="Riscar alternativa ${LETTERS[k]}">${B.ph('scissors')}</button>`}</div>`).join('')}</div>${done ? result(entry, c) : c.noPeek ? '' : hide ? '' : peek(c)}`;
     }
     // Antes de responder: a resolução pode ser aberta, mas fica fechada até o aluno pedir (não aparece no simulado).
     const peek = c => c.peek ? `<div class="qs-text">${QB.textoIa(c.peek)}</div>` : `<div class="qg-row"><button type="button" class="qg-btn light" data-qs="peek"${c.busy ? ' disabled' : ''}>${B.ph('sparkle')} ${c.busy ? 'Resolvendo…' : 'Ver resolução'}</button></div>`;
@@ -95,7 +95,8 @@
 
     /* Uma questão dentro de outra tela (sessão de revisão). */
     function embed(node, entry, { onAnswer, onDone } = {}) {
-        const c = fresh(), from = Date.now(), { subject } = place(entry);
+        // Na revisão a resolução só aparece depois de responder.
+        const c = Object.assign(fresh(), { noPeek: true }), from = Date.now(), { subject } = place(entry);
         const draw = () => { node.innerHTML = `<article class="qs-focus" ${subject ? window.KingMaterias.color(subject) : ''}>${head(entry, c.q, 0, c.done)}${body(entry, c, false, false)}${c.q && !c.done ? `<div class="qg-row"><button type="button" class="qg-btn" data-embed${c.choice === null ? ' disabled' : ''}>Responder</button></div>` : ''}</article>`; };
         node.onclick = event => {
             if (event.target.closest('[data-embed]')) { c.done = true; const ok = grade(entry, c, { seconds: Math.min(600, Math.round((Date.now() - from) / 1000)), onAnswer }); draw(); onDone?.(ok); return; }

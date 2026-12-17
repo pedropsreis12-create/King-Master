@@ -3,7 +3,8 @@
 // o texto é baixado pelo site, na hora, das fontes abertas:
 //   0 = ENEM (api.enem.dev), 1 = vestibulares de História e Geografia (CEIA-POSITIVO/vestibular-gen_qa),
 //   2 = FUVEST e UNICAMP (portuguese-benchmark-datasets/BLUEX),
-//   3 = ENEM tirado dos PDFs do INEP, guardado em dados/questoes-enem (scripts/enem-pdf).
+//   3 = ENEM tirado dos PDFs do INEP, guardado em dados/questoes-enem (scripts/enem-pdf),
+//   4 = listas de estudo com a resolução escrita, guardadas em dados/questoes-listas (ref = "<lista>:<número>").
 // Uso: node scripts/indice-questoes.mjs [pasta-de-cache]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,6 +58,14 @@ function guardar(disc, fonte, ref, sub, dif, prova, ano, img) {
     d.q.push([fonte, ref, sub, dif, p, ano, img ? 1 : 0]);
 }
 const DIF = { 'Fácil': 1, 'Médio': 2, 'Difícil': 3 };
+// Uma linha por questão das listas: [disc, ref, sub, dif, prova, ano].
+export function linhasDasListas(pasta = path.join(RAIZ, 'dados', 'questoes-listas')) {
+    if (!fs.existsSync(pasta)) return [];
+    return fs.readdirSync(pasta).filter(f => f.endsWith('.json')).sort().flatMap(f => {
+        const lista = JSON.parse(fs.readFileSync(path.join(pasta, f), 'utf8'));
+        return (lista.questoes || []).map(q => [q.disc, `${lista.id}:${q.n}`, q.sub, q.dif || 0, q.prova, q.ano]);
+    });
+}
 // Questões sem nenhuma pista de subtema caem no subtema geral do tema; o total aparece no fim.
 const semPista = {};
 function assunto(disc, texto, dica) { const info = {}, sub = A.subtemaCompleto(disc, texto, dica, info); if (info.geral) semPista[disc] = (semPista[disc] || 0) + 1; return sub; }
@@ -168,6 +177,9 @@ console.log('sem pista de subtema', semPista);
 
 // ----- ENEM tirado dos PDFs do INEP (2024, 2025 e 2ª aplicações/PPL), guardado no repositório -----
 for (const [disc, ref, sub, ano, img] of linhasDasProvas(A)) guardar(disc, FONTE_PDF, ref, sub, 0, 'ENEM', ano, img);
+
+// ----- Listas de estudo (dados/questoes-listas), com texto e resolução no próprio site -----
+for (const [disc, ref, sub, dif, prova, ano] of linhasDasListas()) guardar(disc, 4, ref, sub, dif, prova, ano, false);
 
 // ----- Grava -----
 const SAIDA = path.join(RAIZ, 'dados', 'questoes');

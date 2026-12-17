@@ -1,5 +1,5 @@
 const APP_URL = new URL('./', self.location).href;
-const CACHE_VERSION = 'king-master-20261217-v64';
+const CACHE_VERSION = 'king-master-20261217-v65';
 // A mesma versão do ?v= do index.html. Cada versão tem o próprio cache, então arquivo antigo nunca se mistura com novo.
 const VERSAO = CACHE_VERSION.replace('king-master-', '');
 const APP_SHELL = [

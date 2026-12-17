@@ -12,7 +12,8 @@ const resumo = ler('resumo');
 const todas = Object.keys(resumo.total).flatMap(disc => ler(disc).q.map(l => ({ disc, chave: `${l[0]}:${l[1]}`, assunto: `${disc}.${l[2]}`, l })));
 const onde = new Map(todas.map(x => [x.chave, x.assunto]));
 // As de Matemática e as poucas que estavam em Matemática mas são de outra matéria.
-const linhas = todas.filter(x => DISCS.includes(x.disc) || CORRECOES_MATEMATICA[x.chave]);
+// As listas de estudo (fonte 4) não passam pela correção de assuntos.
+const linhas = todas.filter(x => x.l[0] !== 4 && (DISCS.includes(x.disc) || CORRECOES_MATEMATICA[x.chave]));
 
 test('corrigir os assuntos não perdeu, repetiu nem trocou nenhuma questão de Matemática', () => {
     assert.equal(linhas.length, 1677);

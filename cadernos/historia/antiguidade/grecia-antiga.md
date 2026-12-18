@@ -117,3 +117,64 @@ Uma **cidade-Estado** é uma cidade que funciona como um **país independente**:
 3. Como surgiu a propriedade privada no período homérico?
 4. Compare a sociedade de Esparta com a de Atenas.
 5. Por que a democracia ateniense era limitada?
+
+## Guerras Médicas, Guerra do Peloponeso e arte grega
+
+### Liga de Delos e Liga do Peloponeso
+
+- **Liga de Delos**: aliança de cidades gregas **liderada por Atenas**, criada em 478 a.C. para se defender dos persas. Com o tempo, Atenas passou a mandar nos aliados (usava até o dinheiro da liga), e por isso se fala em **"império ateniense"**.
+- **Liga do Peloponeso**: aliança de **Esparta** com as cidades aliadas dela, como Corinto.
+- O **território** de Atenas se chamava **Ática**. "Liga" é o nome das **alianças**, não do território.
+
+### Guerras Médicas (gregos x persas)
+
+- O nome vem dos **medos**, um povo do Império Persa. Os gregos chamavam os persas de "medos". Não tem nada a ver com médicos.
+- O Império Persa já era enorme e bem organizado e foi crescendo até encostar nas cidades gregas.
+- **Começo**: a Pérsia dominava as cidades gregas da **Jônia** (Ásia Menor). Elas se revoltaram em **499 a.C.** e Atenas mandou ajuda. Isso deu aos persas o motivo para atacar a Grécia.
+- Foram **duas grandes invasões**, com tréguas no meio:
+  1. **1ª invasão**: termina com a vitória grega em **Maratona** (490 a.C.).
+  2. **2ª invasão** (480–479 a.C.): **Termópilas**, **Salamina** (batalha naval) e **Plateia**, que expulsou os persas de vez.
+
+![Linha do tempo das Guerras Médicas à conquista macedônica](cadernos/img/grecia-guerras-linha-do-tempo.svg)
+
+### Guerra do Peloponeso (431–404 a.C.)
+
+- Depois das Guerras Médicas, Atenas usou a liderança da **Liga de Delos** para crescer e dominar os aliados.
+- Esse crescimento assustou **Esparta**, e as duas ligas entraram em guerra.
+- **Esparta venceu.**
+- **Depois**: a guerra deixou as cidades gregas fracas. Em **338 a.C.**, **Filipe II da Macedônia** venceu os gregos na Batalha de **Queroneia**. Depois veio o filho dele, **Alexandre, o Grande**, e começou o **período helenístico**.
+
+### Arte grega
+
+Diferente da arte egípcia, a arte grega foca no **hedonismo** (busca do prazer) e no **antropocentrismo** (o ser humano no centro). Ela se afasta um pouco do tema só religioso.
+
+Principais características:
+- **racionalismo**: proporção, simetria e equilíbrio;
+- **valorização do belo e do corpo humano**;
+- **representação de cenas mitológicas**;
+- **busca constante da perfeição**: o corpo ideal, mais perfeito que o real.
+
+### Cuidado
+
+- O povo é **medos**, não "médios".
+- **Maratona não foi a última batalha**: ela encerrou só a 1ª invasão. Quem expulsou os persas de vez foi **Plateia** (479 a.C.).
+- Atenas **não virou capital da Grécia**: ela liderou a Liga de Delos e usou isso para dominar os aliados.
+- A Grécia **não acaba** com a Guerra do Peloponeso: as cidades enfraquecem e são conquistadas pela **Macedônia** (338 a.C.).
+- Na arte egípcia o tema era quase sempre **religioso** e as figuras eram rígidas. Na grega o foco é o **ser humano**, com corpos em movimento e proporcionais.
+
+### Para treinar
+
+1. Por que as guerras entre gregos e persas se chamam "Médicas"?
+2. Qual foi o estopim das Guerras Médicas?
+3. Qual batalha encerrou a 1ª invasão persa? E qual expulsou os persas de vez?
+4. O que era a Liga de Delos, e como Atenas se aproveitou dela?
+5. Quem venceu a Guerra do Peloponeso, e o que aconteceu com a Grécia depois?
+6. Cite três características da arte grega.
+
+**Respostas**
+1. Porque os gregos chamavam os persas de "medos", um dos povos do império.
+2. A revolta das cidades gregas da Jônia contra a Pérsia (499 a.C.), com ajuda de Atenas.
+3. Maratona (490 a.C.) encerrou a 1ª invasão. Plateia (479 a.C.) expulsou os persas de vez.
+4. Uma aliança de cidades gregas liderada por Atenas contra os persas. Atenas passou a mandar nos aliados e a usar o dinheiro da liga.
+5. Esparta venceu. As cidades ficaram fracas e foram conquistadas pela Macedônia de Filipe II (Queroneia, 338 a.C.).
+6. Racionalismo (proporção e simetria), valorização do belo e do corpo humano, cenas mitológicas, busca da perfeição.

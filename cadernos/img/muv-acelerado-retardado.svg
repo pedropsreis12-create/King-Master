@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" font-family="Arial, sans-serif">
+<rect width="720" height="300" fill="#fff"/>
+<defs>
+<marker id="g" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+<marker id="r" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+</defs>
+<line x1="360" y1="20" x2="360" y2="280" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="8 6"/>
+<g text-anchor="middle" font-weight="bold" font-size="18" fill="#1e293b">
+<text x="180" y="36">Movimento ACELERADO</text>
+<text x="540" y="36">Movimento RETARDADO</text>
+</g>
+<!-- acelerado -->
+<line x1="90" y1="85" x2="270" y2="85" stroke="#16a34a" stroke-width="4" marker-end="url(#g)"/>
+<text x="285" y="91" font-size="18" font-weight="bold" fill="#16a34a">v</text>
+<line x1="150" y1="120" x2="250" y2="120" stroke="#dc2626" stroke-width="4" marker-end="url(#r)"/>
+<text x="265" y="126" font-size="18" font-weight="bold" fill="#dc2626">a</text>
+<rect x="120" y="140" width="110" height="40" rx="14" fill="#86efac" stroke="#166534" stroke-width="2"/>
+<circle cx="145" cy="185" r="11" fill="#fff" stroke="#166534" stroke-width="2"/>
+<circle cx="205" cy="185" r="11" fill="#fff" stroke="#166534" stroke-width="2"/>
+<line x1="40" y1="197" x2="330" y2="197" stroke="#1e293b" stroke-width="3"/>
+<!-- retardado -->
+<line x1="450" y1="85" x2="630" y2="85" stroke="#16a34a" stroke-width="4" marker-end="url(#g)"/>
+<text x="645" y="91" font-size="18" font-weight="bold" fill="#16a34a">v</text>
+<line x1="590" y1="120" x2="490" y2="120" stroke="#dc2626" stroke-width="4" marker-end="url(#r)"/>
+<text x="470" y="126" font-size="18" font-weight="bold" fill="#dc2626">a</text>
+<rect x="480" y="140" width="110" height="40" rx="14" fill="#86efac" stroke="#166534" stroke-width="2"/>
+<circle cx="505" cy="185" r="11" fill="#fff" stroke="#166534" stroke-width="2"/>
+<circle cx="565" cy="185" r="11" fill="#fff" stroke="#166534" stroke-width="2"/>
+<line x1="400" y1="197" x2="690" y2="197" stroke="#1e293b" stroke-width="3"/>
+<g text-anchor="middle" font-size="15" fill="#1e293b">
+<text x="180" y="235"><tspan fill="#16a34a" font-weight="bold">v</tspan> e <tspan fill="#dc2626" font-weight="bold">a</tspan> no MESMO sentido</text>
+<text x="180" y="258">a velocidade aumenta</text>
+<text x="540" y="235"><tspan fill="#16a34a" font-weight="bold">v</tspan> e <tspan fill="#dc2626" font-weight="bold">a</tspan> em sentidos CONTRÁRIOS</text>
+<text x="540" y="258">a velocidade diminui (freada)</text>
+</g>
+</svg>

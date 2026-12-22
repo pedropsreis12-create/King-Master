@@ -125,11 +125,11 @@
                 <button type="button" class="fx-check" data-fx="toggle" aria-pressed="${done}" aria-label="${done ? 'Desmarcar' : 'Concluir'}">${B.ph('check')}</button></li>`;
         }
         const subject = subjectOf(item.subjectId), pct = Math.min(100, info.feito / item.duration * 100);
-        const text = info.estado === 'feito' ? 'Feito' : info.estado === 'faltou' ? `${hm(info.falta)} não feito, volta como sugestão` : info.feito ? `Faltam ${hm(info.falta)}` : '';
+        const text = info.estado === 'feito' ? 'Feito' : info.estado === 'faltou' ? `${hm(info.falta)} não feito` : info.feito ? `Faltam ${hm(info.falta)}` : '';
         return `<li class="fx-card${info.estado === 'feito' ? ' ok' : ''}${info.estado === 'faltou' ? ' late' : ''}" data-id="${esc(item.id)}" data-day="${day}" ${color(subject)} tabindex="0" role="button" aria-label="${esc(`${subject?.subject || 'Matéria'}, ${hm(item.duration)}${text ? `, ${text}` : ''}${item.conteudos?.length ? `, ${item.conteudos.map(c => topicName(subject, c.topicId)).join(', ')}` : ''}`)}">
             <span class="fx-ico">${subject ? B.icon(subject.subject, 34) : B.picture('books', 34)}</span>
-            <span class="fx-txt"><b>${esc(subject?.subject || 'Matéria apagada')}</b><small>${hm(item.duration)}${text ? ` · ${text}` : ''}${item.vemDe ? ` · veio de ${esc(DAY_SHORT[C.dayOf(item.vemDe) - 1].toLowerCase())}` : ''}</small>${anexoHtml(item)}<span class="qg-bar"><i style="width:${pct}%"></i></span></span>
-            ${info.estado === 'faltou' && !past() ? `<button type="button" class="qs-link fx-carry" data-fx="carry" data-min="${info.falta}">Passar para outro dia</button>` : ''}</li>`;
+            <span class="fx-txt"><b>${esc(subject?.subject || 'Matéria apagada')}</b><small>${hm(item.duration)}${text ? ` · ${text}` : ''}</small>${anexoHtml(item)}<span class="qg-bar"><i style="width:${pct}%"></i></span></span>
+</li>`;
     }
     function dayHtml(w, d, p) {
         const date = C.dateOf(state.week, d), list = w.days[d], study = list.filter(x => !F.isAtividade(x)).reduce((n, x) => n + x.duration, 0);
@@ -140,12 +140,12 @@
             ${past() ? '' : `<button type="button" class="fx-add" data-cr="new" data-day="${d}">${B.ph('plus')} Adicionar</button>`}</section>`;
     }
     function flexSideHtml(p) {
-        const metas = F.metasDaSemana(S(), state.week), repo = S().flex.reposicao?.[state.week] || {}, subjects = (appData.cycleItems || []).filter(s => metas[s.id] || p.semana[s.id]);
+        const metas = F.metasDaSemana(S(), state.week), subjects = (appData.cycleItems || []).filter(s => metas[s.id] || p.semana[s.id]);
         const goal = Object.values(metas).reduce((a, b) => a + b, 0), done = Object.values(p.semana).reduce((a, b) => a + b, 0);
         return `<aside class="cr-side"><header><h2>Metas da semana</h2><p class="qg-muted">${hm(done)} de ${hm(goal)}</p></header>
             <div class="cr-metas cards">${subjects.map(s => {
                 const g = metas[s.id] || 0, f = Math.round(p.semana[s.id] || 0), pct = g ? Math.min(100, f / g * 100) : 100;
-                const selos = `${repo[s.id] ? `<em>+${hm(repo[s.id])} reposição</em>` : ''}${g && f > g ? '<em>acima da meta</em>' : ''}`;
+                const selos = `${g && f > g ? '<em>acima da meta</em>' : ''}`;
                 return `<button type="button" class="cr-meta${g && f >= g ? ' full' : ''}" data-cr="metas" ${color(s)}><span class="cr-mtop">${B.icon(s.subject, 26)}<b class="qg-sp">${esc(s.subject)}</b></span><span class="cr-mbot"><small>${hm(f)} de ${g ? hm(g) : '—'}</small><span class="qg-bar"><i style="width:${pct}%"></i></span></span>${selos ? `<span class="cr-selos">${selos}</span>` : ''}</button>`;
             }).join('') || '<p class="qg-muted">Nenhuma meta ainda.</p>'}</div>
             <button type="button" class="qg-btn light" data-cr="metas">${B.ph('target')} Editar metas</button></aside>`;
@@ -176,10 +176,10 @@
         mostrarDesfazer(`${typeof message === 'function' ? message(r) : message}${extra}`, () => { appData.studySchedule = JSON.parse(before); saveAppData(); render(); refreshOthers(); });
     }
     const refreshOthers = () => { window.KingHoje?.render?.(); };
-    /* Limpar dia: tira todos os blocos de estudo do dia; o tempo volta para o saldo da semana. Com confirmação e Desfazer. */
+    /* Limpar dia: tira todos os blocos de estudo do dia, sem passar para outros dias. Com confirmação e Desfazer. */
     function clearDay(day) {
         const date = C.dateOf(state.week, day);
-        const node = UI.modal('crClear', `Limpar ${DAY_SHORT[day - 1].toLowerCase()}?`, '<p>Todos os blocos de estudo desse dia saem. O tempo deles volta para a meta da semana e vai para os outros dias. Nada do que você já estudou é apagado.</p>', '<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn" data-clear-ok>Limpar dia</button>');
+        const node = UI.modal('crClear', `Limpar ${DAY_SHORT[day - 1].toLowerCase()}?`, '<p>Todos os blocos de estudo desse dia saem e não vão para os outros dias. Nada do que você já estudou é apagado.</p>', '<button type="button" class="qg-btn light" data-close>Cancelar</button><button type="button" class="qg-btn" data-clear-ok>Limpar dia</button>');
         node.querySelector('[data-clear-ok]').addEventListener('click', () => {
             const before = JSON.stringify({ sched: appData.studySchedule, plans: appData.dayPlans || [] });
             const r = F.limparDia(S(), { weekKey: state.week, day, today: today(), studied: studiedWeek(), ctx: ctx() });
@@ -187,7 +187,7 @@
             if (!r.ok) return showToast(r.message, true);
             appData.dayPlans = (appData.dayPlans || []).filter(plan => plan.id !== date);
             saveAppData(); render(); refreshOthers();
-            mostrarDesfazer(`Dia limpo: ${hm(r.minutos)} voltaram para a semana.`, () => { const old = JSON.parse(before); appData.studySchedule = old.sched; appData.dayPlans = old.plans; saveAppData(); render(); refreshOthers(); });
+            mostrarDesfazer(`Dia limpo: ${hm(r.minutos)} de blocos removidos.`, () => { const old = JSON.parse(before); appData.studySchedule = old.sched; appData.dayPlans = old.plans; saveAppData(); render(); refreshOthers(); });
         });
     }
 
@@ -286,7 +286,7 @@
         requestAnimationFrame(() => root.querySelectorAll(`[data-id="${CSS.escape(String(id))}"] .atv-ico, [data-id="${CSS.escape(String(id))}"] .fx-check`).forEach(el => { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }));
     }
 
-    /* ---------- modo Flexível: editar bloco, metas, distribuir, passar o que faltou ---------- */
+    /* ---------- modo Flexível: editar bloco, metas e distribuir ---------- */
     function openFlexEdit(id, day = state.day) {
         if (past()) return showToast('Semana passada: só para consulta.');
         const w = flexWeek(), found = id ? [1, 2, 3, 4, 5, 6, 7].map(d => ({ d, item: w.days[d].find(x => String(x.id) === String(id)) })).find(x => x.item) : null;
@@ -415,9 +415,6 @@
             const left = Object.entries(r.sobra || {}).filter(([, m]) => m > 0);
             return left.length ? `Semana distribuída. Não coube: ${left.map(([id, m]) => `${subjectOf(id)?.subject || 'matéria'} ${hm(m)}`).join(', ')} (limite de 5 h por dia e 3 h no sábado).` : 'Semana distribuída (até 5 h por dia, 3 h no sábado).';
         });
-    }
-    function carryOver(id, falta) {
-        commit(() => F.carry(S(), { weekKey: state.week, id, falta, today: today(), ctx: ctx() }), r => r.weekKey === state.week ? `${hm(falta)}${r.item?.conteudos?.length ? ` e ${plural(r.item.conteudos.reduce((n, c) => n + c.assuntos.length, 0))}` : ''} passaram para ${C.DAYS[r.day - 1].toLowerCase()}.` : `${hm(falta)} passaram para a próxima segunda.`);
     }
     function toggleAtv(id) {
         const item = [1, 2, 3, 4, 5, 6, 7].flatMap(d => flexWeek().days[d]).find(x => String(x.id) === String(id));
@@ -567,7 +564,7 @@
     }
     root.addEventListener('click', event => {
         const fx = event.target.closest('[data-fx]');
-        if (fx) { const id = fx.closest('[data-id]')?.dataset.id; if (fx.dataset.fx === 'toggle') toggleAtv(id); if (fx.dataset.fx === 'carry') carryOver(id, Number(fx.dataset.min)); return; }
+        if (fx) { const id = fx.closest('[data-id]')?.dataset.id; if (fx.dataset.fx === 'toggle') toggleAtv(id); return; }
         const button = event.target.closest('[data-cr]'); if (!button) return;
         const action = button.dataset.cr;
         if (action === 'prev' || action === 'next') { state.week = C.addDays(state.week, action === 'prev' ? -7 : 7); render(); }

@@ -273,7 +273,7 @@
 .cr-mrow b { font-size: .88rem; }
 .cr-mrow small { color: var(--text-muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
 .cr-meta .qg-bar { display: block; }
-/* Metas do Flexível: nome em cima; tempo e barra embaixo; reposição em selo. */
+/* Metas do Flexível: nome em cima; tempo e barra embaixo; selo acima da meta. */
 .cr-metas.cards .cr-meta { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; padding: 12px; background: var(--bg-body); }
 .cr-metas.cards .cr-meta:hover { background: color-mix(in srgb, var(--c) 10%, var(--bg-body)); }
 .cr-mtop, .cr-mbot { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -369,7 +369,6 @@
 .fx-check { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 2px solid color-mix(in srgb, var(--c) 60%, var(--border-color)); border-radius: 50%; background: var(--card-bg); color: transparent; cursor: pointer; }
 .fx-check[aria-pressed="true"] { border-color: var(--c); background: var(--c); color: #fff; }
 .fx-check:focus-visible { outline: 3px solid var(--accent-color); outline-offset: 2px; }
-.fx-carry { grid-column: 1 / -1; justify-self: start; min-height: 32px; font-size: .8rem; }
 .fx-extra { display: flex; align-items: flex-start; gap: 6px; padding: 4px 6px; color: var(--text-muted); font-size: .76rem; }
 .fx-add { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border: 1px dashed var(--border-color); border-radius: 12px; background: none; color: var(--text-muted); font: inherit; font-size: .84rem; cursor: pointer; }
 .fx-add:hover { color: var(--text-main); border-color: var(--text-muted); }

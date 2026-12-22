@@ -1,20 +1,16 @@
-/* Tela Hoje: plano do dia (cronograma × checklist), pendências, resumo, semana e insight. Sem tela. */
+/* Tela Hoje: plano do dia (cronograma × checklist), resumo, semana e insight. Sem tela. */
 (function (root, factory) { const api = factory(); if (typeof module !== 'undefined' && module.exports) module.exports = api; root.KingHojeCore = api; })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
     const key = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').trim();
     const MAX_ITEMS = 8;
     /* blocks: blocos do cronograma do dia; isDone(topic): conteúdo já concluído.
        Sem cronograma na semana (generic): as matérias giram pelo dia da semana e as estudadas ontem (avoid) ficam para depois. */
-    function build({ date, blocks = [], subjects = [], carried = [], generic = true, isDone, avoid = [] }) {
+    function build({ date, blocks = [], subjects = [], generic = true, isDone, avoid = [] }) {
         const items = [], used = new Set();
         const add = (subject, topic, extra) => {
             if (!subject || items.length >= MAX_ITEMS) return;
             items.push({ id: `${date}-${items.length}-${subject.id}-${topic?.id || 'livre'}`, subjectId: subject.id, topicId: topic?.id || '', nome: topic?.nome || subject.subject, tipo: 'teoria', min: 50, estado: 'pendente', ...extra });
             if (topic) used.add(String(topic.id));
         };
-        for (const item of carried.slice(0, 3)) {
-            const subject = subjects.find(s => String(s.id) === String(item.subjectId)), topic = subject?.topicos?.find(t => String(t.id) === String(item.topicId));
-            if (subject && (!item.topicId || (topic && !used.has(String(topic.id))))) add(subject, topic, { nome: item.nome, tipo: item.tipo || 'teoria', min: item.min || 50, vemDe: item.vemDe || item.date || '' });
-        }
         const next = subject => (subject.topicos || []).find(t => !isDone(t) && !used.has(String(t.id)));
         for (const block of [...blocks].sort((a, b) => String(a.start).localeCompare(String(b.start)))) {
             const subject = subjects.find(s => String(s.id) === String(block.subjectId));

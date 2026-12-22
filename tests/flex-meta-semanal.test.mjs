@@ -1,4 +1,4 @@
-// Modo flexível: a meta semanal manda, não o dia. Trocar, Limpar dia, reposição (até 30%) e análises.
+// Modo flexível: a meta semanal manda, não o dia. Trocar, Limpar dia e análises. Sem reposição: o que não foi estudado não é empurrado.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,28 +29,39 @@ test('trocar bloco: o tempo conta na matéria que eu realmente estudei', () => {
     assert.match(hoje, /O tempo conta na meta da matéria que você realmente estudar\./);
     assert.match(hoje, /changes: \{ subjectId: s\.id, conteudos: \[\] \}/, 'o bloco do cronograma também troca');
 });
-test('o que não fiz não vira pendência: volta como sugestão em outro dia enquanto a meta não for batida', () => {
-    assert.match(hoje, /function carriedInto\(date\) \{\n        if \(flexOn\(\)\) return \[\];/);
-    const sch = novo({ 1: 300 }), w = F.week(sch, SEG, QUA);
-    // Simula: segunda tinha 120 min de Matemática e foi tudo; depois apaga os de hoje em diante (não fez nada até aqui).
-    for (const d of [3, 4, 5, 6, 7]) w.days[d] = [];
-    const r = F.ressugerir(sch, { weekKey: SEG, today: QUA, studied: {} });
-    assert.equal(r.added.reduce((n, x) => n + x.duration, 0), 300, 'a meta inteira volta para os dias que vêm');
-    assert.ok(r.added.every(x => x.volta));
-    assert.ok([1, 2].every(d => !w.days[d].some(x => x.volta)), 'nunca em dia que já passou');
-    // Meta batida: nada volta.
-    const sch2 = novo({ 1: 120 }), w2 = F.week(sch2, SEG, QUA);
-    for (const d of [3, 4, 5, 6, 7]) w2.days[d] = [];
-    assert.equal(F.ressugerir(sch2, { weekKey: SEG, today: QUA, studied: { 1: { 1: 130 } } }).added.length, 0);
+test('o que não fiz não volta: nada é empurrado para outro dia nem para a próxima semana', () => {
+    assert.doesNotMatch(hoje, /carriedInto|ressugerir|fecharPendentes|reposicaoHtml/);
+    assert.equal(F.ressugerir, undefined);
+    assert.equal(F.carry, undefined);
+    assert.equal(F.fecharSemana, undefined);
+    assert.equal(F.fecharPendentes, undefined);
+    assert.equal(F.REPOSICAO_MAX, undefined);
+    // Estado antigo de reposição é apagado e não sobe a meta da semana.
+    const sch = novo({ 1: 300, 2: 120 });
+    sch.flex.reposicao = { [C.addDays(SEG, 7)]: { 1: 90 } };
+    sch.flex.avisoReposicao = SEG;
+    sch.flex.fechadas = { [SEG]: { materias: {} } };
+    assert.deepEqual(F.metasDaSemana(sch, C.addDays(SEG, 7)), { 1: 300, 2: 120 });
+    assert.equal(sch.flex.reposicao, undefined);
+    assert.equal(sch.flex.avisoReposicao, undefined);
+    assert.equal(sch.flex.fechadas, undefined);
+    // Blocos já empurrados para uma semana futura saem; os normais ficam.
+    const futura = '2099-01-05';
+    sch.flex.weeks[futura] = { key: futura, days: { 1: [{ id: 'a', kind: 'materia', subjectId: 1, duration: 60, volta: true }, { id: 'b', kind: 'materia', subjectId: 1, duration: 60, vemDe: SEG }, { id: 'c', kind: 'materia', subjectId: 1, duration: 60 }], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] } };
+    F.ensure(sch);
+    assert.deepEqual(sch.flex.weeks[futura].days[1].map(x => x.id), ['c']);
+    assert.doesNotMatch(crono, /reposição|Passar para outro dia|volta como sugestão/);
+    assert.doesNotMatch(dp, /reposi|repõe|perdoado/);
 });
-test('limpar dia devolve o tempo para a semana (vai para os outros dias) e o dia limpo não recebe nada', () => {
+test('limpar dia tira os blocos sem passar o tempo para os outros dias', () => {
     const sch = novo(), w = F.week(sch, SEG, QUA), antes = daMateria(w, 1) + daMateria(w, 2);
     const dia = Number(Object.entries(estudo(w)).find(([d, min]) => Number(d) >= 3 && min > 0)[0]);
     const r = F.limparDia(sch, { weekKey: SEG, day: dia, today: QUA });
     assert.equal(r.ok, true);
     assert.ok(r.minutos > 0);
     assert.equal(estudo(w)[dia], 0);
-    assert.equal(daMateria(w, 1) + daMateria(w, 2), antes, 'o total da semana continua o mesmo');
+    assert.equal(daMateria(w, 1) + daMateria(w, 2), antes - r.minutos, 'o tempo limpo não vai para outros dias');
+    assert.deepEqual(r.espalhados, []);
     assert.deepEqual(w.limpos, [dia]);
     F.rebuild(sch, { weekKey: SEG, today: QUA });
     assert.equal(estudo(w)[dia], 0, 'Distribuir de novo também respeita o dia limpo');
@@ -61,36 +72,12 @@ test('limpar dia devolve o tempo para a semana (vai para os outros dias) e o dia
     assert.match(crono, /UI\.modal\('crClear'/);
     assert.match(crono, /mostrarDesfazer\(`Dia limpo:/);
 });
-test('reposição: sobe pela falta até no máximo 30% da meta normal; o resto é perdoado; acima da meta não dá crédito', () => {
+test('análise da semana: meta normal, sem reposição nem perdão', () => {
     const sch = novo({ 1: 300, 2: 120, 3: 60 });
-    F.week(sch, SEG, SEG);
-    const f = F.fecharSemana(sch, { weekKey: SEG, studied: { 1: { 1: 100 }, 2: { 2: 200 }, 3: { 3: 40 } } });
-    assert.deepEqual(f.materias['1'], { meta: 300, feito: 100, falta: 200, reposicao: 90, perdoado: 110, acima: 0, bateu: false });
-    assert.equal(f.materias['3'].reposicao, 15, 'faltou 20, mas o teto é 30% de 60 = 18 → 15 (passo de 15 min)');
-    assert.deepEqual(f.materias['2'], { meta: 120, feito: 200, falta: 0, reposicao: 0, perdoado: 0, acima: 80, bateu: true });
-    const prox = C.addDays(SEG, 7);
-    assert.deepEqual(F.metasDaSemana(sch, prox), { 1: 390, 2: 120, 3: 75 }, 'Física acima da meta não reduz a próxima');
-    assert.equal(F.REPOSICAO_MAX, 0.3);
-    // Reposição não acumula sem fim: o teto é sempre sobre a meta NORMAL.
-    F.week(sch, prox, prox);
-    const g = F.fecharSemana(sch, { weekKey: prox, studied: {} });
-    assert.equal(g.materias['1'].meta, 390);
-    assert.equal(g.materias['1'].reposicao, 90);
-    assert.equal(g.materias['1'].perdoado, 300);
-});
-test('fechamento da semana: só quando a semana anterior foi montada no Flexível; uma vez só; põe a reposição nos dias que vêm', () => {
-    const sch = novo({ 1: 300 }), proxima = C.addDays(SEG, 7);
-    assert.equal(F.fecharPendentes(sch, { today: proxima, studiedOf: () => ({}) }), null, 'sem semana anterior montada, não cobra nada');
-    F.week(sch, SEG, SEG);
-    F.week(sch, proxima, proxima);
-    const antes = daMateria(sch.flex.weeks[proxima], 1);
-    const r = F.fecharPendentes(sch, { today: proxima, studiedOf: key => key === SEG ? { 1: { 1: 60 } } : {} });
-    assert.equal(r.weekKey, SEG);
-    assert.equal(r.materias['1'].reposicao, 90);
-    assert.equal(daMateria(sch.flex.weeks[proxima], 1), antes + 90, 'a reposição já aparece nos blocos');
-    assert.equal(F.fecharPendentes(sch, { today: proxima, studiedOf: () => ({}) }), null, 'não fecha duas vezes');
-    assert.match(hoje, /faltaram \$\{hm\(m\.falta \* 60\)\}/);
-    assert.match(hoje, /KingAutoBackup\?\.snapshot\?\.\('antes-de-fechar-semana'\)/, 'cópia antes de mexer');
+    const a = F.analiseSemana(sch, SEG, { 1: { 1: 100 }, 2: { 2: 200 }, 3: { 3: 40 } });
+    assert.deepEqual(a.linhas.find(l => l.id === '1'), { id: '1', meta: 300, feito: 100, falta: 200, acima: 0, bateu: false });
+    assert.deepEqual(a.linhas.find(l => l.id === '2'), { id: '2', meta: 120, feito: 200, falta: 0, acima: 80, bateu: true });
+    assert.deepEqual(F.metasDaSemana(sch, C.addDays(SEG, 7)), { 1: 300, 2: 120, 3: 60 }, 'a falta não entra na próxima semana');
 });
 test('análise mensal: semanas lado a lado, % de semanas com meta batida, horas, assuntos e resumo de 3 linhas', () => {
     const sch = novo({ 1: 120, 2: 60 }), semanas = ['2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21'];

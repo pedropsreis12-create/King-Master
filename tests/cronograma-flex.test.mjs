@@ -81,7 +81,7 @@ test('semana flexível nova: distribui as metas de hoje em diante e mantém as a
     assert.equal(F.rebuild(s, { weekKey: '2026-11-23', today: HOJE }).ok, false, 'semana passada não muda');
 });
 
-test('o cronômetro desconta do bloco e da meta; o que faltou passa para outro dia com um toque', () => {
+test('o cronômetro desconta do bloco e da meta; o que faltou fica no dia', () => {
     const s = F.ensure(novo());
     s.flex.metas = { 1: 300, 2: 150 };
     const w = s.flex.weeks[SEG] = { key: SEG, days: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] } };
@@ -102,12 +102,7 @@ test('o cronômetro desconta do bloco e da meta; o que faltou passa para outro d
     assert.deepEqual(p.itens[c.id], { feito: 30, falta: 120, estado: 'parcial' });
     assert.deepEqual(p.extras[3], { 2: 20 }, 'estudou 20 min a mais de Física');
     assert.deepEqual(p.metas[1], { meta: 300, feito: 140 }, 'Matemática 2h20 de 5h esta semana');
-    const r = F.carry(s, { weekKey: SEG, id: a.id, falta: 40, today: HOJE });
-    assert.equal(r.ok, true);
-    assert.equal(r.day, 5, 'vai para hoje (o primeiro dia de hoje em diante com espaço)');
-    assert.equal(w.days[3].find(x => x.id === a.id).duration, 110, 'o bloco fica com o que foi feito');
-    assert.equal(w.days[5].at(-1).duration, 40);
-    assert.equal(w.days[5].at(-1).vemDe, '2026-12-02');
+    assert.equal(F.carry, undefined, 'sem opção de passar o que faltou para outro dia');
     const total = Object.values(w.days).flat().filter(x => String(x.subjectId) === '1').reduce((n, x) => n + x.duration, 0);
     assert.equal(total, 300, 'o tempo de Matemática na semana continua o mesmo');
 });
@@ -175,15 +170,14 @@ test('tela: botão de modo no topo, micro-animação só com transform/opacity e
     const js = ler('cronograma.js'), css = ler('cronograma.css');
     assert.match(js, /data-cr="mode"/);
     assert.match(js, /Distribuir pela semana/);
-    // Cada meta em um card: nome em cima, tempo e barra embaixo, reposição em selo à parte.
+    // Cada meta em um card: nome em cima, tempo e barra embaixo, sem selo de reposição.
     assert.match(js, /class="cr-mtop">[^\n]*<b class="qg-sp">[^\n]*class="cr-mbot"><small>\$\{hm\(f\)\} de [^<]*<\/small><span class="qg-bar">/);
-    assert.match(js, /<em>\+\$\{hm\(repo\[s\.id\]\)\} reposição<\/em>/);
-    assert.doesNotMatch(js, /inclui \$\{hm\(repo/);
+    assert.doesNotMatch(js, /reposição/);
     const folha = fs.readFileSync(new URL('../cronograma.css', import.meta.url), 'utf8');
     assert.doesNotMatch(folha, /\.cr-mrow small \{[^}]*nowrap/);
     assert.match(folha, /\.cr-meta \{[^}]*overflow: hidden/);
     assert.match(folha, /\.cr-meta \.qg-bar \{ display: block; \}/);
-    assert.match(js, /Passar para outro dia/);
+    assert.doesNotMatch(js, /Passar para outro dia/);
     const anim = css.match(/@keyframes atv-pop \{[^\n]+/)[0];
     assert.doesNotMatch(anim.replace(/transform|opacity|scale|rotate|\d|%|[{}():;.,\s-]|deg|keyframes|atv|pop|@/g, ''), /./, 'só transform');
     assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.pop[^}]+animation: atv-fade/);

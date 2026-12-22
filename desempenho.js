@@ -43,7 +43,7 @@
     const nameOfId = id => appData.cycleItems.find(x => String(x.id) === String(id))?.subject || 'Matéria apagada';
     const mins = m => hm(Math.round(m) * 60);
     function metaRows(a) {
-        return `<div class="dp-rows dp-metas">${a.linhas.filter(l => l.meta).map(l => { const name = nameOfId(l.id), pct = l.meta ? Math.min(100, l.feito / l.meta * 100) : 100; return `<div class="dp-row${l.bateu ? ' ok' : ''}" data-tip="${esc(name)}|${mins(l.feito)} de ${l.meta ? mins(l.meta) : 'sem meta'}${l.reposicao ? `, com ${mins(l.reposicao)} de reposição` : ''}" ${color(name)}>${B.icon(name, 26)}<span class="dp-name">${esc(name)}</span><div class="dp-track"><i style="width:${pct}%"></i></div><b>${mins(l.feito)} / ${l.meta ? mins(l.meta) : '–'}</b><small class="dp-meta-tag">${l.bateu ? (l.acima ? `acima da meta (+${mins(l.acima)})` : 'meta batida') : l.meta ? `faltam ${mins(l.falta)}` : 'sem meta'}${l.repoeProxima ? ` · repõe ${mins(l.repoeProxima)}` : ''}${l.perdoado ? ` · ${mins(l.perdoado)} perdoado` : ''}</small></div>`; }).join('')}</div>`;
+        return `<div class="dp-rows dp-metas">${a.linhas.filter(l => l.meta).map(l => { const name = nameOfId(l.id), pct = l.meta ? Math.min(100, l.feito / l.meta * 100) : 100; return `<div class="dp-row${l.bateu ? ' ok' : ''}" data-tip="${esc(name)}|${mins(l.feito)} de ${l.meta ? mins(l.meta) : 'sem meta'}" ${color(name)}>${B.icon(name, 26)}<span class="dp-name">${esc(name)}</span><div class="dp-track"><i style="width:${pct}%"></i></div><b>${mins(l.feito)} / ${l.meta ? mins(l.meta) : '–'}</b><small class="dp-meta-tag">${l.bateu ? (l.acima ? `acima da meta (+${mins(l.acima)})` : 'meta batida') : l.meta ? `faltam ${mins(l.falta)}` : 'sem meta'}</small></div>`; }).join('')}</div>`;
     }
     /* Folha de distrações e modo foco: blocos com mais pensamentos anotados e o tempo fora do site, à parte. */
     function distracoesHtml(r) {
@@ -57,10 +57,10 @@
     function metasHtml(today) {
         if (!flexReady() || state.period === 'tudo') return '';
         if (state.period === 'semana') {
-            const key = CC().monday(today), a = F().analiseSemana(appData.studySchedule, key, studiedOf(key)), pend = Object.entries(appData.studySchedule.flex.reposicao?.[key] || {});
+            const key = CC().monday(today), a = F().analiseSemana(appData.studySchedule, key, studiedOf(key));
             if (!a.linhas.length) return '';
             return `<section class="dp-q"><p class="qg-kick">Bati as metas da semana?</p><h2>${a.linhas.filter(l => l.bateu).length} de ${a.linhas.filter(l => l.meta).length} matérias com a meta batida (${mins(a.feitoMetas)} de ${mins(a.meta)}).</h2>${metaRows(a)}
-                <div class="dp-facts">${a.mais ? `<span>Mais estudada: <b>${esc(nameOfId(a.mais.id))}</b></span>` : ''}${a.menos && a.menos.id !== a.mais?.id ? `<span>Menos estudada: <b>${esc(nameOfId(a.menos.id))}</b></span>` : ''}${a.linhas.some(l => !l.meta) ? `<span>Sem meta: ${a.linhas.filter(l => !l.meta).map(l => `<b>${esc(nameOfId(l.id))}</b> ${mins(l.feito)}`).join(", ")}</span>` : ""}${pend.length ? `<span>Reposição desta semana: ${pend.map(([id, m]) => `<b>${esc(nameOfId(id))}</b> ${mins(m)}`).join(', ')}</span>` : ''}</div></section>`;
+                <div class="dp-facts">${a.mais ? `<span>Mais estudada: <b>${esc(nameOfId(a.mais.id))}</b></span>` : ''}${a.menos && a.menos.id !== a.mais?.id ? `<span>Menos estudada: <b>${esc(nameOfId(a.menos.id))}</b></span>` : ''}${a.linhas.some(l => !l.meta) ? `<span>Sem meta: ${a.linhas.filter(l => !l.meta).map(l => `<b>${esc(nameOfId(l.id))}</b> ${mins(l.feito)}`).join(", ")}</span>` : ""}</div></section>`;
         }
         const assuntos = appData.cycleItems.reduce((n, s) => n + (s.topicos || []).reduce((k, t) => k + window.KingChecklistCore.items(t).filter(i => i.feito && i.feitoEm && dataLocalISO(new Date(i.feitoEm)).slice(0, 7) === today.slice(0, 7)).length, 0), 0);
         const m = F().analiseMes(appData.studySchedule, { mes: today.slice(0, 7), studiedOf, assuntos, nomes: Object.fromEntries(appData.cycleItems.map(s => [s.id, s.subject])), today });

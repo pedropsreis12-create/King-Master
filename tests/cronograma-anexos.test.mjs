@@ -52,18 +52,12 @@ test('sugestão do próximo: primeiro assunto não feito, pulando o que já est�
     assert.equal(F.proximo(s, { weekKey: SEG, id: a.id, today: HOJE, ctx }).itemId, 'q1.2');
 });
 
-test('sobra para outro dia leva só os assuntos que faltam', () => {
+test('sem reposição: o bloco que faltou fica onde está, com os assuntos dele', () => {
     const subjects = materias(), ctx = ctxDe(subjects), s = novo(), b = bloco(s, 1, 3, 90);
     F.anexar(s, { weekKey: SEG, id: b.id, today: HOJE, conteudos: [{ topicId: 'q1', assuntos: ['q1.2', 'q1.3'] }, { topicId: 'q2', assuntos: ['q2.1'] }], material: { tipo: 'aula', titulo: 'Aula 3', url: 'https://v.com/3' } });
-    subjects[0].topicos[0].itens[1].feito = true; // Estados Físicos foi estudado
-    const r = F.carry(s, { weekKey: SEG, id: b.id, falta: 45, today: HOJE, ctx });
-    assert.equal(r.ok, true);
-    assert.deepEqual(r.item.conteudos, [{ topicId: 'q1', assuntos: ['q1.3'] }, { topicId: 'q2', assuntos: ['q2.1'] }]);
-    assert.equal(r.item.material.titulo, 'Aula 3', 'o material vai junto');
-    assert.deepEqual(achar(s, b.id).conteudos, [{ topicId: 'q1', assuntos: ['q1.2'] }], 'o bloco de origem fica com o que foi feito');
-    // Bloco sem anexo continua igual a antes.
-    const c = bloco(s, 2, 2, 60), r2 = F.carry(s, { weekKey: SEG, id: c.id, falta: 30, today: HOJE, ctx });
-    assert.equal(r2.item.conteudos, undefined);
+    assert.equal(F.carry, undefined);
+    assert.deepEqual(achar(s, b.id).conteudos, [{ topicId: 'q1', assuntos: ['q1.2', 'q1.3'] }, { topicId: 'q2', assuntos: ['q2.1'] }]);
+    assert.equal(achar(s, b.id).material.titulo, 'Aula 3');
 });
 
 test('distribuir pela semana não apaga anexos manuais e sugere os próximos sem repetir', () => {
@@ -163,7 +157,7 @@ test('telas: tocar no bloco abre Anexar conteúdo; Hoje e cronômetro usam os as
     assert.match(cr, /Preencher a semana com o checklist/);
     assert.match(cr, /openBlock\(d\.id\)/, 'tocar no bloco abre a tela de anexar');
     assert.match(cr, /F\.rebuild\(S\(\), \{[^}]*ctx: ctx\(\)/, 'Distribuir sugere pelo checklist');
-    assert.match(cr, /F\.carry\(S\(\), \{[^}]*ctx: ctx\(\)/, 'a sobra leva os assuntos');
+    assert.doesNotMatch(cr, /F\.carry/, 'sem passar a sobra para outro dia');
     assert.match(cr, /Abrir material/); assert.match(cr, /Abrir caderno/);
     assert.match(es, /Deste bloco/);
     assert.match(hj, /withAnexos/); assert.match(hj, /Abrir material/);

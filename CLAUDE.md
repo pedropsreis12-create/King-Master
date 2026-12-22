@@ -39,6 +39,9 @@ Quando o Pedro mandar uma aula, um resumo, um texto ou uma foto para virar cader
    node scripts/cadernos.mjs indice
    node --test tests/cadernos-arquivos.test.mjs
    ```
+   **Crie também os flashcards** do que entrou no caderno, em `cadernos/flashcards.json`
+   (lista do id do assunto, `["frente", "verso"]`; afirmação de V ou F começa o verso com "Verdadeiro — " ou "Falso — ").
+   Só acrescente no fim da lista: a posição é o id do cartão. O Pedro adiciona à conta dele com um clique, em Flashcards ou no caderno.
 8. **Publique.** Se a mudança foi **só dentro de `cadernos/`** e o teste passou, pode ir direto para a `main`.
    Qualquer mudança em código fica num ramo (branch) separado, passa por todos os testes (`node --test tests/*.test.mjs`) e então é publicada.
 9. **Termine com uma linha** dizendo onde o conteúdo foi salvo, por exemplo:

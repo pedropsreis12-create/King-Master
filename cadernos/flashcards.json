@@ -1,0 +1,188 @@
+{
+  "v": 1,
+  "cartoes": {
+    "bio-02.1": [
+      ["Por que a molécula de água é polar?","Porque o oxigênio puxa mais os elétrons e a molécula é dobrada, em \"V\". Sobra um lado negativo e outro positivo."],
+      ["Qual a diferença entre a ligação covalente e a ligação de hidrogênio na água?","A covalente une os átomos dentro da molécula. A de hidrogênio atrai uma molécula de água pela outra e é mais fraca."],
+      ["Qual a diferença entre coesão e adesão?","Coesão: água com água. Adesão: água com outra superfície polar, como vidro ou celulose."],
+      ["O que é capilaridade e onde ela aparece nas plantas?","É a água subir por tubos bem finos, por coesão + adesão. Ajuda a água a ir da raiz até as folhas pelo xilema."],
+      ["Por que um inseto consegue andar sobre a água, e o que o detergente faz?","A tensão superficial sustenta o inseto. O detergente diminui essa tensão, e ele afunda."],
+      ["Por que o óleo não se mistura com a água?","O óleo é apolar (hidrofóbico) e a água é polar. Semelhante dissolve semelhante."],
+      ["Por que suar refresca o corpo?","A água tem alto calor de vaporização: para evaporar, o suor tira muito calor da pele."],
+      ["Por que cidades no litoral variam menos de temperatura entre o dia e a noite?","Porque a água tem alto calor específico: esquenta e esfria devagar."],
+      ["Por que o gelo flutua na água líquida?","Ao congelar, as ligações de hidrogênio deixam as moléculas mais afastadas, e o gelo fica menos denso."],
+      ["Ferver a água quebra a ligação covalente entre H e O.","Falso — quebra só as ligações de hidrogênio, entre as moléculas. O vapor continua sendo H₂O."],
+      ["Qual mineral falta na anemia ferropriva e qual a função dele?","Ferro. Ele faz parte da hemoglobina, que leva oxigênio no sangue."],
+      ["Por que a lei obriga a colocar iodo no sal de cozinha?","Para evitar o bócio. O iodo é usado nos hormônios da tireoide."]
+    ],
+    "fis-03.1": [
+      ["O que é referencial?","O corpo ou ponto usado para comparar e dizer se algo está em movimento ou em repouso."],
+      ["Você está sentado num ônibus andando. Está em repouso ou em movimento?","Depende do referencial: em repouso em relação ao motorista, em movimento em relação à calçada."],
+      ["Uma bola cai dentro de um trem com velocidade constante. Qual a trajetória dela?","Para o passageiro, uma reta. Para quem está na calçada, uma curva (parábola). A trajetória depende do referencial."],
+      ["Qual a diferença entre deslocamento e distância percorrida?","Deslocamento: posição final menos inicial. Distância: todo o caminho, com idas e voltas."],
+      ["Do km 10 ao km 50 e volta ao km 30: qual o deslocamento e a distância?","Deslocamento: 20 km. Distância: 60 km."],
+      ["Qual a fórmula da velocidade média?","$v_m = \\frac{\\Delta s}{\\Delta t}$"],
+      ["Como converter km/h em m/s, e m/s em km/h?","km/h para m/s: divide por 3,6. m/s para km/h: multiplica por 3,6."],
+      ["Ida a 60 km/h e volta a 40 km/h, no mesmo caminho: a velocidade média é 50 km/h.","Falso — é 48 km/h. O carro passa mais tempo indo devagar. Use distância total ÷ tempo total."],
+      ["Um trem de 200 m a 20 m/s atravessa uma ponte de 400 m. Quanto tempo leva?","30 s. Ele anda a ponte mais o próprio tamanho: 600 ÷ 20."],
+      ["Qual a fórmula da aceleração média e a unidade no SI?","$a_m = \\frac{\\Delta v}{\\Delta t}$, em m/s²."]
+    ],
+    "fis-03.2": [
+      ["O que caracteriza o MRU?","Linha reta, velocidade constante e aceleração zero."],
+      ["Qual a função horária do espaço no MRU?","$s = s_0 + v \\cdot t$"],
+      ["Em $s = 40 - 5t$ (SI), qual o espaço inicial, a velocidade e o tipo de movimento?","$s_0 = 40$ m, $v = -5$ m/s, movimento retrógrado."],
+      ["Qual a diferença entre movimento progressivo e retrógrado?","Progressivo: o espaço aumenta (v positiva). Retrógrado: o espaço diminui (v negativa)."],
+      ["Como achar quando e onde dois corpos se encontram?","Iguale as funções horárias, $s_A = s_B$, ache $t$ e troque em uma delas para achar a posição."],
+      ["Como calcular a velocidade relativa entre dois corpos?","Sentidos contrários: soma. Mesmo sentido: subtrai."],
+      ["Moto a 90 km/h, 15 km atrás de um carro a 60 km/h, no mesmo sentido. Quando alcança?","0,5 h (30 min): 15 ÷ (90 − 60)."],
+      ["No gráfico s × t do MRU, o que a inclinação da reta mostra?","A velocidade. Mais inclinada, mais rápido. Subindo é progressivo, descendo é retrógrado."],
+      ["O que a área embaixo do gráfico v × t representa?","A distância percorrida (o deslocamento), se o corpo não inverte o sentido."],
+      ["Reta deitada no gráfico s × t quer dizer velocidade constante diferente de zero.","Falso — quer dizer repouso. No gráfico v × t é que a reta deitada é MRU."],
+      ["Qual a diferença entre MU e MRU?","MU: valor da velocidade constante, em qualquer trajetória. MRU: é o MU em linha reta."],
+      ["Você ouve o eco 2 s depois de gritar, com o som a 340 m/s. A que distância está o paredão?","340 m. O som vai e volta: 340 × 2 ÷ 2."],
+      ["Dois trens se cruzam. Que distância usar para achar o tempo até passarem por completo?","A soma dos tamanhos dos dois trens, dividida pela velocidade relativa."]
+    ],
+    "fis-03.3": [
+      ["Qual a diferença entre MU e MUV?","MU: velocidade constante, aceleração zero. MUV: aceleração constante e diferente de zero, a velocidade muda sempre na mesma taxa."],
+      ["Qual a função horária da velocidade no MUV?","$v = v_0 + a \\cdot t$"],
+      ["Quando um movimento é acelerado e quando é retardado?","Acelerado: v e a no mesmo sentido (mesmo sinal). Retardado: v e a em sentidos contrários."],
+      ["Aceleração negativa sempre quer dizer que o corpo está freando.","Falso — se a velocidade também é negativa, o movimento é acelerado. Compare os sinais de v e a."],
+      ["Um corpo tem v = −10 m/s e a = −2 m/s². Acelerado ou retardado?","Acelerado: v e a têm o mesmo sinal."],
+      ["Um carro a 10 m/s acelera a 4 m/s² por 8 s. Qual a velocidade final?","$v = 10 + 4 \\cdot 8 = 42$ m/s"],
+      ["Um carro a 30 m/s freia com a = −5 m/s². Em quanto tempo ele para?","6 s. Parar é $v = 0$: $0 = 30 - 5t$"],
+      ["Qual a função horária do espaço no MUV?","$s = s_0 + v_0 \\cdot t + \\frac{a \\cdot t^2}{2}$"],
+      ["Qual a equação de Torricelli e quando usar?","$v^2 = v_0^2 + 2 \\cdot a \\cdot \\Delta s$. Quando a questão não dá nem pede o tempo."],
+      ["Em $s = 5 + 4t + t^2$ (SI), qual é a aceleração?","2 m/s². O número que acompanha $t^2$ é metade da aceleração."],
+      ["No MUV, como são os gráficos s × t, v × t e a × t?","s × t: parábola. v × t: reta inclinada. a × t: reta deitada."],
+      ["No gráfico v × t do MUV, o que são a inclinação e a área?","A inclinação é a aceleração. A área é o deslocamento."],
+      ["Se a velocidade dobra, o que acontece com a distância de freada (mesma aceleração)?","Fica 4 vezes maior, porque a velocidade entra ao quadrado em Torricelli."],
+      ["Que movimento o carro faz no tempo de reação do motorista? E na freada?","Na reação: MU. Na freada: MUV. A distância total é a soma das duas."]
+    ],
+    "geo-01.1": [
+      ["O que é modo de produção?","A forma como uma sociedade se organiza para produzir o que precisa e dividir o que foi produzido."],
+      ["O que são forças produtivas e relações de produção?","Forças produtivas: quem trabalha e com o quê (pessoas, ferramentas, terra, técnicas). Relações de produção: quem é dono e quem trabalha para quem."],
+      ["O que é subsistência?","Produzir só o necessário para sobreviver, sem sobra para vender ou trocar."],
+      ["O que mudou no Neolítico que levou às primeiras trocas?","Agricultura → as pessoas se fixam → a população cresce → surge o excedente → troca por escambo."],
+      ["O que é escambo?","Troca direta de produto por produto, sem dinheiro."],
+      ["No modo de produção asiático (Egito e Mesopotâmia), quem era dono da terra?","O Estado (o rei ou faraó). O povo pagava com produtos e trabalho obrigatório: servidão coletiva."],
+      ["Qual a diferença entre o trabalhador do feudalismo e o do capitalismo?","No feudalismo é o servo, preso à terra do senhor. No capitalismo é o assalariado, que vende seu trabalho em troca de salário."],
+      ["Excedente é a mesma coisa que lucro.","Falso — excedente é só a sobra da produção. O lucro como objetivo principal aparece no capitalismo."]
+    ],
+    "his-01.1": [
+      ["Por que Mesopotâmia e Egito são chamados de civilizações de regadio?","Porque tudo girava em torno dos rios: a água irrigava a terra e permitia plantar e gerar excedente."],
+      ["O que significa \"Mesopotâmia\" e entre quais rios ela ficava?","\"Terra entre rios\": entre o Tigre e o Eufrates, no atual Iraque."],
+      ["Compare a política da Mesopotâmia com a do Egito.","Mesopotâmia: fragmentada em cidades-Estado independentes. Egito: poder centralizado e unificado no faraó."],
+      ["Por que as cheias do Nilo ajudaram o Egito a ficar unificado e estável?","Porque eram regulares e previsíveis. As do Tigre e do Eufrates eram irregulares e violentas."],
+      ["O que é teocracia? Dê o exemplo do Egito.","Governo ligado à religião. O faraó era visto como um deus vivo na Terra."],
+      ["O que era a corveia?","Trabalho obrigatório e sem pagamento para o Estado, em obras como diques, canais, templos e pirâmides."],
+      ["Qual a lógica do Código de Hamurábi?","\"Olho por olho, dente por dente\" (Lei de Talião). A punição mudava conforme a posição social."],
+      ["O Código de Hamurábi foi o primeiro código de leis escritas da história.","Falso — é um dos mais famosos, mas o de Ur-Nammu, na Suméria, é mais antigo."],
+      ["Qual era a escrita da Mesopotâmia e qual era a do Egito?","Mesopotâmia: cuneiforme, em placas de argila. Egito: hieróglifos, em templos e papiros."]
+    ],
+    "his-01.2": [
+      ["O que era uma pólis?","Uma cidade-Estado grega: funcionava como um país independente, com governo, leis, exército e moeda próprios."],
+      ["Qual a diferença entre acrópole e ágora?","Acrópole: parte alta e fortificada, com os templos. Ágora: praça pública do comércio e das discussões políticas."],
+      ["Como a geografia ajudou a Grécia a ficar dividida em várias pólis?","As montanhas separavam as comunidades, e cada uma criou o próprio governo. A pouca terra boa e o mar levaram ao comércio e às colônias."],
+      ["Quais eram os três grupos da sociedade de Esparta?","Esparciatas (cidadãos-soldados), periecos (livres, sem direitos políticos) e hilotas (servos do Estado, a grande maioria)."],
+      ["O que era a agogê?","A educação militar de Esparta, dada pelo Estado aos meninos a partir dos 7 anos."],
+      ["O que fizeram Drácon, Sólon e Clístenes em Atenas?","Drácon: primeiras leis escritas. Sólon: fim da escravidão por dívidas. Clístenes: criou a democracia."],
+      ["Quem era cidadão em Atenas, e quem ficava de fora?","Cidadão: homem, adulto, livre e ateniense. Fora: mulheres, escravos e estrangeiros (metecos)."],
+      ["Qual a diferença entre a democracia ateniense e a atual?","A ateniense era direta e excluía a maioria. A atual é representativa, com voto universal."],
+      ["De onde vem o nome \"Guerras Médicas\" e quem lutou nelas?","Dos medos, povo do Império Persa. Foram gregos contra persas."],
+      ["Qual foi o estopim das Guerras Médicas?","A revolta das cidades gregas da Jônia contra a Pérsia, em 499 a.C., com ajuda de Atenas."],
+      ["Qual batalha encerrou a 1ª invasão persa e qual expulsou os persas da Grécia?","Maratona (490 a.C.) encerrou a 1ª. Plateia (479 a.C.) expulsou os persas."],
+      ["Qual a diferença entre a Liga de Delos e a Liga do Peloponeso?","Delos: aliança liderada por Atenas. Peloponeso: aliança liderada por Esparta."],
+      ["Por que começou a Guerra do Peloponeso e quem venceu?","O domínio de Atenas sobre a Liga de Delos assustou Esparta. Esparta venceu (431 a 404 a.C.)."],
+      ["O que aconteceu com as cidades gregas depois da Guerra do Peloponeso?","Ficaram fracas e foram conquistadas pela Macedônia de Filipe II em 338 a.C. (Queroneia). Com Alexandre veio o período helenístico."],
+      ["Quais as principais características da arte grega?","Racionalismo (proporção e equilíbrio), valorização do belo e do corpo humano, antropocentrismo, cenas mitológicas e busca da perfeição."]
+    ],
+    "mat-01.1": [
+      ["O que é uma ordem e para que lado se conta?","É a posição de cada algarismo no número, contada da direita para a esquerda."],
+      ["O que é uma classe na numeração decimal?","Um grupo de 3 ordens: unidades simples, milhares, milhões..."],
+      ["No número 345 207 618, quanto vale o algarismo 5?","5 000 000. Ele está na 7ª ordem (unidade de milhão)."],
+      ["Qual a diferença entre valor absoluto e valor relativo? Use o 7 de 572.","Absoluto: 7, o próprio algarismo. Relativo: 70, por causa da posição."],
+      ["Quantas dezenas inteiras tem o número 572?","57. O algarismo da casa das dezenas é 7, mas o total de dezenas é 57."]
+    ],
+    "mat-01.6": [
+      ["Quando um número é divisível por 3? E por 9?","Por 3: a soma dos algarismos é múltiplo de 3. Por 9: a soma é múltiplo de 9."],
+      ["Quando um número é divisível por 4? E por 8?","Por 4: os 2 últimos algarismos formam múltiplo de 4. Por 8: os 3 últimos formam múltiplo de 8."],
+      ["Quando um número é divisível por 6?","Quando é divisível por 2 e por 3 ao mesmo tempo: par e com soma múltipla de 3."],
+      ["Qual é o critério de divisibilidade por 11?","Soma das posições ímpares menos soma das posições pares dá 0 ou múltiplo de 11."],
+      ["Para testar o 12, por que se usa \"3 e 4\", e não \"2 e 6\"?","Porque 3 e 4 são primos entre si. O 18 é divisível por 2 e por 6, mas não por 12."],
+      ["O número 2A6 é divisível por 3 e por 4. Quais os valores de A?","1 ou 7. Por 4: A é 1, 3, 5, 7 ou 9. Por 3: A é 1, 4 ou 7. Vale o que está nas duas listas."],
+      ["Todo número divisível por 3 é divisível por 9.","Falso — o contrário é que vale. O 12 é divisível por 3, mas não por 9."]
+    ],
+    "mat-01.7": [
+      ["Como contar quantos divisores positivos um número tem?","Fatore, some 1 a cada expoente e multiplique."],
+      ["Quantos divisores positivos tem $72 = 2^3 \\cdot 3^2$?","$(3+1) \\cdot (2+1) = 12$ divisores."],
+      ["Como contar só os divisores ímpares de um número?","Ignore o fator 2 e use só os expoentes dos outros primos, cada um + 1."],
+      ["Como contar só os divisores pares de um número?","Total de divisores menos os ímpares."],
+      ["Quantos divisores pares tem o número 45?","Nenhum. Número ímpar não tem o fator 2, então todos os divisores são ímpares."],
+      ["Que tipo de número tem quantidade ímpar de divisores?","Só o quadrado perfeito. Ex.: 36 tem 9 divisores."]
+    ],
+    "mat-01.8": [
+      ["Como saber se o problema pede MMC ou MDC?","MMC: encontrar de novo, a resposta é maior que os números. MDC: dividir em partes iguais, a resposta é menor."],
+      ["\"Juntos novamente\", \"a cada\", \"coincidir\": MMC ou MDC?","MMC."],
+      ["\"Maior tamanho possível\", \"partes iguais\", \"sem sobra\": MMC ou MDC?","MDC."],
+      ["Com os números fatorados, como se acha o MMC e o MDC?","MMC: todos os primos, com o maior expoente. MDC: só os primos comuns, com o menor expoente."],
+      ["Qual a relação entre o MMC e o MDC de dois números a e b?","$\\text{MMC} \\cdot \\text{MDC} = a \\cdot b$. Só vale para dois números."],
+      ["Qual o MMC e o MDC de 12 e 18?","MMC = 36 e MDC = 6."],
+      ["Ônibus saem a cada 12, 18 e 30 min. Saíram juntos às 8h. Quando saem juntos de novo?","MMC = 180 min = 3 h. Às 11h."],
+      ["Se um número é múltiplo do outro, como 6 e 24, qual o MMC e o MDC?","MMC = o maior (24). MDC = o menor (6)."],
+      ["Qual o menor número maior que 1 que deixa resto 1 quando dividido por 4, 5 ou 6?","61: o MMC (60) mais o resto (1)."]
+    ],
+    "mat-01.9": [
+      ["Como transformar o número misto $2\\tfrac{3}{4}$ em fração?","Denominador vezes inteiro, mais o numerador: $\\frac{4 \\cdot 2 + 3}{4} = \\frac{11}{4}$"],
+      ["Como transformar $\\frac{17}{5}$ em número misto?","$17 \\div 5 = 3$, resto 2: $3\\tfrac{2}{5}$"],
+      ["$2\\tfrac{3}{4}$ é o mesmo que $2 \\times \\frac{3}{4}$.","Falso — entre o inteiro e a fração há um + escondido."],
+      ["Como multiplicar ou dividir números mistos?","Transforme tudo em fração antes. Separar inteiro e fração dá errado."],
+      ["Quanto é $5\\tfrac{1}{4} - 2\\tfrac{3}{4}$?","$2\\tfrac{1}{2}$. Pegue 1 inteiro emprestado: $4\\tfrac{5}{4} - 2\\tfrac{3}{4}$"],
+      ["Qual o jeito rápido de comparar duas frações positivas?","Multiplicar em cruz. O resultado pertence ao lado do numerador usado."],
+      ["Qual é maior: $\\frac{3}{5}$ ou $\\frac{3}{8}$?","$\\frac{3}{5}$. Com numeradores iguais, ganha o menor denominador: os pedaços são maiores."],
+      ["Qual é maior: $\\frac{8}{9}$ ou $\\frac{7}{8}$? Responda sem fazer conta.","$\\frac{8}{9}$. Falta 1 pedaço nas duas, e o pedaço que falta nela é menor."]
+    ],
+    "mat-01.10": [
+      ["Quanto dá um número diferente de zero elevado a 0?","Dá 1."],
+      ["Quanto é $2^{-3}$? O resultado é negativo?","$\\frac{1}{2^3} = \\frac{1}{8}$. É positivo: o expoente negativo inverte a base."],
+      ["Qual a diferença entre $(-3)^2$ e $-3^2$?","$(-3)^2 = 9$ e $-3^2 = -9$. Sem parênteses, o expoente só vale para o 3."],
+      ["Multiplicar e dividir potências de mesma base: o que fazer com os expoentes?","Multiplicar: soma os expoentes. Dividir: subtrai."],
+      ["Qual a diferença entre $(2^3)^2$ e $2^{3^2}$?","$(2^3)^2 = 2^6$. Já $2^{3^2} = 2^9$: sem parênteses, resolva de cima para baixo."],
+      ["$2^3 + 2^4 = 2^7$.","Falso — dá 8 + 16 = 24. Não existe propriedade para soma de potências."],
+      ["Qual é o dobro e qual é a metade de $2^{20}$?","Dobro: $2^{21}$. Metade: $2^{19}$."],
+      ["Como comparar $2^{30}$ e $3^{20}$?","Deixe o mesmo expoente: $8^{10}$ e $9^{10}$. O maior é $3^{20}$."],
+      ["500 bactérias dobram a cada 20 min. Quantas são depois de 2 h?","Dobram 6 vezes: $500 \\cdot 2^6 = 32\\,000$."]
+    ],
+    "mat-01.11": [
+      ["Como escrever $\\sqrt[n]{a^m}$ como potência?","$a^{\\frac{m}{n}}$. O de dentro fica em cima, o de fora fica embaixo."],
+      ["Existe $\\sqrt{-9}$ nos reais? E $\\sqrt[3]{-8}$?","$\\sqrt{-9}$ não existe (índice par). $\\sqrt[3]{-8} = -2$ (índice ímpar mantém o sinal)."],
+      ["Simplifique $\\sqrt{72}$.","$\\sqrt{36 \\cdot 2} = 6\\sqrt{2}$"],
+      ["Quanto é $\\sqrt{9 + 16}$?","$\\sqrt{25} = 5$, e não $3 + 4 = 7$. Raiz não se separa na soma."],
+      ["Quanto é $\\sqrt{50} + \\sqrt{18}$?","$5\\sqrt{2} + 3\\sqrt{2} = 8\\sqrt{2}$. Simplifique antes de somar."],
+      ["Racionalize $\\frac{6}{\\sqrt{3}}$.","Multiplique em cima e embaixo por $\\sqrt{3}$: $\\frac{6\\sqrt{3}}{3} = 2\\sqrt{3}$"],
+      ["Como comparar $2\\sqrt{3}$ e $3\\sqrt{2}$?","Coloque tudo dentro da raiz: $\\sqrt{12} < \\sqrt{18}$. O maior é $3\\sqrt{2}$."],
+      ["A área de um quadrado ficou 4 vezes maior. O que acontece com o lado?","Dobra, porque $\\sqrt{4} = 2$."],
+      ["Da área para o lado do quadrado e do volume para a aresta do cubo: que raiz usar?","Área: raiz quadrada. Volume: raiz cúbica."]
+    ],
+    "qui-01.1": [
+      ["O que é matéria? Luz e calor são matéria?","Tudo que tem massa e ocupa espaço. Luz, calor e som não são matéria."],
+      ["Qual a diferença entre matéria, corpo e objeto?","Matéria: madeira. Corpo: um pedaço de madeira. Objeto: a cadeira feita dele, com uma finalidade."],
+      ["Qual estado físico tem forma variável e volume fixo?","O líquido. O sólido tem os dois fixos e o gás tem os dois variáveis."],
+      ["O que é sublimação? Dê um exemplo.","Passar do sólido direto para o gasoso. Ex.: naftalina e gelo-seco."],
+      ["O vidro do box embaça no banho. Que mudança de estado é essa?","Condensação (ou liquefação): o vapor de água perde calor e vira líquido."],
+      ["Quais mudanças de estado recebem calor?","Fusão, vaporização e sublimação. As inversas perdem calor."],
+      ["Quais são os três tipos de vaporização?","Evaporação (lenta, só na superfície), ebulição (com bolhas, no líquido todo) e calefação (quase instantânea, em superfície muito quente)."],
+      ["A fumacinha branca que sai da chaleira é vapor de água.","Falso — o vapor é invisível. O que se vê são gotinhas que já condensaram."],
+      ["O que acontece com a temperatura de uma substância pura durante a mudança de estado?","Fica parada até a mudança terminar."]
+    ],
+    "qui-01.2": [
+      ["Por que as propriedades gerais não servem para identificar uma substância?","Porque toda matéria tem essas propriedades. Quem identifica são as específicas, como densidade e ponto de fusão."],
+      ["O que é inércia? Dê um exemplo.","Tendência de um corpo continuar como está. Ex.: o corpo vai para a frente quando o ônibus freia."],
+      ["O que é impenetrabilidade?","Dois corpos não ocupam o mesmo lugar ao mesmo tempo. Ex.: a água sobe quando se põe uma pedra no copo."],
+      ["Qual a diferença entre compressibilidade e elasticidade?","Compressibilidade: o volume diminui sob pressão. Elasticidade: o corpo volta à forma quando a força para de agir."],
+      ["O que é a descontinuidade da matéria?","Existem espaços vazios entre as partículas. Por isso dá para comprimir um gás."],
+      ["Qual a diferença entre massa e peso?","Massa é a quantidade de matéria (kg) e não muda. Peso é a força com que a gravidade puxa essa massa: na Lua é menor."],
+      ["O que diz a Lei de Lavoisier?","\"Na natureza nada se cria, nada se perde, tudo se transforma.\""],
+      ["Quantos litros cabem em 1 m³? E 1 mL equivale a quantos cm³?","1 m³ = 1000 L. 1 mL = 1 cm³."]
+    ]
+  }
+}

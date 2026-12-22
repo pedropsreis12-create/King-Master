@@ -156,3 +156,56 @@ Isso vale para **qualquer** gráfico v × t, até quando a velocidade muda (aí 
 8. No gráfico v × t, a reta deitada fica em 20 m/s, de 0 a 6 s. Qual a distância percorrida?
 
 Respostas: 6) A · 7) $v = -5$ m/s, retrógrado (reta descendo) · 8) $20 \cdot 6 = 120$ m
+
+## MU: resumo e problemas que mais caem
+
+Esta parte completa as suas anotações do MU.
+
+### Resumo
+
+| | MU |
+|---|---|
+| Velocidade | constante, diferente de zero |
+| Aceleração | zero |
+| Posição | $s = s_0 + v \cdot t$ |
+| Gráfico s × t | reta inclinada (a inclinação é a velocidade) |
+| Gráfico v × t | reta deitada (a área é o deslocamento) |
+
+**MU x MRU:** MU é qualquer movimento com o valor da velocidade constante, em **qualquer trajetória**. O MRU é o MU em **linha reta**.
+
+### Problema 1: eco
+
+Uma pessoa grita e ouve o eco depois de 2 s. O som anda a 340 m/s. A que distância está o paredão?
+
+1. O som **vai e volta**: $340 \cdot 2 = 680$ m
+2. Só a ida: $680 \div 2 =$ **340 m**
+
+### Problema 2: dois trens se cruzando
+
+Trens de 100 m e 140 m andam a 20 m/s e 10 m/s. Quanto tempo leva para um passar completamente pelo outro?
+
+A distância é a **soma dos tamanhos**: $100 + 140 = 240$ m.
+
+- Sentidos **contrários**: $\frac{240}{20 + 10} =$ **8 s**
+- **Mesmo** sentido: $\frac{240}{20 - 10} =$ **24 s**
+
+### Problema 3: saídas em horários diferentes
+
+A sai às 8h, a 60 km/h. B sai do mesmo lugar às 9h, no mesmo sentido, a 80 km/h. Quando B alcança A?
+
+1. Às 9h, A já andou $60 \cdot 1 = 60$ km
+2. Velocidade relativa: $80 - 60 = 20$ km/h
+3. Tempo: $60 \div 20 = 3$ h depois das 9h: **12h**, a 240 km da saída
+
+### Cuidado
+
+- No eco e no sonar, o tempo dado costuma ser de **ida e volta**. Divida por 2.
+- Se o corpo tem **tamanho** (trem, ônibus), some esse tamanho à distância.
+
+### Para treinar (parte 2)
+
+9. O sonar de um navio recebe o eco do fundo em 4 s. O som anda a 1500 m/s na água. Qual a profundidade?
+10. Um trem de 150 m passa por uma pessoa parada em 10 s. Qual a velocidade do trem?
+11. Dois trens de 120 m cada andam em sentidos contrários, a 15 m/s e 25 m/s. Em quanto tempo se cruzam por completo?
+
+Respostas: 9) $1500 \cdot 4 \div 2 = 3000$ m · 10) $150 \div 10 = 15$ m/s · 11) $240 \div 40 = 6$ s

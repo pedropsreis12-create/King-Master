@@ -61,6 +61,26 @@ export function conferir() {
         }
     }
     for (const c of indice.cadernos || []) if (!fs.existsSync(path.join(RAIZ, c.arquivo || '-'))) problemas.push(`indice.json cita ${c.arquivo}, que não existe`);
+    return [...problemas, ...conferirCartoes(new Set([...noIndice.values()].map(c => c.assunto)))];
+}
+
+/* Flashcards prontos (cadernos/flashcards.json): { v: 1, cartoes: { "mat-01.8": [["frente", "verso"], ...] } }.
+   A posição na lista é o id do cartão: só acrescente no fim, nunca tire nem troque de lugar. */
+export function conferirCartoes(comCaderno, texto = fs.readFileSync(path.join(PASTA, 'flashcards.json'), 'utf8')) {
+    const problemas = [];
+    let cartoes;
+    try { cartoes = JSON.parse(texto).cartoes; } catch { return ['cadernos/flashcards.json não é JSON válido']; }
+    for (const [assunto, lista] of Object.entries(cartoes || {})) {
+        if (!comCaderno.has(assunto)) problemas.push(`flashcards.json: ${assunto} não tem caderno`);
+        const frentes = new Set();
+        lista.forEach((par, i) => {
+            const onde = `flashcards.json: ${assunto}, cartão ${i + 1}`;
+            if (!Array.isArray(par) || par.length !== 2 || par.some(t => typeof t !== 'string' || !t.trim())) return problemas.push(`${onde}: precisa de frente e verso`);
+            if (par[0].length > 400 || par[1].length > 800) problemas.push(`${onde}: texto grande demais`);
+            if (frentes.has(C.key(par[0]))) problemas.push(`${onde}: frente repetida`);
+            frentes.add(C.key(par[0]));
+        });
+    }
     return problemas;
 }
 

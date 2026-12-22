@@ -683,9 +683,14 @@
     }
     /* Flashcards: destaque não vira cartão sozinho. Só o botão "Virar flashcard" da barra da seleção cria. */
     const alvosDe = a => [a.nota ? `nota:${a.nota.id}` : '', `arq:${a.arquivo?.assunto || a.item?.id || a.topic.id}#`].filter(Boolean);
+    let pedindoProntos = false;
     function contadorCartoes(a) {
         const n = window.KingFlashcards?.fromNotebook?.({ alvos: alvosDe(a), notebook: chaveDe(a) }) || 0;
-        return n ? `<button type="button" class="qg-pill cad-fc-count" data-cad="ver-cartoes">${B.ph('cards')} ${n === 1 ? '1 cartão vindo' : `${n} cartões vindos`} deste caderno</button>` : '';
+        const F = window.KingFlashcards, assunto = a.arquivo?.assunto || '', novos = assunto && F?.ready ? F.ready(assunto).length : 0;
+        // A lista de cartões prontos chega depois da tela: quando chegar, o botão aparece.
+        if (assunto && F?.loadReady && !pedindoProntos) { pedindoProntos = true; F.loadReady().then(() => { const barraAtual = box.querySelector('.cad-barra'); if (barraAtual && state.sel && !barraAtual.querySelector('[data-cad="cartoes-prontos"]')) { barraAtual.querySelectorAll('.cad-fc-count').forEach(el => el.remove()); barraAtual.insertAdjacentHTML('afterbegin', contadorCartoes(atual() || a)); B.hydrate(barraAtual); } }); }
+        const botao = novos ? `<button type="button" class="qg-pill cad-fc-count" data-cad="cartoes-prontos">${B.ph('plus')} Adicionar ${novos === 1 ? '1 cartão pronto' : `${novos} cartões prontos`}</button>` : '';
+        return botao + (n ? `<button type="button" class="qg-pill cad-fc-count" data-cad="ver-cartoes">${B.ph('cards')} ${n === 1 ? '1 cartão vindo' : `${n} cartões vindos`} deste caderno</button>` : '');
     }
 
     /* ---------- barra flutuante da seleção: negrito, itálico, 4 cores, borracha, flashcard e IA ---------- */
@@ -1567,6 +1572,7 @@ Saem os textos, as versões, os destaques, as anotações e os traços de caneta
             'ia-exemplo': () => iaDoMenu('exemplo'), 'ia-resumir': () => iaDoMenu('resumir'), 'ia-perguntas': () => iaDoMenu('perguntas'),
             pdf: () => a && imprimir(a),
             marcacoes: () => a && painelMarcacoes(a),
+            'cartoes-prontos'() { if (a?.arquivo && window.KingFlashcards?.addReady?.(a.arquivo.assunto)) render(); },
             'ver-cartoes': () => a && window.KingFlashcards?.manage?.({ deckId: `t:${a.topic.id}` }),
             apagar() {
                 if (!a?.nota || !confirm('Apagar suas notas, versões e destaques deste caderno? O arquivo do caderno (se houver) continua.')) return;

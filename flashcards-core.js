@@ -308,6 +308,32 @@
         return result.created ? { ...result, cards: [result.card] } : result;
     }
 
+    /* ---------- cartões prontos dos cadernos (cadernos/flashcards.json) ----------
+       O id é assunto + posição ("mat-01.8#fc3"): na lista de um assunto só se acrescenta no fim.
+       Cada cartão entra uma vez só (box.fromCadernos), mesmo que depois você apague. */
+    function readyCards(data, raw, itemsOf = topic => topic.itens || []) {
+        const box = ensure(data), done = new Set((box.fromCadernos || []).map(String)), out = [];
+        for (const card of box.cards) if (/^arq:.+#fc\d+$/.test(card.alvo || '')) done.add(card.alvo.slice(4));
+        const topics = (data.cycleItems || []).flatMap(subject => (subject.topicos || []).map(topic => ({ subject, topic })));
+        for (const [assunto, list] of Object.entries(raw?.cartoes || {})) {
+            const hit = topics.find(({ topic }) => String(topic.base || '') === assunto || (itemsOf(topic) || []).some(item => String(item.id) === assunto));
+            if (!hit || !Array.isArray(list)) continue;
+            list.forEach((pair, i) => { const id = `${assunto}#fc${i + 1}`; if (!done.has(id) && Array.isArray(pair)) out.push({ id, assunto, subjectId: String(hit.subject.id), deckId: topicDeck(hit.topic.id), front: pair[0], back: pair[1] }); });
+        }
+        return out;
+    }
+    /* Um de cada matéria por vez, para os 5 novos do dia virem misturados. */
+    function addReady(data, rows, { makeId, now = Date.now(), labelOf = () => 'Caderno' } = {}) {
+        const box = ensure(data), done = new Set((box.fromCadernos || []).map(String)), made = [];
+        interleave(rows, row => row.subjectId).forEach((row, i) => {
+            const result = addTyped(data, { deckId: row.deckId, front: row.front, back: row.back, kind: /^(Verdadeiro|Falso) — /.test(row.back) ? 'vf' : 'misto', makeId, now: now + i, alvo: `arq:${row.id}`, source: 'caderno', sourceLabel: text(labelOf(row), 100) });
+            if (result.created) made.push(...result.cards);
+            if (result.created || result.reason === 'duplicate') done.add(row.id);
+        });
+        box.fromCadernos = [...done];
+        return made;
+    }
+
     /* Erro do Caderno → 1 cartão. Pergunta: o ponto onde errei. Resposta: a regra certa. */
     function cardFromError(item) {
         const back = text(item?.regra || item?.respostaCorreta, 800);
@@ -553,7 +579,7 @@
     return { DAY, W, DECAY, FACTOR, GRADE, STUBBORN, NEW_PER_DAY, CLEANUP, RETENTION, FREE, UNDO_DAYS, SECONDS_PER_CARD,
         retrievability, interval, initS, initD, nextD, recallS, forgetS, shortS, review, fromSM2, isNew, stubborn,
         ensure, config, decks, deckOf, topicDeck, findTopic, migrate, canUndo, newToday, interleave, queue, statsByDeck, deckStats, dueCards, contacts,
-        normalizeCandidate, validateCandidates, addCard, addTyped, words, similarity, nearDuplicate, avoidList, cardFromError, syncErrors, key, text, iso,
+        normalizeCandidate, validateCandidates, addCard, addTyped, words, similarity, nearDuplicate, avoidList, readyCards, addReady, cardFromError, syncErrors, key, text, iso,
         BLANK, sentenceAround, keyword, clozeOf, waiting, inbox, keepCards, fromNotebook,
         MAX_IMAGE, parseCloze, clozeCards, saveClozeGroup, tfCard, cleanRects, occlusionCards, imageBytes, splitMath, hasMath, typeOf,
         texToWords, speakable, audible, CHALLENGE_SECONDS, seenCards, clozeAnswer, challengeItems, challengeBest, saveChallenge, challengeDays,

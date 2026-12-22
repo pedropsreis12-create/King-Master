@@ -93,6 +93,33 @@
 
     const fromNotebook = ({ alvos = [], notebook = '' } = {}) => migrated() ? core.fromNotebook(appData, { alvos, notebook }) : 0;
 
+    /* ---------- cartões prontos dos cadernos (cadernos/flashcards.json): só entram quando você clica ---------- */
+    let prontos = null, prontosEm = 0;
+    async function loadReady() {
+        if (prontos && Date.now() - prontosEm < 60000) return prontos;
+        try {
+            const r = await fetch(`cadernos/flashcards.json?t=${Date.now()}`, { cache: 'no-store' });
+            if (r.ok) { prontos = await r.json(); prontosEm = Date.now(); }
+        } catch { /* sem internet: fica o que já tinha */ }
+        return prontos;
+    }
+    const ready = (assunto = '') => prontos && migrated() ? core.readyCards(appData, prontos, Check?.items).filter(row => !assunto || row.assunto === assunto) : [];
+    function addReady(assunto = '') {
+        const rows = ready(assunto);
+        if (!rows.length) return 0;
+        const before = structuredClone(box()), names = new Map(core.decks(appData).map(deck => [deck.id, deck.name]));
+        const made = core.addReady(appData, rows, { makeId: UI.uid, labelOf: row => `Caderno: ${names.get(row.deckId) || ''}` });
+        if (!persist(made.length ? `${plural(made.length, 'cartão adicionado', 'cartões adicionados')} aos seus Flashcards.` : 'Você já tinha esses cartões.')) { appData.flashcards = before; return 0; }
+        afterChange();
+        return made.length;
+    }
+    function readyHtml() {
+        const rows = ready();
+        if (!rows.length) return '';
+        const cadernos = new Set(rows.map(row => row.assunto)).size;
+        return `<p class="fc-note">${B.ph('cards')}<span><b>${plural(rows.length, 'cartão pronto', 'cartões prontos')}</b> de ${plural(cadernos, 'caderno', 'cadernos')} de revisão. Eles entram aos poucos, até ${core.config(appData).newPerDay} novos por dia.</span><button type="button" class="qg-btn" data-fc="add-ready">${B.ph('plus')} Adicionar</button></p>`;
+    }
+
     /* ---------- tela principal ---------- */
     const isOpen = () => document.getElementById('flashcards')?.classList.contains('active');
     const expanded = new Set();
@@ -161,6 +188,7 @@
             if (!box().migrationUndone) migrateNow();
             return;
         }
+        if (!prontos || Date.now() - prontosEm > 60000) { const antes = ready().length; loadReady().then(() => { if (isOpen() && ready().length !== antes) render(); }); }
         const now = Date.now(), q = core.queue(appData, { now }), all = core.decks(appData), stats = core.statsByDeck(appData, now), blank = { total: 0, due: 0, new: 0, stubborn: 0, week: Array(7).fill(0) };
         const of = deck => stats.get(deck.id) || blank, totalCards = [...stats.values()].reduce((n, row) => n + row.total, 0);
         const stubborn = [...stats.values()].reduce((n, row) => n + row.stubborn, 0), nextAt = Math.min(...[...stats.values()].map(row => row.next || Infinity));
@@ -182,7 +210,7 @@
         const free = all.find(deck => deck.free), trash = box().trash;
         root.innerHTML = `<div class="fc-head"><div><span class="workspace-kicker">RECUPERAÇÃO ATIVA</span><h1>Flashcards</h1></div><div class="qg-row"><button type="button" class="qg-btn light" data-fc="settings" aria-label="Ajustes dos flashcards">${B.ph('sliders-horizontal')}</button><button type="button" class="qg-btn light" data-fc="manage-all">${B.ph('pencil-simple')} Gerenciar</button><button type="button" class="qg-btn light" data-fc="ai-pick">${B.ph('sparkle')} Criar com IA</button><button type="button" class="qg-btn" data-fc="add">${B.ph('plus')} Cartão</button></div></div>
             ${until ? `<p class="fc-note">${B.ph('arrows-clockwise')}<span>Seus cartões passaram para os Flashcards novos. Se algo ficou estranho, dá para voltar até ${day(until)}.</span><button type="button" class="qs-link" data-fc="undo">Desfazer migração</button></p>` : ''}
-            ${inboxHtml()}${hero}<div class="fc-modes"><button type="button" class="qg-btn light" data-fc="audio">${B.ph('microphone')} Ouvir</button><button type="button" class="qg-btn light" data-fc="audio-free">${B.ph('hand-palm')} Mãos livres</button><button type="button" class="qg-btn light" data-fc="challenge">${B.ph('lightning')} Desafio relâmpago</button></div>${pills ? `<div class="qg-row fc-pills">${pills}</div>` : ''}
+            ${readyHtml()}${inboxHtml()}${hero}<div class="fc-modes"><button type="button" class="qg-btn light" data-fc="audio">${B.ph('microphone')} Ouvir</button><button type="button" class="qg-btn light" data-fc="audio-free">${B.ph('hand-palm')} Mãos livres</button><button type="button" class="qg-btn light" data-fc="challenge">${B.ph('lightning')} Desafio relâmpago</button></div>${pills ? `<div class="qg-row fc-pills">${pills}</div>` : ''}
             ${openSubject ? `<div class="fc-groups"><button type="button" class="qs-link fc-back" data-fc="close-subject">${B.ph('caret-left')} Todas as matérias</button>${openSubject === core.FREE
                 ? `<section class="fc-subject" data-subject-color="outra" style="--c:var(--accent-color)"><header><span class="fc-free-icon">${B.ph('cards')}</span><h2>Baralho livre</h2><span class="qg-muted qg-sm">fora do checklist</span></header><div class="fc-decks">${tileHtml(free, of(free))}</div></section>`
                 : groups}</div>`
@@ -1137,6 +1165,7 @@
         if (action === 'close-subject') { openSubject = ''; render(); }
         if (action === 'heat') heatDetail(deckId);
         if (action === 'inbox') openInbox();
+        if (action === 'add-ready') addReady();
         if (action === 'manage-all') manage({});
         if (action === 'manage') manage({ deckId });
         if (action === 'stubborn') manage({ stubbornOnly: true });
@@ -1151,6 +1180,6 @@
     });
     const aoEntrar = window.KingAbertura?.aoEntrar || (acao => window.addEventListener('king-master-auth-ready', acao));
     aoEntrar(() => setTimeout(migrateNow, 4000));
-    window.KingFlashcards = { render, updateDashboard, openInbox, fromNotebook, study, audio, challenge, create: openDrawer, manage, fromError, fromStudy, suggest, syncErrors, migrate: migrateNow, undo: undoMigration, settings };
+    window.KingFlashcards = { render, updateDashboard, openInbox, fromNotebook, loadReady, ready, addReady, study, audio, challenge, create: openDrawer, manage, fromError, fromStudy, suggest, syncErrors, migrate: migrateNow, undo: undoMigration, settings };
     if (isOpen()) render(); else updateDashboard();
 })();

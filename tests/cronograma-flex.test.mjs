@@ -172,7 +172,7 @@ test('tela: botão de modo no topo, micro-animação só com transform/opacity e
     assert.match(js, /Distribuir pela semana/);
     // Cada meta em um card: nome em cima, tempo e barra embaixo, sem selo de reposição.
     assert.match(js, /class="cr-mtop">[^\n]*<b class="qg-sp">[^\n]*class="cr-mbot"><small>\$\{hm\(f\)\} de [^<]*<\/small><span class="qg-bar">/);
-    assert.doesNotMatch(js, /reposição/);
+    assert.doesNotMatch(js, /(?<!sob)reposição/);
     const folha = fs.readFileSync(new URL('../cronograma.css', import.meta.url), 'utf8');
     assert.doesNotMatch(folha, /\.cr-mrow small \{[^}]*nowrap/);
     assert.match(folha, /\.cr-meta \{[^}]*overflow: hidden/);

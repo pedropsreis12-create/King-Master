@@ -50,7 +50,7 @@ test('o que não fiz não volta: nada é empurrado para outro dia nem para a pr�
     sch.flex.weeks[futura] = { key: futura, days: { 1: [{ id: 'a', kind: 'materia', subjectId: 1, duration: 60, volta: true }, { id: 'b', kind: 'materia', subjectId: 1, duration: 60, vemDe: SEG }, { id: 'c', kind: 'materia', subjectId: 1, duration: 60 }], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] } };
     F.ensure(sch);
     assert.deepEqual(sch.flex.weeks[futura].days[1].map(x => x.id), ['c']);
-    assert.doesNotMatch(crono, /reposição|Passar para outro dia|volta como sugestão/);
+    assert.doesNotMatch(crono, /(?<!sob)reposição|Passar para outro dia|volta como sugestão/);
     assert.doesNotMatch(dp, /reposi|repõe|perdoado/);
 });
 test('limpar dia tira os blocos sem passar o tempo para os outros dias', () => {
